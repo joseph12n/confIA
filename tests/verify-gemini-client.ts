@@ -7,6 +7,12 @@
  */
 import { z } from "zod";
 import { callGeminiJson } from "../src/lib/ai/gemini-client";
+import {
+  captureErrors,
+  stubFetch,
+  stubHangingFetch,
+  type Call,
+} from "./verify-harness";
 
 const Schema = z.object({ reply: z.string() });
 const originalFetch = globalThis.fetch;
@@ -14,11 +20,6 @@ const originalConsoleError = console.error;
 
 let checks = 0;
 let failures = 0;
-
-interface Call {
-  url: string;
-  init: RequestInit;
-}
 
 interface RunResult {
   calls: Call[];
@@ -32,32 +33,9 @@ function check(name: string, condition: boolean, detail: string): void {
   console.log(`${condition ? "PASS" : "FAIL"} ${name} | ${detail}`);
 }
 
-function requestUrl(input: RequestInfo | URL): string {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.href;
-  return input.url;
-}
-
 function bodyText(call: Call | undefined): string {
   const body = call?.init.body;
   return typeof body === "string" ? body : "";
-}
-
-function stubFetch(handler: () => Response): Call[] {
-  const calls: Call[] = [];
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({ url: requestUrl(input), init: init ?? {} });
-    return Promise.resolve(handler());
-  }) as unknown as typeof fetch;
-  return calls;
-}
-
-function captureErrors(): string[] {
-  const logs: string[] = [];
-  console.error = (...args: unknown[]) => {
-    logs.push(args.map(String).join(" "));
-  };
-  return logs;
 }
 
 const jsonResponse = (text: string, status = 200): Response =>
@@ -195,19 +173,7 @@ async function main(): Promise<void> {
   // Timeout real: 12 s por intento, dos intentos, causa registrada.
   if (!process.argv.includes("--no-timeout")) {
     process.env.GEMINI_API_KEY = "test-key";
-    const aborts: number[] = [];
-    const hangingUrls: string[] = [];
-    // El doble rechaza con un Error genérico a propósito: el timeout debe detectarse
-    // por la señal abortada, no por el nombre del error que lance `fetch`.
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      hangingUrls.push(requestUrl(input));
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          aborts.push(1);
-          reject(new Error("aborted"));
-        });
-      });
-    }) as unknown as typeof fetch;
+    const { aborts, urls: hangingUrls } = stubHangingFetch();
     const logs = captureErrors();
     const startedAt = Date.now();
     const timedOut = await callGeminiJson({
