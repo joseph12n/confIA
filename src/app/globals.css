@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --confia-bg: #F8FAFC;
+  --confia-surface: #FFFFFF;
+  --confia-border: #E2E8F0;
+  --confia-text: #0F172A;
+  --confia-muted: #475569;
+  --confia-primary: #1E3A8A;
+  --confia-primary-hover: #1E40AF;
+  --confia-civic: #D97706;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--confia-bg);
+    color: var(--confia-text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1E3A8A;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes voicePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.45;
+  }
+}
+
+.voice-pulse-dot {
+  animation: voicePulse 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
