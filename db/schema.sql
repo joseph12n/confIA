@@ -56,3 +56,24 @@ ALTER TABLE practice_sessions ADD CONSTRAINT practice_sessions_evaluation_engine
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_id ON practice_sessions(entity_id);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_created_at ON practice_sessions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_created ON practice_sessions(entity_id, created_at DESC);
+
+-- 4. Cuentas de acceso por rol (Ley 1581: documento almacenado únicamente como HMAC-SHA256 irreversible)
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_hash TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('servidor', 'lider_entidad', 'alcaldia')),
+  entity_id UUID NOT NULL REFERENCES entities(id) ON DELETE RESTRICT,
+  verified_institution BOOLEAN NOT NULL DEFAULT FALSE,
+  points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+  sessions_completed INTEGER NOT NULL DEFAULT 0 CHECK (sessions_completed >= 0),
+  streak_days INTEGER NOT NULL DEFAULT 0 CHECK (streak_days >= 0),
+  last_practice_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_entity_id ON users(entity_id);
+
+-- Relación opcional de sesión con usuario autenticado (nunca expuesta en analítica)
+ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE SET NULL;

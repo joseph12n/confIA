@@ -100,6 +100,100 @@ export const CoachFeedbackSchema = z.object({
 });
 export type CoachFeedback = z.infer<typeof CoachFeedbackSchema>;
 
+export const UserRoleSchema = z.enum(["servidor", "lider_entidad", "alcaldia"]);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const DocumentNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6,10}$/, {
+    message:
+      "Ingresa un documento numérico válido de 6 a 10 dígitos (sin puntos ni espacios).",
+  });
+
+export const PasswordSchema = z
+  .string()
+  .min(8, "La contraseña debe tener al menos 8 caracteres.")
+  .max(72, "La contraseña no puede superar 72 caracteres.")
+  .refine((val) => /[a-zA-Z]/.test(val) && /\d/.test(val), {
+    message: "La contraseña debe incluir al menos una letra y un número.",
+  });
+
+function hasNoPiiInDisplayName(value: string): boolean {
+  return (
+    !/\d{6,}/.test(value.replace(/\D/g, "")) &&
+    !/[\w.+-]+@[\w-]+\.[\w.-]+/.test(value)
+  );
+}
+
+export const AliasDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Ingresa un nombre visible o alias de al menos 2 caracteres.")
+  .max(80, "El alias no puede superar 80 caracteres.")
+  .refine((value) => !/\d{6,}/.test(value.replace(/\D/g, "")), {
+    message:
+      "Usa un alias demo: no incluyas números de documento (aunque los separes con puntos o espacios).",
+  })
+  .refine((value) => !/[\w.+-]+@[\w-]+\.[\w.-]+/.test(value), {
+    message: "Usa un alias demo: no incluyas correos electrónicos.",
+  });
+
+export const RegisterRequestSchema = z.object({
+  document: DocumentNumberSchema,
+  password: PasswordSchema,
+  displayName: AliasDisplayNameSchema,
+  role: UserRoleSchema,
+  entityId: z.string().min(1, "Selecciona una entidad distrital."),
+  institutionCode: z.string().trim().max(32).optional(),
+  acceptPrivacyPolicy: z.literal(true, {
+    errorMap: () => ({
+      message:
+        "Debes aceptar el tratamiento bajo Ley 1581 de 2012 para continuar.",
+    }),
+  }),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  document: DocumentNumberSchema,
+  password: z.string().min(1, "Ingresa tu contraseña.").max(72),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const AuthUserSchema = z.object({
+  id: z.string().min(1),
+  displayName: z.string().min(1),
+  role: UserRoleSchema,
+  entityId: z.string().min(1),
+  entityName: z.string().min(1),
+  verifiedInstitution: z.boolean(),
+  points: z.number().int().nonnegative(),
+  sessionsCompleted: z.number().int().nonnegative(),
+  streakDays: z.number().int().nonnegative(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
+export const AuthMeResponseSchema = z.object({
+  authenticated: z.boolean(),
+  user: AuthUserSchema.nullable(),
+});
+export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
+
+export const AuthSuccessResponseSchema = z.object({
+  user: AuthUserSchema,
+  redirectTo: z.string().min(1),
+});
+export type AuthSuccessResponse = z.infer<typeof AuthSuccessResponseSchema>;
+
+export const PointsAwardedSchema = z.object({
+  earned: z.number().int().nonnegative(),
+  breakdown: z.array(z.string()).min(1),
+  userTotalPoints: z.number().int().nonnegative(),
+  streakDays: z.number().int().nonnegative(),
+});
+export type PointsAwarded = z.infer<typeof PointsAwardedSchema>;
+
 export const EvaluateRequestSchema = z.object({
   entityId: z.string().min(1),
   scenarioId: z.string().min(1),
@@ -110,7 +204,7 @@ export const EvaluateRequestSchema = z.object({
     .max(80)
     // Normaliza antes de buscar: una cédula escrita "1.020.304.050" o
     // "1 020 304 050" también es PII y evade un regex sobre el texto crudo.
-    .refine((value) => !/\d{6,}/.test(value.replace(/\D/g, "")), {
+    .refine((value) => hasNoPiiInDisplayName(value) && !/\d{6,}/.test(value.replace(/\D/g, "")), {
       message:
         "Usa un alias demo: no incluyas números de documento (aunque los separes con puntos o espacios).",
     })
@@ -135,6 +229,7 @@ export const EvaluateResponseSchema = z.object({
   feedback: CoachFeedbackSchema,
   createdAt: z.string(),
   persistedIn: z.enum(["database", "mock"]),
+  pointsAwarded: PointsAwardedSchema.optional(),
 });
 export type EvaluateResponse = z.infer<typeof EvaluateResponseSchema>;
 

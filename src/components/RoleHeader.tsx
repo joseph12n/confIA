@@ -1,36 +1,88 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BarChart3, Building2, MessageSquareText, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Award,
+  Flame,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
+import type { AuthMeResponse, AuthUser, UserRole } from "@/lib/schemas";
 
-const ROLE_LINKS = [
-  {
-    href: "/",
-    role: "Servidor Público",
-    hint: "Cabina 2 min",
-    icon: MessageSquareText,
-  },
-  {
-    href: "/entidades",
-    role: "Líder de Entidad",
-    hint: "Fábrica de escenarios",
-    icon: Building2,
-  },
-  {
-    href: "/impacto",
-    role: "Alcaldía de Bogotá",
-    hint: "Impacto y brechas",
-    icon: BarChart3,
-  },
-] as const;
+function getHomeForRole(role: UserRole): string {
+  if (role === "lider_entidad") return "/entidades";
+  if (role === "alcaldia") return "/impacto";
+  return "/";
+}
+
+function formatRoleLabel(role: UserRole): string {
+  if (role === "lider_entidad") return "Líder de Entidad";
+  if (role === "alcaldia") return "Alcaldía de Bogotá";
+  return "Servidor Público";
+}
 
 export function RoleHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  function cancelSpeechOnRouteChange() {
+  const isLoginRoute = pathname.startsWith("/login");
+
+  const loadSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as AuthMeResponse;
+      if (!data.authenticated || !data.user) {
+        setUser(null);
+        if (!isLoginRoute) {
+          router.replace("/login");
+        }
+        return;
+      }
+
+      setUser(data.user);
+      const expectedPath = getHomeForRole(data.user.role);
+      if (isLoginRoute) {
+        router.replace(expectedPath);
+        return;
+      }
+
+      const matchesRoleRoute =
+        expectedPath === "/" ? pathname === "/" : pathname.startsWith(expectedPath);
+      if (!matchesRoleRoute) {
+        router.replace(expectedPath);
+      }
+    } catch {
+      // Mantiene estado actual si falla temporalmente la red
+    }
+  }, [isLoginRoute, pathname, router]);
+
+  useEffect(() => {
+    void loadSession();
+    const onAuthUpdated = () => {
+      void loadSession();
+    };
+    window.addEventListener("confia:auth-updated", onAuthUpdated);
+    return () => {
+      window.removeEventListener("confia:auth-updated", onAuthUpdated);
+    };
+  }, [loadSession]);
+
+  async function handleLogout() {
+    if (isLoggingOut) return;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
+    }
+    setIsLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      router.replace("/login");
+    } finally {
+      setIsLoggingOut(false);
     }
   }
 
@@ -56,39 +108,45 @@ export function RoleHeader() {
           </div>
         </div>
 
-        <nav
-          aria-label="Selector de rol"
-          className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1"
-        >
-          {ROLE_LINKS.map(({ href, role, hint, icon: Icon }) => {
-            const isActive =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
+        {!isLoginRoute && user && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md border border-[#1E3A8A]/20 bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#1E3A8A]">
+              {formatRoleLabel(user.role)} · {user.entityName}
+            </span>
 
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={cancelSpeechOnRouteChange}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium ${
-                  isActive
-                    ? "bg-[#1E3A8A] text-white"
-                    : "text-[#475569] hover:bg-white hover:text-[#0F172A]"
-                }`}
+            <span className="text-xs font-medium text-[#0F172A]">
+              {user.displayName}
+            </span>
+
+            <span
+              title="Puntos de Confianza acumulados"
+              className="tabular-nums inline-flex items-center gap-1 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-xs font-bold text-[#D97706]"
+            >
+              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+              {user.points} pts
+            </span>
+
+            {user.streakDays > 0 && (
+              <span
+                title="Racha de días practicando"
+                className="tabular-nums inline-flex items-center gap-1 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-1 text-xs font-semibold text-[#059669]"
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{role}</span>
-                <span
-                  className={`hidden text-[11px] md:inline ${
-                    isActive ? "text-blue-100" : "text-[#64748B]"
-                  }`}
-                >
-                  · {hint}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                {user.streakDays}d
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] disabled:opacity-50"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Cerrar sesión
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

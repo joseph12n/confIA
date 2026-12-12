@@ -175,6 +175,73 @@ async function main() {
   );
   console.log("  [OK] GET /api/dashboard");
 
+  // 7. Auth (register, duplicate 409, login demo, me, points on evaluate, logout)
+  const uniqueDoc = String(Math.floor(10000000 + Math.random() * 89999999));
+  const regPayload = {
+    document: uniqueDoc,
+    password: "Password123",
+    displayName: "Usuario Smoke Test",
+    role: "servidor",
+    entityId: firstEntity.id,
+    institutionCode: "CADE-2026",
+    acceptPrivacyPolicy: true,
+  };
+  const regRes = await requestJson("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(regPayload),
+  });
+  assert(regRes.status === 201, `POST /api/auth/register -> HTTP ${regRes.status}`);
+  assert(regRes.json.user?.verifiedInstitution === true, "Código CADE-2026 debe verificar institución");
+  assert(!("documentHash" in (regRes.json.user || {})), "No debe exponer documentHash en API");
+
+  const dupRes = await requestJson("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(regPayload),
+  });
+  assert(dupRes.status === 409, `Registro duplicado debe responder 409 (recibió ${dupRes.status})`);
+
+  const loginRes = await requestJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ document: "1010101010", password: "Confia2026!" }),
+  });
+  assert(loginRes.status === 200, `POST /api/auth/login demo -> HTTP ${loginRes.status}`);
+  const rawSetCookie = loginRes.headers.get("set-cookie") || "";
+  const cookiePair = rawSetCookie.split(";")[0];
+  assert(cookiePair.startsWith("confia_session="), "Login debe emitir cookie confia_session");
+
+  const meBefore = await requestJson("/api/auth/me", {
+    headers: { Cookie: cookiePair },
+  });
+  assert(meBefore.status === 200 && meBefore.json.authenticated === true, "GET /api/auth/me autenticado");
+  const initialPoints = meBefore.json.user.points;
+
+  const evalAuthRes = await requestJson("/api/evaluate", {
+    method: "POST",
+    headers: { Cookie: cookiePair },
+    body: JSON.stringify(evalPayload),
+  });
+  assert(evalAuthRes.status === 200, `POST /api/evaluate autenticado -> HTTP ${evalAuthRes.status}`);
+  assert(
+    typeof evalAuthRes.json.pointsAwarded?.earned === "number" &&
+      evalAuthRes.json.pointsAwarded.earned >= 100,
+    "Debe otorgar >= 100 puntos al usuario autenticado"
+  );
+
+  const meAfter = await requestJson("/api/auth/me", {
+    headers: { Cookie: cookiePair },
+  });
+  assert(
+    meAfter.json.user.points === initialPoints + evalAuthRes.json.pointsAwarded.earned,
+    "Puntos en /api/auth/me deben incrementarse exactamente con pointsAwarded.earned"
+  );
+
+  const logoutRes = await requestJson("/api/auth/logout", {
+    method: "POST",
+    headers: { Cookie: cookiePair },
+  });
+  assert(logoutRes.status === 200, "POST /api/auth/logout -> HTTP 200");
+  console.log("  [OK] Auth + Roles + Puntos (/api/auth/* y /api/evaluate)");
+
   console.log("Todos los smoke tests de ConfIA pasaron correctamente.");
 }
 

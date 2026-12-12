@@ -109,6 +109,7 @@ export async function findPracticeContextInDatabase(
 export interface NewPracticeSession {
   entityId: string;
   scenarioId: string;
+  userId?: string | null;
   serverName: string;
   transcript: TranscriptTurn[];
   scores: CompetencyScores;
@@ -126,15 +127,16 @@ export async function insertPracticeSession(
 ): Promise<{ id: string; createdAt: string }> {
   const rows = await query<{ id: string; created_at: Date }>(
     `INSERT INTO practice_sessions (
-       entity_id, scenario_id, server_name, transcript_json,
+       entity_id, scenario_id, user_id, server_name, transcript_json,
        score_empathy, score_clarity, score_deescalation, score_resolution,
        flag_defensive_prob, flag_no_route_prob, evaluation_engine, feedback_json
      )
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
      RETURNING id, created_at`,
     [
       session.entityId,
       session.scenarioId,
+      session.userId ?? null,
       session.serverName,
       JSON.stringify(session.transcript),
       session.scores.empathy,

@@ -131,21 +131,36 @@ export function InterviewBooth() {
     let active = true;
     async function loadCatalog() {
       try {
-        const res = await fetch("/api/entities", { cache: "no-store" });
-        if (!res.ok) throw new Error("No se pudieron cargar las entidades.");
-        const data = (await res.json()) as {
+        const [entitiesRes, meRes] = await Promise.all([
+          fetch("/api/entities", { cache: "no-store" }),
+          fetch("/api/auth/me", { cache: "no-store" }),
+        ]);
+        if (!entitiesRes.ok) throw new Error("No se pudieron cargar las entidades.");
+        const data = (await entitiesRes.json()) as {
           entities: Entity[];
           scenarios: Scenario[];
         };
+        const me = meRes.ok
+          ? ((await meRes.json()) as {
+              authenticated?: boolean;
+              user?: { displayName: string; entityId: string } | null;
+            })
+          : null;
         if (!active) return;
 
         setEntities(data.entities);
         setScenarios(data.scenarios);
-        const firstEntity = data.entities[0];
-        if (firstEntity) {
-          setSelectedEntityId(firstEntity.id);
+        if (me?.authenticated && me.user) {
+          setServerName(me.user.displayName);
+        }
+        const preferredEntity =
+          (me?.authenticated && me.user
+            ? data.entities.find((e) => e.id === me.user?.entityId)
+            : undefined) ?? data.entities[0];
+        if (preferredEntity) {
+          setSelectedEntityId(preferredEntity.id);
           const firstScenario = data.scenarios.find(
-            (s) => s.entityId === firstEntity.id
+            (s) => s.entityId === preferredEntity.id
           );
           if (firstScenario) {
             setSelectedScenarioId(firstScenario.id);
@@ -356,6 +371,7 @@ export function InterviewBooth() {
 
       const result = (await res.json()) as EvaluateResponse;
       setEvaluation(result);
+      window.dispatchEvent(new Event("confia:auth-updated"));
     } catch (err) {
       setErrorMessage(
         err instanceof Error

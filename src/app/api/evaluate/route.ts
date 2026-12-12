@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { evaluateWithGemini, generateCoachFeedback } from "@/lib/ai/evaluator";
 import { isGeminiConfigured } from "@/lib/ai/gemini-client";
+import { calculateSessionPoints, getSessionFromRequest } from "@/lib/auth";
+import { awardUserPoints } from "@/lib/auth-store";
 import { isDatabaseConfigured } from "@/lib/db";
 import {
   buildHeuristicCoach,
@@ -177,9 +179,12 @@ export async function POST(req: Request) {
       resolution: scaleRawScore(evalResult.rawScores.resolution),
     };
 
+    const session = getSessionFromRequest(req);
+
     const sessionData = {
       entityId: entity.id,
       scenarioId: scenario.id,
+      userId: session?.uid ?? null,
       serverName,
       scores,
       defensiveToneProb: evalResult.defensiveToneProb,
@@ -203,6 +208,36 @@ export async function POST(req: Request) {
       saved = recordMockSession(sessionData);
     }
 
+    const overallScore = computeOverallScore(scores);
+    const defensiveToneActive = isAlertActive(evalResult.defensiveToneProb);
+    const noClearRouteActive = isAlertActive(evalResult.noClearRouteProb);
+
+    let pointsAwarded:
+      | {
+          earned: number;
+          breakdown: string[];
+          userTotalPoints: number;
+          streakDays: number;
+        }
+      | undefined;
+
+    if (session?.uid) {
+      const calc = calculateSessionPoints({
+        overallScore,
+        scores,
+        hasActiveAlert: defensiveToneActive || noClearRouteActive,
+      });
+      const updatedUser = await awardUserPoints(session.uid, calc.earned);
+      if (updatedUser) {
+        pointsAwarded = {
+          earned: calc.earned,
+          breakdown: calc.breakdown,
+          userTotalPoints: updatedUser.totalPoints,
+          streakDays: updatedUser.streakDays,
+        };
+      }
+    }
+
     const payload = EvaluateResponseSchema.parse({
       sessionId: saved.id,
       entityId: entity.id,
@@ -210,18 +245,19 @@ export async function POST(req: Request) {
       scenarioId: scenario.id,
       scenarioTitle: scenario.title,
       serverName,
-      overallScore: computeOverallScore(scores),
+      overallScore,
       scores,
       flags: {
         defensiveToneProb: evalResult.defensiveToneProb,
-        defensiveToneActive: isAlertActive(evalResult.defensiveToneProb),
+        defensiveToneActive,
         noClearRouteProb: evalResult.noClearRouteProb,
-        noClearRouteActive: isAlertActive(evalResult.noClearRouteProb),
+        noClearRouteActive,
       },
       evaluationEngine: evalResult.engine,
       feedback,
       createdAt: saved.createdAt,
       persistedIn,
+      pointsAwarded,
     });
 
     return NextResponse.json(payload, { headers: NO_STORE });

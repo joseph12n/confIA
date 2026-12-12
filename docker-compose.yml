@@ -32,6 +32,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+      AUTH_SECRET: ${AUTH_SECRET:-confia-dev-secret-change-me}
+      AUTH_PEPPER: ${AUTH_PEPPER:-confia-dev-pepper-change-me}
       NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-production}
 
 volumes:

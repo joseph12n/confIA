@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, RotateCcw, Sparkles } from "lucide-react";
+import { AlertTriangle, Award, CheckCircle2, RotateCcw, Sparkles } from "lucide-react";
 import type { CompetencyKey, EvaluateResponse } from "@/lib/schemas";
 import { COMPETENCY_META, getScoreBand } from "@/lib/scoring";
 
@@ -91,6 +91,32 @@ export function EvaluationReport({
           </button>
         </div>
       </div>
+
+      {/* Puntos de Confianza ganados en la sesión (cuando hay sesión autenticada) */}
+      {evaluation.pointsAwarded && (
+        <div className="flex flex-col gap-2 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <Award
+              className="mt-0.5 h-5 w-5 shrink-0 text-[#059669]"
+              aria-hidden="true"
+            />
+            <div>
+              <div className="tabular-nums text-sm font-bold text-[#0F172A]">
+                +{evaluation.pointsAwarded.earned} Puntos de Confianza
+              </div>
+              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#475569]">
+                {evaluation.pointsAwarded.breakdown.map((item, idx) => (
+                  <span key={idx}>{item}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="tabular-nums text-xs font-semibold text-[#059669]">
+            Total acumulado: {evaluation.pointsAwarded.userTotalPoints} pts · Racha{" "}
+            {evaluation.pointsAwarded.streakDays}d
+          </div>
+        </div>
+      )}
 
       {/* 4 Competencias alineadas a FT-177 y Manual v3 */}
       <div>
