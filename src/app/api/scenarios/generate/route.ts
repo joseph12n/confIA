@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { generateScenarioDraft } from "@/lib/ai/scenario-gen";
 import { scrapeOfficialUrl, truncateOfficialContent } from "@/lib/ai/firecrawl";
-import { generateMockScenarioDraft, getMockStore } from "@/lib/mocks";
+import { findEntityById } from "@/lib/catalog";
+import { generateMockScenarioDraft } from "@/lib/mocks";
 import {
   GenerateScenarioRequestSchema,
   ScenarioDraftSchema,
@@ -24,10 +25,13 @@ export async function POST(req: Request) {
       );
     }
 
-    const store = getMockStore();
-    const entity =
-      store.entities.find((e) => e.id === parsed.data.entityId) ??
-      store.entities[0];
+    const entity = await findEntityById(parsed.data.entityId);
+    if (!entity) {
+      return NextResponse.json(
+        { error: "La entidad no existe en el catálogo." },
+        { status: 404 }
+      );
+    }
 
     let sourceContent = parsed.data.rawText ?? "";
     let sourceMode: "firecrawl" | "text" | "mock" =

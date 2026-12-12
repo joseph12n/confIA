@@ -1,26 +1,20 @@
+import { buildDashboardResponse } from "@/lib/dashboard";
 import type {
   ChatRequest,
   ChatResponse,
-  CompetencyKey,
+  CoachFeedback,
+  CompetencyScores,
   CreateScenarioRequest,
   CreateScenarioResponse,
   DashboardResponse,
   EntitiesResponse,
   Entity,
-  EntityComparison,
-  EvaluateRequest,
-  EvaluateResponse,
+  EvaluationEngine,
   GenerateScenarioRequest,
   Scenario,
   ScenarioDraft,
-  WeeklyPoint,
+  TranscriptTurn,
 } from "@/lib/schemas";
-import {
-  COMPETENCY_META,
-  computeOverallScore,
-  isAlertActive,
-  scaleRawScore,
-} from "@/lib/scoring";
 import { buildSeedSessions, SEED_ENTITIES, SEED_SCENARIOS } from "@/lib/seed-data";
 
 interface StoredSession {
@@ -28,16 +22,10 @@ interface StoredSession {
   entityId: string;
   scenarioId: string;
   serverName: string;
-  weekLabel: string;
-  scores: {
-    empathy: number;
-    clarity: number;
-    deescalation: number;
-    resolution: number;
-  };
+  scores: CompetencyScores;
   defensiveToneProb: number;
   noClearRouteProb: number;
-  evaluationEngine: "gemini" | "mock";
+  evaluationEngine: EvaluationEngine;
   createdAt: string;
 }
 
@@ -58,7 +46,6 @@ function createInitialStore(): MockStore {
     entityId: s.entityId,
     scenarioId: s.scenarioId,
     serverName: s.serverName,
-    weekLabel: s.weekLabel,
     scores: s.scores,
     defensiveToneProb: s.defensiveToneProb,
     noClearRouteProb: s.noClearRouteProb,
@@ -146,98 +133,105 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
   };
 }
 
-export function evaluateMockSession(input: EvaluateRequest): EvaluateResponse {
+/**
+ * Contexto de práctica desde el store en memoria. Sin fallback silencioso:
+ * devuelve null si el escenario (o su entidad) no existe.
+ */
+export function findMockPracticeContext(
+  scenarioId: string
+): { entity: Entity; scenario: Scenario } | null {
   const store = getMockStore();
-  const entity =
-    store.entities.find((e) => e.id === input.entityId) ?? store.entities[0];
-  const scenario =
-    store.scenarios.find((s) => s.id === input.scenarioId) ?? store.scenarios[0];
+  const scenario = store.scenarios.find((s) => s.id === scenarioId);
+  if (!scenario) return null;
+  const entity = store.entities.find((e) => e.id === scenario.entityId);
+  return entity ? { entity, scenario } : null;
+}
 
-  const serverText = input.transcript
+function readServerSignals(transcript: TranscriptTurn[]) {
+  const serverText = transcript
     .filter((t) => t.role === "server")
     .map((t) => t.text)
     .join(" ")
     .toLowerCase();
 
-  const hasWarmth =
-    /buenos días|buenas tardes|con gusto|entiendo|disculpe|tranquil|ayudar/.test(
-      serverText
-    );
-  const hasClarity =
-    /paso|copia|ventanilla|documento|hoy|sencillo|radicado|primer piso/.test(
-      serverText
-    );
-  const hasConfirmation =
-    /quedó claro|le queda claro|alguna duda|confirmar|entiende/.test(serverText);
-  const hasDefensive =
-    /no es mi culpa|no me toca|reglamento|así es el sistema|espere su turno/.test(
-      serverText
-    );
-
-  const scores = {
-    empathy: scaleRawScore(hasWarmth ? 3.4 : 2.3),
-    clarity: scaleRawScore(hasClarity ? 3.3 : 2.1),
-    deescalation: scaleRawScore(hasDefensive ? 1.5 : hasWarmth ? 3.2 : 2.5),
-    resolution: scaleRawScore(hasConfirmation ? 3.6 : hasClarity ? 2.6 : 1.7),
+  return {
+    hasWarmth:
+      /buenos días|buenas tardes|con gusto|entiendo|disculpe|tranquil|ayudar/.test(
+        serverText
+      ),
+    hasClarity:
+      /paso|copia|ventanilla|documento|hoy|sencillo|radicado|primer piso/.test(
+        serverText
+      ),
+    hasConfirmation:
+      /quedó claro|le queda claro|alguna duda|confirmar|entiende/.test(serverText),
+    hasDefensive:
+      /no es mi culpa|no me toca|reglamento|así es el sistema|espere su turno/.test(
+        serverText
+      ),
   };
+}
 
-  const defensiveToneProb = hasDefensive ? 0.72 : 0.12;
-  const noClearRouteProb = hasConfirmation ? 0.14 : 0.64;
-
-  const firstServerQuote =
-    input.transcript.find((t) => t.role === "server")?.text ??
-    "Pase sus documentos para revisar.";
-
-  const createdAt = new Date().toISOString();
-  const sessionId = crypto.randomUUID();
-
-  store.sessions.push({
-    id: sessionId,
-    entityId: entity.id,
-    scenarioId: scenario.id,
-    serverName: input.serverName,
-    weekLabel: "Semana 4",
-    scores,
-    defensiveToneProb,
-    noClearRouteProb,
-    evaluationEngine: "mock",
-    createdAt,
-  });
+/**
+ * Evaluador heurístico local (palabras clave, sin IA) para desarrollo y demos sin
+ * llaves. Devuelve puntajes crudos 0..4 igual que Gemini; quien lo use
+ * debe reportarlo como motor "mock".
+ */
+export function evaluateHeuristically(transcript: TranscriptTurn[]): {
+  rawScores: CompetencyScores;
+  defensiveToneProb: number;
+  noClearRouteProb: number;
+} {
+  const { hasWarmth, hasClarity, hasConfirmation, hasDefensive } =
+    readServerSignals(transcript);
 
   return {
-    sessionId,
-    entityId: entity.id,
-    entityName: entity.name,
-    scenarioId: scenario.id,
-    scenarioTitle: scenario.title,
-    serverName: input.serverName,
-    overallScore: computeOverallScore(scores),
-    scores,
-    flags: {
-      defensiveToneProb,
-      defensiveToneActive: isAlertActive(defensiveToneProb),
-      noClearRouteProb,
-      noClearRouteActive: isAlertActive(noClearRouteProb),
+    rawScores: {
+      empathy: hasWarmth ? 3.4 : 2.3,
+      clarity: hasClarity ? 3.3 : 2.1,
+      deescalation: hasDefensive ? 1.5 : hasWarmth ? 3.2 : 2.5,
+      resolution: hasConfirmation ? 3.6 : hasClarity ? 2.6 : 1.7,
     },
-    evaluationEngine: "mock",
-    feedback: {
-      summary: hasConfirmation
-        ? `Atención cercana y resolutiva en ${entity.name}; cerraste confirmando comprensión según el criterio P2.9.`
-        : `Buena disposición en ${entity.name}, pero faltó confirmar explícitamente con el ciudadano que el paso a seguir quedó claro (P2.9).`,
-      comparisons: [
-        {
-          said: firstServerQuote.slice(0, 140),
-          better:
-            "Con mucho gusto le ayudo aquí mismo. Para resolver hoy necesita este documento puntual; ¿le queda claro el paso o lo repasamos juntos?",
-          why: "Combina trato cálido, lenguaje cotidiano y confirmación P2.9.",
-        },
-      ],
-      microHabit:
-        "Antes de despedir al ciudadano, pregunta siempre: '¿Le quedó claro qué sigue y dónde consultar su respuesta?'",
-    },
-    createdAt,
-    persistedIn: "mock",
+    defensiveToneProb: hasDefensive ? 0.72 : 0.12,
+    noClearRouteProb: hasConfirmation ? 0.14 : 0.64,
   };
+}
+
+/** Coach heurístico que acompaña al evaluador "mock" (cita la primera frase del servidor). */
+export function buildHeuristicCoach(
+  transcript: TranscriptTurn[],
+  entityName: string
+): CoachFeedback {
+  const { hasConfirmation } = readServerSignals(transcript);
+  const firstServerQuote =
+    transcript.find((t) => t.role === "server")?.text ??
+    "Pase sus documentos para revisar.";
+
+  return {
+    summary: hasConfirmation
+      ? `Atención cercana y resolutiva en ${entityName}; cerraste confirmando comprensión según el criterio P2.9.`
+      : `Buena disposición en ${entityName}, pero faltó confirmar explícitamente con el ciudadano que el paso a seguir quedó claro (P2.9).`,
+    comparisons: [
+      {
+        said: firstServerQuote.slice(0, 140),
+        better:
+          "Con mucho gusto le ayudo aquí mismo. Para resolver hoy necesita este documento puntual; ¿le queda claro el paso o lo repasamos juntos?",
+        why: "Combina trato cálido, lenguaje cotidiano y confirmación P2.9.",
+      },
+    ],
+    microHabit:
+      "Antes de despedir al ciudadano, pregunta siempre: '¿Le quedó claro qué sigue y dónde consultar su respuesta?'",
+  };
+}
+
+/** Registra una sesión evaluada en el store en memoria (modo sin PostgreSQL). */
+export function recordMockSession(
+  session: Omit<StoredSession, "id" | "createdAt">
+): { id: string; createdAt: string } {
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  getMockStore().sessions.push({ ...session, id, createdAt });
+  return { id, createdAt };
 }
 
 export function generateMockScenarioDraft(
@@ -292,138 +286,13 @@ export function createMockScenario(
   };
 }
 
-function avg(nums: number[]): number {
-  if (nums.length === 0) return 0;
-  return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
-}
-
-export function getMockDashboardResponse(): DashboardResponse {
+export function getMockDashboardResponse(now = new Date()): DashboardResponse {
   const store = getMockStore();
-  const weeks = ["Semana 1", "Semana 2", "Semana 3", "Semana 4"];
-
-  const weeklyEvolution: WeeklyPoint[] = weeks.map((week) => {
-    const group = store.sessions.filter((s) => s.weekLabel === week);
-    const empathy = avg(group.map((s) => s.scores.empathy));
-    const clarity = avg(group.map((s) => s.scores.clarity));
-    const deescalation = avg(group.map((s) => s.scores.deescalation));
-    const resolution = avg(group.map((s) => s.scores.resolution));
-    return {
-      week,
-      sessions: group.length,
-      empathy,
-      clarity,
-      deescalation,
-      resolution,
-      average: avg([empathy, clarity, deescalation, resolution]),
-    };
-  });
-
-  const entityComparison: EntityComparison[] = store.entities.map((entity) => {
-    const group = store.sessions.filter((s) => s.entityId === entity.id);
-    const empathy = avg(group.map((s) => s.scores.empathy));
-    const clarity = avg(group.map((s) => s.scores.clarity));
-    const deescalation = avg(group.map((s) => s.scores.deescalation));
-    const resolution = avg(group.map((s) => s.scores.resolution));
-    const alerts = group.filter(
-      (s) =>
-        isAlertActive(s.defensiveToneProb) || isAlertActive(s.noClearRouteProb)
-    ).length;
-
-    return {
-      entityId: entity.id,
-      slug: entity.slug,
-      entityName: entity.name,
-      sessions: group.length,
-      empathy,
-      clarity,
-      deescalation,
-      resolution,
-      average: avg([empathy, clarity, deescalation, resolution]),
-      alertRatePercent:
-        group.length === 0 ? 0 : Math.round((alerts / group.length) * 100),
-    };
-  });
-
-  const sortedSessions = [...store.sessions].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-  const latest = sortedSessions[0] ?? null;
-
-  const totalAlerts = store.sessions.filter(
-    (s) =>
-      isAlertActive(s.defensiveToneProb) || isAlertActive(s.noClearRouteProb)
-  ).length;
-
-  const overallAverage = avg(
-    store.sessions.map((s) => computeOverallScore(s.scores))
-  );
-
-  // Determinar brecha prioritaria real de las sesiones actuales
-  const compKeys: CompetencyKey[] = [
-    "empathy",
-    "clarity",
-    "deescalation",
-    "resolution",
-  ];
-  let worstEntity = entityComparison[0];
-  let worstKey: CompetencyKey = "resolution";
-  let worstScore = 10;
-
-  for (const ent of entityComparison) {
-    for (const key of compKeys) {
-      if (ent.sessions > 0 && ent[key] < worstScore) {
-        worstScore = ent[key];
-        worstKey = key;
-        worstEntity = ent;
-      }
-    }
-  }
-
-  const latestEntity = latest
-    ? store.entities.find((e) => e.id === latest.entityId)
-    : null;
-  const latestScenario = latest
-    ? store.scenarios.find((s) => s.id === latest.scenarioId)
-    : null;
-
-  return {
-    generatedAt: new Date().toISOString(),
+  return buildDashboardResponse({
     source: "mock",
-    latestPractice: latest
-      ? {
-          sessionId: latest.id,
-          serverName: latest.serverName,
-          entityName: latestEntity?.name ?? "Entidad Distrital",
-          scenarioTitle: latestScenario?.title ?? "Práctica de ventanilla",
-          overallScore: computeOverallScore(latest.scores),
-          evaluationEngine: latest.evaluationEngine,
-          hasActiveAlert:
-            isAlertActive(latest.defensiveToneProb) ||
-            isAlertActive(latest.noClearRouteProb),
-          createdAt: latest.createdAt,
-        }
-      : null,
-    kpis: {
-      totalSessions: store.sessions.length,
-      overallAverage,
-      activeEntities: store.entities.length,
-      alertRatePercent:
-        store.sessions.length === 0
-          ? 0
-          : Math.round((totalAlerts / store.sessions.length) * 100),
-    },
-    weeklyEvolution,
-    entityComparison,
-    priorityGap: {
-      competency: worstKey,
-      label: COMPETENCY_META[worstKey].label,
-      axis: COMPETENCY_META[worstKey].axis,
-      averageScore: worstScore,
-      entityName: worstEntity?.entityName ?? "Secretaría Distrital del Hábitat",
-      recommendation:
-        worstKey === "resolution"
-          ? "Reforzar confirmación explícita P2.9 al cierre de cada atención para evitar devoluciones y reprocesos."
-          : "Reforzar micro-prácticas de 2 minutos enfocadas en lenguaje cotidiano y contención emocional.",
-    },
-  };
+    entities: store.entities,
+    scenarioTitles: new Map(store.scenarios.map((s) => [s.id, s.title])),
+    sessions: store.sessions,
+    now,
+  });
 }

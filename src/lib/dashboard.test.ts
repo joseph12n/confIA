@@ -1,0 +1,143 @@
+/**
+ * Pruebas unitarias del constructor del tablero (auditoría H6).
+ * Ejecutar: npx tsx --test src/lib/dashboard.test.ts
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  buildDashboardResponse,
+  isSeedSession,
+  relativeWeekLabel,
+  type DashboardInput,
+  type DashboardSessionInput,
+} from "@/lib/dashboard";
+import { DashboardResponseSchema } from "@/lib/schemas";
+
+const NOW = new Date("2026-12-12T12:00:00.000Z");
+const DAY = 86_400_000;
+const daysAgo = (d: number) => new Date(NOW.getTime() - d * DAY).toISOString();
+
+const ENTITIES = [
+  { id: "e1", slug: "red-cade", name: "Red CADE" },
+  { id: "e2", slug: "alcaldias", name: "Alcaldías Locales" },
+  { id: "e3", slug: "habitat", name: "Hábitat" },
+];
+
+function session(overrides: Partial<DashboardSessionInput>): DashboardSessionInput {
+  return {
+    id: "aaaaaaaa-0000-4000-8000-000000000001",
+    entityId: "e1",
+    scenarioId: "s1",
+    serverName: "Alias demo",
+    scores: { empathy: 7.8, clarity: 7.8, deescalation: 7.8, resolution: 7.8 },
+    defensiveToneProb: 0.1,
+    noClearRouteProb: 0.1,
+    evaluationEngine: "mock",
+    createdAt: daysAgo(1),
+    ...overrides,
+  };
+}
+
+function input(sessions: DashboardSessionInput[]): DashboardInput {
+  return {
+    source: "database",
+    entities: ENTITIES,
+    scenarioTitles: new Map([
+      ["s1", "Escenario 1"],
+      ["s2", "Escenario 2"],
+    ]),
+    sessions,
+    now: NOW,
+  };
+}
+
+describe("relativeWeekLabel", () => {
+  it("asigna semanas relativas a now", () => {
+    assert.equal(relativeWeekLabel(daysAgo(0), NOW), "Semana 4");
+    assert.equal(relativeWeekLabel(daysAgo(6.9), NOW), "Semana 4");
+    assert.equal(relativeWeekLabel(daysAgo(7), NOW), "Semana 3");
+    assert.equal(relativeWeekLabel(daysAgo(14), NOW), "Semana 2");
+    assert.equal(relativeWeekLabel(daysAgo(27.9), NOW), "Semana 1");
+  });
+
+  it("devuelve null desde los 28 días", () => {
+    assert.equal(relativeWeekLabel(daysAgo(28), NOW), null);
+    assert.equal(relativeWeekLabel(daysAgo(90), NOW), null);
+  });
+
+  it("cuenta como hoy una fecha levemente futura (desfase de reloj)", () => {
+    assert.equal(relativeWeekLabel(new Date(NOW.getTime() + 5_000).toISOString(), NOW), "Semana 4");
+  });
+
+  it("devuelve null con fechas inválidas en lugar de undefined", () => {
+    assert.equal(relativeWeekLabel("no-es-fecha", NOW), null);
+    assert.equal(relativeWeekLabel(daysAgo(1), new Date("inválida")), null);
+  });
+});
+
+describe("isSeedSession", () => {
+  it("reconoce los ids deterministas de las sesiones semilla", () => {
+    assert.equal(isSeedSession("33333333-3333-4333-8333-333333333301"), true);
+    assert.equal(isSeedSession("a79262f9-520d-4a9a-b8b9-01d382adbb62"), false);
+  });
+});
+
+describe("buildDashboardResponse", () => {
+  it("sin sesiones: 4 semanas en cero, sin última práctica y brecha neutra", () => {
+    const r = buildDashboardResponse(input([]));
+    DashboardResponseSchema.parse(r);
+    assert.equal(r.weeklyEvolution.length, 4);
+    assert.ok(r.weeklyEvolution.every((w) => w.sessions === 0 && w.average === 0));
+    assert.equal(r.latestPractice, null);
+    assert.deepEqual(r.kpis, {
+      totalSessions: 0,
+      overallAverage: 0,
+      activeEntities: 3,
+      alertRatePercent: 0,
+      demoSessions: 0,
+    });
+    assert.equal(r.priorityGap.averageScore, 0);
+    assert.equal(r.priorityGap.entityName, "Sin sesiones registradas");
+  });
+
+  it("agrega por semana, entidad y KPIs, y respeta el contrato Zod", () => {
+    const sessions = [
+      session({ id: "33333333-3333-4333-8333-333333333301", createdAt: daysAgo(20) }),
+      session({
+        id: "bbbbbbbb-0000-4000-8000-000000000002",
+        entityId: "e2",
+        scenarioId: "s2",
+        serverName: "Última",
+        scores: { empathy: 5.5, clarity: 5.5, deescalation: 3.3, resolution: 3.3 },
+        defensiveToneProb: 0.7,
+        createdAt: daysAgo(0.5),
+        evaluationEngine: "gemini",
+      }),
+      // Más de 28 días: cuenta en KPIs, pero no en la serie semanal.
+      session({ id: "cccccccc-0000-4000-8000-000000000003", createdAt: daysAgo(40) }),
+    ];
+    const r = buildDashboardResponse(input(sessions));
+    DashboardResponseSchema.parse(r);
+
+    assert.equal(r.kpis.totalSessions, 3);
+    assert.equal(r.kpis.demoSessions, 1);
+    assert.equal(r.kpis.alertRatePercent, 33);
+    assert.equal(r.weeklyEvolution.reduce((n, w) => n + w.sessions, 0), 2);
+    assert.equal(r.weeklyEvolution[1].sessions, 1); // Semana 2 (20 días)
+    assert.equal(r.weeklyEvolution[3].sessions, 1); // Semana 4 (medio día)
+
+    assert.equal(r.latestPractice?.serverName, "Última");
+    assert.equal(r.latestPractice?.scenarioTitle, "Escenario 2");
+    assert.equal(r.latestPractice?.evaluationEngine, "gemini");
+    assert.equal(r.latestPractice?.hasActiveAlert, true);
+
+    const habitat = r.entityComparison.find((e) => e.entityId === "e3");
+    assert.equal(habitat?.sessions, 0);
+    assert.equal(habitat?.average, 0);
+
+    // La brecha ignora entidades sin sesiones y elige la competencia más baja.
+    assert.equal(r.priorityGap.entityName, "Alcaldías Locales");
+    assert.equal(r.priorityGap.averageScore, 3.3);
+    assert.equal(r.priorityGap.competency, "deescalation");
+  });
+});

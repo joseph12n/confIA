@@ -3,13 +3,21 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  FlaskConical,
+  Info,
   Loader2,
   Radio,
   RefreshCw,
   ShieldAlert,
 } from "lucide-react";
+import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
-import type { DashboardResponse } from "@/lib/schemas";
+import type { DashboardResponse, EvaluationEngine } from "@/lib/schemas";
+
+const ENGINE_LABELS: Record<EvaluationEngine, string> = {
+  gemini: "Gemini",
+  mock: "Simulado (sin IA)",
+};
 
 export default function ImpactoPage() {
   const [data, setData] = useState<DashboardResponse | null>(null);
@@ -63,8 +71,9 @@ export default function ImpactoPage() {
             Tablero de Evolución — Cuidadores de la Confianza
           </h1>
           <p className="mt-1 text-sm text-[#475569]">
-            Medición objetiva de comportamiento en ventanilla por entidad y
-            competencia (superando encuestas saturadas en 97,7 %).
+            Práctica simulada con ciudadanos virtuales, evaluada por competencia
+            y entidad. Complementa la encuesta de satisfacción, que está saturada
+            (97,7 % en 4–5).
           </p>
         </div>
 
@@ -81,6 +90,30 @@ export default function ImpactoPage() {
           Actualizar sin caché
         </button>
       </div>
+
+      {/* Punto de partida real: el problema que ConfIA ataca */}
+      <Baseline2026Panel />
+
+      {/* Separador: desde aquí, métricas de la práctica simulada en ConfIA */}
+      <div className="flex items-center gap-2 pt-2">
+        <FlaskConical className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
+        <h2 className="text-base font-bold text-[#0F172A]">
+          Lo que mide ConfIA · práctica simulada
+        </h2>
+      </div>
+
+      {/* Aviso de datos de demostración */}
+      {(data.kpis.demoSessions ?? 0) > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#475569]">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#475569]" aria-hidden="true" />
+          <span>
+            <span className="font-semibold text-[#0F172A]">Datos de demostración:</span>{" "}
+            <span className="tabular-nums">{data.kpis.demoSessions}</span> de las{" "}
+            <span className="tabular-nums">{data.kpis.totalSessions}</span> sesiones
+            son datos semilla para ilustrar el tablero, no prácticas reales.
+          </span>
+        </div>
+      )}
 
       {/* Banner Última práctica registrada */}
       {data.latestPractice && (
@@ -109,10 +142,7 @@ export default function ImpactoPage() {
               {data.latestPractice.overallScore.toFixed(1)} / 10
             </span>
             <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#475569]">
-              Motor:{" "}
-              {data.latestPractice.evaluationEngine === "gemini"
-                ? "Gemini"
-                : "Mock local"}
+              Motor: {ENGINE_LABELS[data.latestPractice.evaluationEngine]}
             </span>
           </div>
         </div>
@@ -128,26 +158,26 @@ export default function ImpactoPage() {
             {data.kpis.totalSessions}
           </div>
           <div className="mt-1 text-[11px] text-[#475569]">
-            4 semanas (Semana 4 activa)
+            Últimas 4 semanas
           </div>
         </div>
 
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
           <div className="text-xs font-semibold text-[#475569]">
-            Promedio distrital
+            Promedio de las entidades piloto
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
             {data.kpis.overallAverage.toFixed(1)}
             <span className="text-sm font-normal text-[#475569]"> / 10</span>
           </div>
-          <div className="mt-1 text-[11px] text-[#059669]">
-            Calibrado en 4 ejes FT-177
+          <div className="mt-1 text-[11px] text-[#475569]">
+            4 ejes del Modelo de Servicio
           </div>
         </div>
 
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
           <div className="text-xs font-semibold text-[#475569]">
-            Entidades priorizadas
+            Entidades piloto (FT-177)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
             {data.kpis.activeEntities}

@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Migración idempotente para bases creadas con versiones anteriores de este esquema
+-- (motores 'typesafe' / 'claude_fallback'). NOT VALID: no revalida filas viejas, que
+-- `pnpm db:reset` borra; sí aplica a toda inserción nueva.
+ALTER TABLE practice_sessions DROP CONSTRAINT IF EXISTS practice_sessions_evaluation_engine_check;
+ALTER TABLE practice_sessions ADD CONSTRAINT practice_sessions_evaluation_engine_check
+  CHECK (evaluation_engine IN ('gemini', 'mock')) NOT VALID;
+
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_id ON practice_sessions(entity_id);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_created_at ON practice_sessions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_created ON practice_sessions(entity_id, created_at DESC);
