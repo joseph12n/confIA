@@ -16,11 +16,17 @@ Los bloques por persona de más abajo son el reparto original de la hora 0 y que
 | `tests/verify-*.ts`, `tests/smoke-api.mjs` *(Kevin lo amplía con la matriz QA)*, `.github/workflows/**`, `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/**`, `.github/pull_request_template.md` | Joseph |
 | `src/**/*.test.ts` (tests co-locados) | Quien es dueño del módulo que prueban |
 | `src/lib/schemas.ts` | **Joseph** (dueño del contrato); todo cambio requiere acuerdo de Juan Felipe y Juan Manuel antes del PR |
-| `docs/CONTEXTO-COLABORADORES.md` | Supervisor (HACKI), por PR |
+| `docs/CONTEXTO-COLABORADORES.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` | Supervisor (HACKI), por PR |
+| `scripts/calibrar-evaluador.ts` | Juan Felipe |
+| `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | **Joseph**; todo cambio de dependencia requiere aviso a los cuatro antes del PR |
+| `tsconfig.json`, `next.config.ts`, `postcss.config.mjs`, `eslint.config.mjs`, `.env.example`, `.gitignore` | Joseph |
+| `Dockerfile`, `docker-compose.yml`, `README.md` | Joseph |
 | `src/lib/auth.ts` | **no existe**: fuera del MVP (vigencia #34) |
 | `src/app/login/**` | **no existe**: fuera del MVP (vigencia #34) |
 
 Regla: si un PR toca un archivo de esta tabla o de los bloques de abajo sin coordinación previa, se comenta y no se bloquea; si toca `schemas.ts`, `scoring.ts` o `src/app/api/**` sin ser su dueño, se devuelve. Un archivo ausente de todo el mapa se reporta como **sin dueño declarado**, que no es lo mismo que "fuera de propiedad".
+
+**Cierre del mapa:** todo archivo que no figure ni acá ni en los bloques de abajo es de **Joseph** si vive en la raíz o en configuración, y del **supervisor** si es documentación de gobierno. **Todo archivo nuevo declara su dueño en el mismo PR que lo crea.** Con esa cláusula el mapa no vuelve a tener huecos: un faltante pasa a ser un incumplimiento del PR, no del mapa.
 
 ## Flujo de Desarrollo Obligatorio (Todos)
 
