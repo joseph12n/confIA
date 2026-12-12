@@ -1,11 +1,55 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, FileText, Globe, Loader2, Sparkles } from "lucide-react";
-import type { Entity, ScenarioDraft } from "@/lib/schemas";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  Globe,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
+import type {
+  CreateScenarioResponse,
+  Entity,
+  ScenarioDraft,
+} from "@/lib/schemas";
+
+const GENERATE_ERROR_FALLBACK = "No se pudo generar el borrador.";
+
+interface GenerateErrorBody {
+  error?: string;
+  issues?: {
+    formErrors: string[];
+    fieldErrors: Record<string, string[]>;
+  };
+}
+
+interface PublishedScenario {
+  id: string;
+  title: string;
+  persistedIn: "database" | "mock";
+}
+
+async function readGenerateErrorMessage(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as GenerateErrorBody | null;
+    const fieldMessages = Object.values(body?.issues?.fieldErrors ?? {});
+    const specific =
+      fieldMessages[0]?.[0] ??
+      body?.issues?.formErrors?.[0] ??
+      body?.error ??
+      "";
+    const trimmed = specific.trim();
+    return trimmed.length > 0 ? trimmed : GENERATE_ERROR_FALLBACK;
+  } catch {
+    return GENERATE_ERROR_FALLBACK;
+  }
+}
 
 export default function EntidadesPage() {
   const [entities, setEntities] = useState<Entity[]>([]);
+  const [isLoadingEntities, setIsLoadingEntities] = useState<boolean>(true);
   const [selectedEntityId, setSelectedEntityId] = useState<string>("");
   const [sourceType, setSourceType] = useState<"url" | "text">("url");
   const [sourceUrl, setSourceUrl] = useState<string>(
@@ -16,8 +60,14 @@ export default function EntidadesPage() {
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [draft, setDraft] = useState<ScenarioDraft | null>(null);
-  const [publishedMessage, setPublishedMessage] = useState<string | null>(null);
+  const [draftFromUnreadableUrl, setDraftFromUnreadableUrl] =
+    useState<boolean>(false);
+  const [publishedScenario, setPublishedScenario] =
+    useState<PublishedScenario | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const catalogEmpty = !isLoadingEntities && entities.length === 0 && !errorMessage;
+  const canGenerate = !isGenerating && !isLoadingEntities && entities.length > 0;
 
   useEffect(() => {
     fetch("/api/entities", { cache: "no-store" })
@@ -30,6 +80,9 @@ export default function EntidadesPage() {
       })
       .catch(() => {
         setErrorMessage("No fue posible cargar la lista de entidades.");
+      })
+      .finally(() => {
+        setIsLoadingEntities(false);
       });
   }, []);
 
@@ -39,7 +92,7 @@ export default function EntidadesPage() {
 
     setIsGenerating(true);
     setErrorMessage(null);
-    setPublishedMessage(null);
+    setPublishedScenario(null);
 
     try {
       const res = await fetch("/api/scenarios/generate", {
@@ -54,12 +107,14 @@ export default function EntidadesPage() {
       });
 
       if (!res.ok) {
-        const err = (await res.json()) as { error?: string };
-        throw new Error(err.error || "No se pudo generar el borrador.");
+        throw new Error(await readGenerateErrorMessage(res));
       }
 
       const generated = (await res.json()) as ScenarioDraft;
       setDraft(generated);
+      setDraftFromUnreadableUrl(
+        sourceType === "url" && generated.sourceMode !== "firecrawl"
+      );
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Error generando borrador."
@@ -95,13 +150,14 @@ export default function EntidadesPage() {
         throw new Error("No se pudo publicar el escenario.");
       }
 
-      const created = (await res.json()) as {
-        scenario: { title: string };
-      };
-      setPublishedMessage(
-        `Escenario "${created.scenario.title}" publicado. Ya aparece en la Cabina de Práctica (/).`
-      );
+      const created = (await res.json()) as CreateScenarioResponse;
+      setPublishedScenario({
+        id: created.scenario.id,
+        title: created.scenario.title,
+        persistedIn: created.persistedIn,
+      });
       setDraft(null);
+      setDraftFromUnreadableUrl(false);
     } catch {
       setErrorMessage("No fue posible guardar el escenario.");
     } finally {
@@ -144,8 +200,16 @@ export default function EntidadesPage() {
               id="factory-entity"
               value={selectedEntityId}
               onChange={(e) => setSelectedEntityId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              disabled={isLoadingEntities || entities.length === 0}
+              className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] disabled:bg-[#F8FAFC] disabled:text-[#475569]"
             >
+              {entities.length === 0 && (
+                <option value="">
+                  {isLoadingEntities
+                    ? "Cargando entidades..."
+                    : "Sin entidades registradas"}
+                </option>
+              )}
               {entities.map((ent) => (
                 <option key={ent.id} value={ent.id}>
                   {ent.name}
@@ -153,6 +217,20 @@ export default function EntidadesPage() {
               ))}
             </select>
           </div>
+
+          {catalogEmpty && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-xs text-[#D97706]"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Todavía no hay entidades registradas en el catálogo, así que no
+                es posible generar un borrador. Registra una entidad para
+                continuar.
+              </span>
+            </div>
+          )}
 
           <div>
             <span className="block text-xs font-semibold text-[#0F172A]">
@@ -225,21 +303,47 @@ export default function EntidadesPage() {
           )}
 
           {errorMessage && (
-            <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]">
+            <div
+              role="alert"
+              className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]"
+            >
               {errorMessage}
             </div>
           )}
 
-          {publishedMessage && (
-            <div className="flex items-start gap-2 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2.5 text-xs text-[#059669]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{publishedMessage}</span>
+          {publishedScenario && (
+            <div
+              role="status"
+              className={`flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs ${
+                publishedScenario.persistedIn === "database"
+                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]"
+                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]"
+              }`}
+            >
+              {publishedScenario.persistedIn === "database" ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <div className="space-y-1">
+                <p>
+                  {publishedScenario.persistedIn === "database"
+                    ? `Escenario "${publishedScenario.title}" publicado en PostgreSQL.`
+                    : `Escenario "${publishedScenario.title}" guardado solo en memoria: se perderá al reiniciar el servidor.`}
+                </p>
+                <a
+                  href={`/?scenario=${publishedScenario.id}`}
+                  className="inline-block font-semibold text-[#1E3A8A] underline underline-offset-2 hover:text-[#1E40AF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
+                >
+                  Abrir en la Cabina de Práctica
+                </a>
+              </div>
             </div>
           )}
 
           <button
             type="submit"
-            disabled={isGenerating}
+            disabled={!canGenerate}
             className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1E3A8A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
           >
             {isGenerating ? (
@@ -273,11 +377,32 @@ export default function EntidadesPage() {
                 </span>
               </div>
 
+              {draftFromUnreadableUrl && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-xs text-[#D97706]"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    No pudimos leer la URL oficial, así que este borrador es
+                    simulado. Cambia a “Texto de protocolo” y pega el contenido
+                    real del trámite antes de publicar.
+                  </span>
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-[#0F172A]">
+                <label
+                  htmlFor="draft-title"
+                  className="block text-xs font-semibold text-[#0F172A]"
+                >
                   Título del escenario
                 </label>
                 <input
+                  id="draft-title"
                   type="text"
                   required
                   value={draft.title}
@@ -289,10 +414,14 @@ export default function EntidadesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0F172A]">
+                <label
+                  htmlFor="draft-tramite-context"
+                  className="block text-xs font-semibold text-[#0F172A]"
+                >
                   Contexto del trámite
                 </label>
                 <textarea
+                  id="draft-tramite-context"
                   rows={2}
                   required
                   value={draft.tramiteContext}
@@ -304,10 +433,14 @@ export default function EntidadesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0F172A]">
+                <label
+                  htmlFor="draft-citizen-persona"
+                  className="block text-xs font-semibold text-[#0F172A]"
+                >
                   Perfil del ciudadano simulado
                 </label>
                 <input
+                  id="draft-citizen-persona"
                   type="text"
                   required
                   value={draft.citizenPersona}
@@ -319,10 +452,14 @@ export default function EntidadesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0F172A]">
+                <label
+                  htmlFor="draft-initial-message"
+                  className="block text-xs font-semibold text-[#0F172A]"
+                >
                   Frase inicial hablada (Mensaje 0)
                 </label>
                 <textarea
+                  id="draft-initial-message"
                   rows={2}
                   required
                   value={draft.initialMessage}
@@ -333,27 +470,35 @@ export default function EntidadesPage() {
                 />
               </div>
 
-              <div>
-                <span className="block text-xs font-semibold text-[#0F172A]">
+              <fieldset>
+                <legend className="block text-xs font-semibold text-[#0F172A]">
                   3 Puntos clave del protocolo
-                </span>
+                </legend>
                 <div className="mt-1.5 space-y-2">
                   {draft.protocolPoints.map((point, idx) => (
-                    <input
-                      key={idx}
-                      type="text"
-                      required
-                      value={point}
-                      onChange={(e) => {
-                        const next = [...draft.protocolPoints];
-                        next[idx] = e.target.value;
-                        setDraft({ ...draft, protocolPoints: next });
-                      }}
-                      className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 text-sm"
-                    />
+                    <div key={`protocol-point-${idx}`}>
+                      <label
+                        htmlFor={`protocol-point-${idx}`}
+                        className="sr-only"
+                      >
+                        Punto clave {idx + 1} del protocolo
+                      </label>
+                      <input
+                        id={`protocol-point-${idx}`}
+                        type="text"
+                        required
+                        value={point}
+                        onChange={(e) => {
+                          const next = [...draft.protocolPoints];
+                          next[idx] = e.target.value;
+                          setDraft({ ...draft, protocolPoints: next });
+                        }}
+                        className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 text-sm"
+                      />
+                    </div>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               <button
                 type="submit"
