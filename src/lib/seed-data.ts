@@ -6,7 +6,7 @@ import type {
   Scenario,
   TranscriptTurn,
 } from "@/lib/schemas";
-import { computeOverallScore, isAlertActive } from "@/lib/scoring";
+import { scaleRawScore } from "@/lib/scoring";
 
 export interface SeedSessionRecord {
   id: string;
@@ -170,105 +170,174 @@ export const SEED_SCENARIOS: Scenario[] = [
   },
 ];
 
+/**
+ * DATOS DE DEMOSTRACIÓN — no son evaluaciones reales.
+ *
+ * Las 29 sesiones semilla se reportan con motor "mock" para que el tablero nunca las
+ * presente como evaluadas por Gemini. Los puntajes se definen en la escala cruda de la
+ * rúbrica (enteros 0..4) y se escalan con `scaleRawScore`, igual que una evaluación real:
+ * cada competencia solo puede valer 1.0 / 3.3 / 5.5 / 7.8 / 10.0. Así una práctica en
+ * vivo durante la demo cae en los mismos valores posibles que la curva semilla.
+ *
+ * La transcripción y el feedback de cada sesión se eligen según su nivel, para que sean
+ * coherentes con los puntajes y las alertas (y el coach cite frases que sí aparecen).
+ */
+
+type RawScores = [empathy: number, clarity: number, deescalation: number, resolution: number];
+
 interface RawSeedBlueprint {
   entityIdx: number;
   scenarioIdx: number;
   serverName: string;
   weekLabel: "Semana 1" | "Semana 2" | "Semana 3" | "Semana 4";
   daysAgo: number;
-  scores: CompetencyScores;
-  defensiveToneProb: number;
-  noClearRouteProb: number;
-  engine: EvaluationEngine;
+  raw: RawScores;
 }
 
 // 29 sesiones en 4 semanas: Semana 4 intencionalmente liviana (3 sesiones)
 // para que una práctica en vivo durante la demo mueva visiblemente la curva.
+// Perfil por entidad alineado con FT-177: Red CADE alta, Alcaldías y Hábitat con brechas
+// en Reaccionar y Solucionar (P2.9) que se cierran semana a semana.
 const SESSION_BLUEPRINTS: RawSeedBlueprint[] = [
-  // Semana 1 (9 sesiones) — línea base con brechas iniciales FT-177
-  { entityIdx: 0, scenarioIdx: 0, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 1", daysAgo: 26, scores: { empathy: 7.4, clarity: 7.2, deescalation: 7.6, resolution: 7.0 }, defensiveToneProb: 0.14, noClearRouteProb: 0.25, engine: "gemini" },
-  { entityIdx: 0, scenarioIdx: 1, serverName: "Andrés Mejía — Red CADE", weekLabel: "Semana 1", daysAgo: 25, scores: { empathy: 7.8, clarity: 7.3, deescalation: 7.5, resolution: 7.1 }, defensiveToneProb: 0.12, noClearRouteProb: 0.22, engine: "gemini" },
-  { entityIdx: 0, scenarioIdx: 0, serverName: "Natalia Vélez — Red CADE", weekLabel: "Semana 1", daysAgo: 24, scores: { empathy: 7.5, clarity: 7.6, deescalation: 7.4, resolution: 6.9 }, defensiveToneProb: 0.16, noClearRouteProb: 0.30, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 1", daysAgo: 26, scores: { empathy: 5.9, clarity: 6.2, deescalation: 5.5, resolution: 5.2 }, defensiveToneProb: 0.64, noClearRouteProb: 0.68, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 3, serverName: "Laura Pineda — Alcaldía Suba", weekLabel: "Semana 1", daysAgo: 24, scores: { empathy: 6.4, clarity: 6.0, deescalation: 6.1, resolution: 5.5 }, defensiveToneProb: 0.42, noClearRouteProb: 0.65, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 2, serverName: "Carlos Niño — Alcaldía Engativá", weekLabel: "Semana 1", daysAgo: 23, scores: { empathy: 6.1, clarity: 6.5, deescalation: 5.8, resolution: 5.7 }, defensiveToneProb: 0.58, noClearRouteProb: 0.54, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 1", daysAgo: 25, scores: { empathy: 5.8, clarity: 4.8, deescalation: 6.0, resolution: 5.1 }, defensiveToneProb: 0.35, noClearRouteProb: 0.72, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 5, serverName: "Julián Ortiz — Hábitat", weekLabel: "Semana 1", daysAgo: 23, scores: { empathy: 5.5, clarity: 5.1, deescalation: 5.4, resolution: 4.9 }, defensiveToneProb: 0.62, noClearRouteProb: 0.69, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Tatiana Cruz — Hábitat", weekLabel: "Semana 1", daysAgo: 22, scores: { empathy: 6.0, clarity: 5.3, deescalation: 6.2, resolution: 5.4 }, defensiveToneProb: 0.31, noClearRouteProb: 0.59, engine: "gemini" },
+  // Semana 1 (9 sesiones) — línea base
+  { entityIdx: 0, scenarioIdx: 0, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 1", daysAgo: 26, raw: [3, 3, 3, 2] },
+  { entityIdx: 0, scenarioIdx: 1, serverName: "Andrés Mejía — Red CADE", weekLabel: "Semana 1", daysAgo: 25, raw: [3, 3, 3, 3] },
+  { entityIdx: 0, scenarioIdx: 0, serverName: "Natalia Vélez — Red CADE", weekLabel: "Semana 1", daysAgo: 24, raw: [3, 3, 3, 2] },
+  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 1", daysAgo: 26, raw: [2, 2, 1, 1] },
+  { entityIdx: 1, scenarioIdx: 3, serverName: "Laura Pineda — Alcaldía Suba", weekLabel: "Semana 1", daysAgo: 24, raw: [2, 2, 2, 1] },
+  { entityIdx: 1, scenarioIdx: 2, serverName: "Carlos Niño — Alcaldía Engativá", weekLabel: "Semana 1", daysAgo: 23, raw: [2, 2, 1, 2] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 1", daysAgo: 25, raw: [2, 1, 2, 1] },
+  { entityIdx: 2, scenarioIdx: 5, serverName: "Julián Ortiz — Hábitat", weekLabel: "Semana 1", daysAgo: 23, raw: [2, 2, 1, 1] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Tatiana Cruz — Hábitat", weekLabel: "Semana 1", daysAgo: 22, raw: [2, 1, 2, 2] },
 
   // Semana 2 (9 sesiones) — mejora progresiva en claridad y contención
-  { entityIdx: 0, scenarioIdx: 1, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 2", daysAgo: 19, scores: { empathy: 8.1, clarity: 7.9, deescalation: 8.0, resolution: 7.6 }, defensiveToneProb: 0.09, noClearRouteProb: 0.18, engine: "gemini" },
-  { entityIdx: 0, scenarioIdx: 0, serverName: "Andrés Mejía — Red CADE", weekLabel: "Semana 2", daysAgo: 18, scores: { empathy: 8.3, clarity: 8.0, deescalation: 7.9, resolution: 7.7 }, defensiveToneProb: 0.11, noClearRouteProb: 0.15, engine: "gemini" },
-  { entityIdx: 0, scenarioIdx: 1, serverName: "Natalia Vélez — Red CADE", weekLabel: "Semana 2", daysAgo: 16, scores: { empathy: 7.9, clarity: 7.8, deescalation: 8.1, resolution: 7.4 }, defensiveToneProb: 0.10, noClearRouteProb: 0.21, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 2", daysAgo: 19, scores: { empathy: 6.8, clarity: 6.9, deescalation: 6.6, resolution: 6.1 }, defensiveToneProb: 0.38, noClearRouteProb: 0.49, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 3, serverName: "Laura Pineda — Alcaldía Suba", weekLabel: "Semana 2", daysAgo: 17, scores: { empathy: 7.0, clarity: 6.7, deescalation: 6.9, resolution: 6.2 }, defensiveToneProb: 0.28, noClearRouteProb: 0.61, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 2, serverName: "Carlos Niño — Alcaldía Engativá", weekLabel: "Semana 2", daysAgo: 15, scores: { empathy: 6.7, clarity: 7.1, deescalation: 6.5, resolution: 6.4 }, defensiveToneProb: 0.34, noClearRouteProb: 0.44, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 2", daysAgo: 18, scores: { empathy: 6.4, clarity: 5.9, deescalation: 6.6, resolution: 6.0 }, defensiveToneProb: 0.24, noClearRouteProb: 0.55, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 5, serverName: "Julián Ortiz — Hábitat", weekLabel: "Semana 2", daysAgo: 17, scores: { empathy: 6.2, clarity: 6.0, deescalation: 6.3, resolution: 5.8 }, defensiveToneProb: 0.41, noClearRouteProb: 0.63, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Tatiana Cruz — Hábitat", weekLabel: "Semana 2", daysAgo: 15, scores: { empathy: 6.7, clarity: 6.3, deescalation: 6.8, resolution: 6.1 }, defensiveToneProb: 0.22, noClearRouteProb: 0.47, engine: "gemini" },
+  { entityIdx: 0, scenarioIdx: 1, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 2", daysAgo: 19, raw: [3, 3, 3, 3] },
+  { entityIdx: 0, scenarioIdx: 0, serverName: "Andrés Mejía — Red CADE", weekLabel: "Semana 2", daysAgo: 18, raw: [4, 3, 3, 3] },
+  { entityIdx: 0, scenarioIdx: 1, serverName: "Natalia Vélez — Red CADE", weekLabel: "Semana 2", daysAgo: 16, raw: [3, 3, 4, 3] },
+  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 2", daysAgo: 19, raw: [3, 2, 2, 2] },
+  { entityIdx: 1, scenarioIdx: 3, serverName: "Laura Pineda — Alcaldía Suba", weekLabel: "Semana 2", daysAgo: 17, raw: [3, 2, 3, 2] },
+  { entityIdx: 1, scenarioIdx: 2, serverName: "Carlos Niño — Alcaldía Engativá", weekLabel: "Semana 2", daysAgo: 15, raw: [2, 3, 2, 2] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 2", daysAgo: 18, raw: [2, 2, 3, 2] },
+  { entityIdx: 2, scenarioIdx: 5, serverName: "Julián Ortiz — Hábitat", weekLabel: "Semana 2", daysAgo: 17, raw: [2, 2, 2, 1] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Tatiana Cruz — Hábitat", weekLabel: "Semana 2", daysAgo: 15, raw: [3, 2, 2, 2] },
 
   // Semana 3 (8 sesiones) — consolidación de hábito
-  { entityIdx: 0, scenarioIdx: 0, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 3", daysAgo: 12, scores: { empathy: 8.6, clarity: 8.5, deescalation: 8.4, resolution: 8.2 }, defensiveToneProb: 0.06, noClearRouteProb: 0.12, engine: "gemini" },
-  { entityIdx: 0, scenarioIdx: 1, serverName: "Andrés Mejía — Red CADE", weekLabel: "Semana 3", daysAgo: 10, scores: { empathy: 8.4, clarity: 8.2, deescalation: 8.5, resolution: 8.0 }, defensiveToneProb: 0.08, noClearRouteProb: 0.14, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 3, serverName: "Laura Pineda — Alcaldía Suba", weekLabel: "Semana 3", daysAgo: 12, scores: { empathy: 7.4, clarity: 7.3, deescalation: 7.5, resolution: 6.8 }, defensiveToneProb: 0.19, noClearRouteProb: 0.36, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 3", daysAgo: 10, scores: { empathy: 7.2, clarity: 7.4, deescalation: 7.1, resolution: 6.6 }, defensiveToneProb: 0.25, noClearRouteProb: 0.41, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 3, serverName: "Carlos Niño — Alcaldía Engativá", weekLabel: "Semana 3", daysAgo: 9, scores: { empathy: 7.5, clarity: 7.2, deescalation: 7.3, resolution: 6.9 }, defensiveToneProb: 0.21, noClearRouteProb: 0.33, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 3", daysAgo: 11, scores: { empathy: 7.0, clarity: 6.8, deescalation: 7.1, resolution: 6.5 }, defensiveToneProb: 0.18, noClearRouteProb: 0.38, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 5, serverName: "Julián Ortiz — Hábitat", weekLabel: "Semana 3", daysAgo: 9, scores: { empathy: 6.9, clarity: 6.6, deescalation: 7.0, resolution: 6.3 }, defensiveToneProb: 0.27, noClearRouteProb: 0.42, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Tatiana Cruz — Hábitat", weekLabel: "Semana 3", daysAgo: 8, scores: { empathy: 7.2, clarity: 6.9, deescalation: 7.1, resolution: 6.7 }, defensiveToneProb: 0.16, noClearRouteProb: 0.31, engine: "gemini" },
+  { entityIdx: 0, scenarioIdx: 0, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 3", daysAgo: 12, raw: [4, 4, 3, 3] },
+  { entityIdx: 0, scenarioIdx: 1, serverName: "Andrés Mejía — Red CADE", weekLabel: "Semana 3", daysAgo: 10, raw: [4, 3, 4, 3] },
+  { entityIdx: 1, scenarioIdx: 3, serverName: "Laura Pineda — Alcaldía Suba", weekLabel: "Semana 3", daysAgo: 12, raw: [3, 3, 3, 2] },
+  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 3", daysAgo: 10, raw: [3, 3, 2, 2] },
+  { entityIdx: 1, scenarioIdx: 3, serverName: "Carlos Niño — Alcaldía Engativá", weekLabel: "Semana 3", daysAgo: 9, raw: [3, 3, 3, 2] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 3", daysAgo: 11, raw: [3, 2, 3, 2] },
+  { entityIdx: 2, scenarioIdx: 5, serverName: "Julián Ortiz — Hábitat", weekLabel: "Semana 3", daysAgo: 9, raw: [2, 3, 3, 2] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Tatiana Cruz — Hábitat", weekLabel: "Semana 3", daysAgo: 8, raw: [3, 3, 3, 2] },
 
   // Semana 4 (solo 3 sesiones — liviana para mover la gráfica en la demo en vivo)
-  { entityIdx: 0, scenarioIdx: 0, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 4", daysAgo: 3, scores: { empathy: 8.8, clarity: 8.7, deescalation: 8.6, resolution: 8.4 }, defensiveToneProb: 0.05, noClearRouteProb: 0.10, engine: "gemini" },
-  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 4", daysAgo: 2, scores: { empathy: 7.6, clarity: 7.5, deescalation: 7.4, resolution: 7.0 }, defensiveToneProb: 0.17, noClearRouteProb: 0.29, engine: "gemini" },
-  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 4", daysAgo: 1, scores: { empathy: 7.3, clarity: 7.1, deescalation: 7.2, resolution: 6.8 }, defensiveToneProb: 0.15, noClearRouteProb: 0.27, engine: "gemini" },
+  { entityIdx: 0, scenarioIdx: 0, serverName: "Camila Rojas — Red CADE", weekLabel: "Semana 4", daysAgo: 3, raw: [4, 4, 4, 3] },
+  { entityIdx: 1, scenarioIdx: 2, serverName: "Diego Castillo — Alcaldía Kennedy", weekLabel: "Semana 4", daysAgo: 2, raw: [3, 3, 3, 3] },
+  { entityIdx: 2, scenarioIdx: 4, serverName: "Sofía Herrera — Hábitat", weekLabel: "Semana 4", daysAgo: 1, raw: [3, 3, 3, 3] },
 ];
 
-export function buildSeedSessions(referenceNow = new Date()): SeedSessionRecord[] {
+// Probabilidad de alerta coherente con la competencia relacionada (umbral 0.6):
+// tono defensivo ↔ Reaccionar (deescalation); sin ruta clara ↔ Solucionar (resolution).
+const DEFENSIVE_PROB_BY_RAW = [0.82, 0.68, 0.35, 0.14, 0.05];
+const NO_ROUTE_PROB_BY_RAW = [0.88, 0.72, 0.46, 0.18, 0.06];
+
+type Tier = "bajo" | "medio" | "alto";
+
+/** Nivel de la sesión según Solucionar (P2.9), que es lo que define el cierre. */
+function tierFor(raw: RawScores): Tier {
+  const resolution = raw[3];
+  if (resolution <= 1) return "bajo";
+  if (resolution === 2) return "medio";
+  return "alto";
+}
+
+const TIER_SCRIPTS: Record<
+  Tier,
+  { server1: string; citizen2: string; server2: string; feedback: (entityName: string) => CoachFeedback }
+> = {
+  bajo: {
+    server1: "Eso no lo manejamos en esta ventanilla. Tiene que preguntar en otra dependencia.",
+    citizen2: "¿Y entonces a dónde voy? Ya me han mandado de un lado a otro toda la mañana.",
+    server2: "Yo no le puedo dar más información, así es el procedimiento. Siga, por favor.",
+    feedback: (entityName) => ({
+      summary: `En ${entityName} el ciudadano quedó sin ruta y la respuesta sonó defensiva; no hubo confirmación P2.9.`,
+      comparisons: [
+        {
+          said: "Eso no lo manejamos en esta ventanilla. Tiene que preguntar en otra dependencia.",
+          better:
+            "Entiendo que lo han remitido varias veces. Déjeme verificar ya quién lo atiende y le digo exactamente a dónde ir y qué llevar.",
+          why: "Valida la molestia y da ruta concreta.",
+        },
+        {
+          said: "Yo no le puedo dar más información, así es el procedimiento.",
+          better:
+            "Le explico el paso que sigue en palabras sencillas. ¿Le quedó claro a dónde debe ir o lo repasamos?",
+          why: "Evita el tono cortante y confirma comprensión.",
+        },
+      ],
+      microHabit: "Antes de remitir a alguien, verifica la competencia y nombra el lugar exacto.",
+    }),
+  },
+  medio: {
+    server1:
+      "Buenos días. Su solicitud presenta una inconsistencia documental que debe subsanarse conforme al procedimiento.",
+    citizen2: "No le entendí bien eso último. ¿Qué es lo que tengo que traer?",
+    server2: "Debe allegar el soporte faltante por el canal de radicación dentro del término establecido.",
+    feedback: (entityName) => ({
+      summary: `Atención respetuosa en ${entityName}, pero con tecnicismos y sin confirmar que el ciudadano entendió (P2.9).`,
+      comparisons: [
+        {
+          said: "Su solicitud presenta una inconsistencia documental que debe subsanarse conforme al procedimiento.",
+          better: "A su carpeta le falta un documento. Le digo cuál es y cómo entregarlo hoy mismo.",
+          why: "Cambia jerga por palabras cotidianas.",
+        },
+        {
+          said: "Debe allegar el soporte faltante por el canal de radicación dentro del término establecido.",
+          better:
+            "Traiga la copia del soporte a la ventanilla 3 antes del viernes. ¿Le quedó claro o lo repasamos?",
+          why: "Da lugar y fecha, y confirma comprensión.",
+        },
+      ],
+      microHabit: "Traduce cada término técnico a una frase que entendería un vecino.",
+    }),
+  },
+  alto: {
+    server1:
+      "Buenos días, entiendo su molestia y con gusto le reviso su caso aquí mismo para que no pierda más tiempo.",
+    citizen2: "Bueno, gracias. ¿Qué es exactamente lo que me falta?",
+    server2:
+      "Le falta solo la copia legible del documento de soporte. La radica hoy en la ventanilla 3 del primer piso y le dan un número para consultar. ¿Le quedó claro el paso o lo repasamos?",
+    feedback: (entityName) => ({
+      summary: `Buena contención y lenguaje claro en ${entityName}; cerraste con ruta concreta y confirmación P2.9.`,
+      comparisons: [
+        {
+          said: "La radica hoy en la ventanilla 3 del primer piso y le dan un número para consultar.",
+          better:
+            "La radica hoy en la ventanilla 3 del primer piso; con el número que le entregan puede consultar en línea o por la línea 195.",
+          why: "Suma el canal de seguimiento al cierre.",
+        },
+      ],
+      microHabit: "Cierra cada atención preguntando: '¿Le quedó claro el siguiente paso?'",
+    }),
+  },
+};
+
+export function buildSeedSessions(): SeedSessionRecord[] {
   return SESSION_BLUEPRINTS.map((bp, index) => {
     const entity = SEED_ENTITIES[bp.entityIdx];
     const scenario = SEED_SCENARIOS[bp.scenarioIdx];
     const suffix = String(index + 1).padStart(2, "0");
-    const overall = computeOverallScore(bp.scores);
-    const hasAlert =
-      isAlertActive(bp.defensiveToneProb) || isAlertActive(bp.noClearRouteProb);
+    const [empathy, clarity, deescalation, resolution] = bp.raw;
+    const script = TIER_SCRIPTS[tierFor(bp.raw)];
 
     const transcript: TranscriptTurn[] = [
       { role: "citizen", text: scenario.initialMessage },
-      {
-        role: "server",
-        text: "Buenos días, con mucho gusto le reviso su caso aquí mismo para no hacerle perder más tiempo. ¿Me permite ver su soporte por favor?",
-      },
-      {
-        role: "citizen",
-        text: "Sí claro, aquí está. Solo necesito saber qué me falta exactamente y cuándo queda listo.",
-      },
-      {
-        role: "server",
-        text: "Le falta únicamente la copia legible del documento de soporte y con eso radicamos hoy en ventanilla 3. ¿Le quedó claro este paso o repetimos algún dato?",
-      },
+      { role: "server", text: script.server1 },
+      { role: "citizen", text: script.citizen2 },
+      { role: "server", text: script.server2 },
     ];
 
-    const feedback: CoachFeedback = {
-      summary:
-        overall >= 7.5
-          ? `Buena contención y lenguaje claro en ${entity.name}; confirma la ruta sin reprocesos.`
-          : `Atención respetuosa en ${entity.name}, con oportunidad de reforzar la confirmación final P2.9 y evitar tecnicismos.`,
-      comparisons: [
-        {
-          said: "Con eso radicamos hoy en ventanilla 3.",
-          better:
-            "Con esa copia radicamos hoy mismo en la ventanilla 3 del primer piso y le entregamos su número de seguimiento. ¿Le queda claro este paso?",
-          why: hasAlert
-            ? "Evita dejar al ciudadano sin confirmación explícita P2.9."
-            : "Da ruta exacta y confirma comprensión antes de cerrar.",
-        },
-      ],
-      microHabit:
-        "Cierra cada atención preguntando: '¿Le quedó claro el siguiente paso y dónde reclamar su respuesta?'",
-    };
-
-    // Guardamos daysAgo para calcular createdAt determinista en seed y mocks
-    void referenceNow;
     return {
       id: `33333333-3333-4333-8333-3333333333${suffix}`,
       entityId: entity.id,
@@ -277,11 +346,16 @@ export function buildSeedSessions(referenceNow = new Date()): SeedSessionRecord[
       weekLabel: bp.weekLabel,
       daysAgo: bp.daysAgo,
       transcript,
-      scores: bp.scores,
-      defensiveToneProb: bp.defensiveToneProb,
-      noClearRouteProb: bp.noClearRouteProb,
-      evaluationEngine: bp.engine,
-      feedback,
+      scores: {
+        empathy: scaleRawScore(empathy),
+        clarity: scaleRawScore(clarity),
+        deescalation: scaleRawScore(deescalation),
+        resolution: scaleRawScore(resolution),
+      },
+      defensiveToneProb: DEFENSIVE_PROB_BY_RAW[deescalation],
+      noClearRouteProb: NO_ROUTE_PROB_BY_RAW[resolution],
+      evaluationEngine: "mock" satisfies EvaluationEngine,
+      feedback: script.feedback(entity.name),
     };
   });
 }
