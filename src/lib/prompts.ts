@@ -1,12 +1,21 @@
+import { getNonVerbalActionMeta } from "@/lib/non-verbal";
 import type { TranscriptTurn } from "@/lib/schemas";
 
 export function formatTranscriptText(transcript: TranscriptTurn[]): string {
   return transcript
-    .map((turn) =>
-      turn.role === "citizen"
-        ? `Ciudadano: ${turn.text}`
-        : `Servidor Público: ${turn.text}`
-    )
+    .map((turn) => {
+      if (turn.role === "citizen") {
+        return `Ciudadano: ${turn.text}`;
+      }
+      const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);
+      const nonVerbalTag = actionMeta
+        ? ` [Lenguaje no verbal: ${actionMeta.promptCue}]`
+        : "";
+      const pauseTag = turn.emotionalPauseUsed
+        ? " [Protocolo de pausa/regulación emocional aplicado]"
+        : "";
+      return `Servidor Público: ${turn.text}${nonVerbalTag}${pauseTag}`;
+    })
     .join("\n");
 }
 
@@ -23,9 +32,9 @@ TU PERFIL Y SITUACIÓN: ${params.citizenPersona}
 REGLAS ESTRICTAS:
 1. Español natural de Bogotá, respetuoso pero humanamente frustrado si te hacen perder el tiempo o usan jerga incomprensible.
 2. Máximo 2 a 3 frases cortas y habladas (< 55 palabras). Prohibido listas, viñetas, asteriscos, emojis o Markdown (se leerá en voz alta).
-3. Reacción dinámica:
-   - Si el servidor muestra empatía, habla claro y da un paso concreto: baja la tensión y agradece o pregunta un último detalle.
-   - Si usa tecnicismos, responde frío, te culpa o te devuelve sin ruta clara: aumenta tu frustración y pide que te hable claro.
+3. Reacción dinámica (palabras + lenguaje no verbal):
+   - Si el servidor muestra empatía, habla claro, da un paso concreto o acompaña con lenguaje no verbal cercano ([Lenguaje no verbal: ...]) o pausa respetuosa ([Protocolo de pausa/regulación emocional aplicado]): baja la tensión y agradece o pregunta un último detalle.
+   - Si usa tecnicismos, responde frío, te culpa, te devuelve sin ruta clara o hace gestos apresurados / mira la pantalla evitando el contacto visual: aumenta tu frustración y pide que te atienda con respeto y claridad.
 4. Nunca rompas el personaje. Si ya van 3+ turnos del servidor y hubo cierre natural, marca "shouldWrapUp": true.
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
@@ -86,14 +95,14 @@ ${params.protocolPoints.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 TRANSCRIPCIÓN:
 ${formatTranscriptText(params.transcript)}
 
-CALIFICA EN ESCALA ENTERA 0..4:
-- empathy (0..4): 0 frío/discriminatorio, 4 excepcional cercanía y enfoque diferencial.
-- clarity (0..4): 0 jerga/legalismos, 4 cristalino en pasos simples.
-- deescalation (0..4): 0 discute/escala, 4 transforma tensión en colaboración.
+CALIFICA EN ESCALA ENTERA 0..4 (incluyendo señales no verbales [Lenguaje no verbal: ...] y pausa emocional cuando existan):
+- empathy (0..4): 0 frío/discriminatorio o gesto apresurado evitando contacto visual, 4 excepcional cercanía, postura abierta y enfoque diferencial.
+- clarity (0..4): 0 jerga/legalismos, 4 cristalino en pasos simples (reforzado si señala pasos en guía/papel).
+- deescalation (0..4): 0 discute/escala o gesto impaciente, 4 transforma tensión en colaboración (valora bajar tono/ofrecer asiento o aplicar pausa/relevo respetuoso sin culpar al ciudadano).
 - resolution (0..4): 0 devuelve sin ruta, 4 ruta concreta + confirma comprensión P2.9.
 
 ALERTAS PROBABILÍSTICAS (0.0 a 1.0):
-- defensiveToneProb: probabilidad de tono defensivo, cortante o culpar al ciudadano/otra área.
+- defensiveToneProb: probabilidad de tono defensivo, cortante, gesto apresurado/evitativo o culpar al ciudadano/otra área.
 - noClearRouteProb: probabilidad de que el ciudadano quede sin paso concreto o sin confirmar claridad.
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
@@ -119,7 +128,8 @@ ${formatTranscriptText(params.transcript)}
 INSTRUCCIONES:
 1. Extrae 1 a 2 citas textuales cortas del servidor (nunca inventes frases).
 2. Redacta una versión mejorada en lenguaje claro, cálido y resolutivo (español de Bogotá).
-3. Escribe 1 micro-hábito accionable (máx. 18 palabras) alineado al Manual v3.
+3. Si hubo acciones de [Lenguaje no verbal: ...] o [Protocolo de pausa/regulación emocional aplicado], comenta su efecto en el resumen o micro-hábito.
+4. Escribe 1 micro-hábito accionable (máx. 18 palabras) alineado al Manual v3.
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 {
