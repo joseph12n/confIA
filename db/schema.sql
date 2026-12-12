@@ -1,0 +1,51 @@
+-- ConfIA — Esquema PostgreSQL (GovTech Hackathon 2026 — Alcaldía de Bogotá)
+-- Cumplimiento Ley 1581 de 2012: cero PII real (sin cédulas, correos ni teléfonos).
+-- Compatible con Docker local, Neon, Supabase y Azure Database for PostgreSQL.
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- 1. Entidades distritales priorizadas (Informe FT-177) y autónomas
+CREATE TABLE IF NOT EXISTS entities (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2. Escenarios de micro-práctica (2 minutos) creados por semilla o desde URL/texto
+CREATE TABLE IF NOT EXISTS scenarios (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entity_id UUID NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  tramite_context TEXT NOT NULL,
+  citizen_persona TEXT NOT NULL,
+  initial_message TEXT NOT NULL,
+  protocol_points_json JSONB NOT NULL,
+  source_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_scenarios_entity_id ON scenarios(entity_id);
+
+-- 3. Sesiones de práctica evaluadas (server_name es únicamente alias demo editable, sin PII)
+CREATE TABLE IF NOT EXISTS practice_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entity_id UUID NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES scenarios(id) ON DELETE CASCADE,
+  server_name TEXT NOT NULL,
+  transcript_json JSONB NOT NULL,
+  score_empathy NUMERIC(3,1) NOT NULL CHECK (score_empathy >= 1.0 AND score_empathy <= 10.0),
+  score_clarity NUMERIC(3,1) NOT NULL CHECK (score_clarity >= 1.0 AND score_clarity <= 10.0),
+  score_deescalation NUMERIC(3,1) NOT NULL CHECK (score_deescalation >= 1.0 AND score_deescalation <= 10.0),
+  score_resolution NUMERIC(3,1) NOT NULL CHECK (score_resolution >= 1.0 AND score_resolution <= 10.0),
+  flag_defensive_prob NUMERIC(4,3) NOT NULL CHECK (flag_defensive_prob >= 0.0 AND flag_defensive_prob <= 1.0),
+  flag_no_route_prob NUMERIC(4,3) NOT NULL CHECK (flag_no_route_prob >= 0.0 AND flag_no_route_prob <= 1.0),
+  evaluation_engine TEXT NOT NULL CHECK (evaluation_engine IN ('typesafe', 'claude_fallback')),
+  feedback_json JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_id ON practice_sessions(entity_id);
+CREATE INDEX IF NOT EXISTS idx_practice_sessions_created_at ON practice_sessions(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_created ON practice_sessions(entity_id, created_at DESC);
