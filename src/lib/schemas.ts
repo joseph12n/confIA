@@ -108,9 +108,11 @@ export const EvaluateRequestSchema = z.object({
     .trim()
     .min(2)
     .max(80)
-    .refine((value) => !/\d{6,}/.test(value), {
+    // Normaliza antes de buscar: una cédula escrita "1.020.304.050" o
+    // "1 020 304 050" también es PII y evade un regex sobre el texto crudo.
+    .refine((value) => !/\d{6,}/.test(value.replace(/\D/g, "")), {
       message:
-        "Usa un alias demo: no incluyas números de documento ni secuencias de 6+ dígitos.",
+        "Usa un alias demo: no incluyas números de documento (aunque los separes con puntos o espacios).",
     })
     .refine((value) => !/[\w.+-]+@[\w-]+\.[\w.-]+/.test(value), {
       message: "Usa un alias demo: no incluyas correos electrónicos.",
