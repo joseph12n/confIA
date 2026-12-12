@@ -53,7 +53,7 @@ Este archivo define las reglas arquitectónicas, visuales, de propiedad de archi
 ## 5. Sistema Visual (Estética Cívica GOV.UK + Linear)
 
 - **Tokens:** Fondo `#F8FAFC` · Superficies `#FFFFFF` con borde `1px solid #E2E8F0` · Texto `#0F172A` / `#475569` · Acento `#1E3A8A` (`#1E40AF` hover) · Detalle `#D97706` · Semántica `>= 7.5` (`#059669` / `#ECFDF5`), `5.0–7.4` (`#D97706` / `#FFFBEB`), `< 5.0` o alerta `>= 0.6` (`#DC2626` / `#FEF2F2`).
-- **Reglas:** `tabular-nums` obligatorio en todo puntaje, KPI y contador. Cero gradientes neón, cero cards anidadas dentro de cards.
+- **Reglas:** `tabular-nums` obligatorio en todo puntaje, KPI y contador. Cero gradientes neón, cero cards anidadas dentro de cards. Referencia completa de pantallas para Figma y frontend en [`docs/PROMPT-FIGMA.md`](docs/PROMPT-FIGMA.md).
 
 ---
 

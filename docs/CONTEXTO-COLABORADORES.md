@@ -102,20 +102,28 @@ Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm
 
 ---
 
-## 4. Kevin (`@KevinSRDev`) — *QA / Pruebas / Video*
+## 4. Kevin (`@KevinSRDev`) — *Diseño (Figma) + Frontend + Integración APIs + QA / Video*
 
-- **Issues asignadas:** `#12`, `#13`, `#14`
-- **Archivos propios:**
-  - `tests/smoke-api.mjs` y documentación/matriz de QA.
+- **Issues asignadas:** `#12`, `#13`, `#14`, `#15`
+- **Misión ampliada:** Liderar el diseño de interfaz en **Figma** usando [`docs/PROMPT-FIGMA.md`](PROMPT-FIGMA.md), apoyar la implementación frontend e integración con los 6 endpoints API en `/`, `/entidades` e `/impacto` (coordinado con Joseph, Juan Manuel y Juan Felipe), validar URLs reales con Firecrawl, ejecutar la matriz QA y producir el video pitch final.
+- **Archivos bajo su alcance:**
+  - Frontend e integración API (`#15`, coordinado con el dueño de cada vista para evitar conflictos): `src/components/RoleHeader.tsx`, `src/components/interview/*`, `src/app/entidades/page.tsx`, `src/app/impacto/page.tsx`, `src/components/impact/*`, `src/app/globals.css`.
+  - QA y documentación: `tests/smoke-api.mjs`, `docs/PROMPT-FIGMA.md` y matriz de pruebas.
+- **Regla de coordinación (cero conflictos):**
+  - **No modificar** `src/lib/schemas.ts`, `db/*` ni `src/app/api/**` sin acordar primero con Juan Manuel (`@TheJuanRojasR`) o Juan Felipe (`@felipe97rg`).
+  - Trabajar cada entrega en rama propia (`feat/kevin-ui-...` / `feat/kevin-qa-...`) y abrir PR hacia `main`.
 - **Prompt de inicio para copiar en tu agente (Antigravity / Codex / Claude Code):**
 
 ```text
-Lee AGENTS.md, CONTRIBUTING.md y docs/CONTEXTO-COLABORADORES.md (sección Kevin).
-Mis issues asignadas en joseph12n/confIA son #12, #13 y #14.
-Solo puedes editar tests/smoke-api.mjs y documentación de QA.
+Lee AGENTS.md, CONTRIBUTING.md, docs/PROMPT-FIGMA.md y docs/CONTEXTO-COLABORADORES.md (sección Kevin).
+Mis issues asignadas en joseph12n/confIA son #12, #13, #14 y #15.
+Mi rol cubre Diseño en Figma -> Frontend React/Tailwind + Integración con los 6 endpoints API + QA/Video:
+- Diseño/UI: sigue los tokens exactos GOV.UK + Linear (#F8FAFC, #FFFFFF, borde #E2E8F0, #1E3A8A, #D97706, tabular-nums, cero gradientes neón ni cards anidadas) y los contratos de src/lib/schemas.ts.
+- NO edites src/app/api/**, db/** ni src/lib/schemas.ts sin coordinar con su dueño.
 
-Arranquemos en rama feat/kevin-qa con:
-1. Validar 2-3 URLs oficiales reales de Bogotá (Secretaría General / Red CADE, Hábitat, Gobierno) usando Firecrawl (Issue #12).
-2. Ampliar tests/smoke-api.mjs para verificar flujo E2E (nueva sesión aparece en GET /api/dashboard -> latestPractice y escenario publicado aparece en GET /api/entities) y preparar checklist QA de voz es-CO anti-eco en Chrome HTTPS (Issue #13).
-3. Preparar la lista de chequeo previa al video pitch (pnpm db:reset + ensayos cronometrados, Issue #14).
+Arranquemos en rama feat/kevin-frontend-apis con:
+1. Usar docs/PROMPT-FIGMA.md para estructurar/validar las 4 vistas en Figma y trasladar mejoras visuales e integración limpia a los componentes de /, /entidades e /impacto (Issue #15).
+2. Validar 2-3 URLs oficiales reales de Bogotá con Firecrawl (Issue #12).
+3. Ampliar tests/smoke-api.mjs para verificar flujo E2E (sesión evaluada -> latestPractice en /api/dashboard; escenario publicado -> /api/entities) y ejecutar checklist QA en Chrome HTTPS (Issue #13).
+4. Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm test:smoke antes de abrir PR hacia main.
 ```

@@ -35,7 +35,7 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
 | **Joseph (`@joseph12n`)** | `src/app/layout.tsx`, `src/app/globals.css`, `src/components/RoleHeader.tsx`, `src/app/page.tsx`, `src/components/interview/*`, `Dockerfile`, `docker-compose.yml`, `README.md` | `src/app/api/*`, `db/*`, `src/lib/ai/*` |
 | **Juan Manuel (`@TheJuanRojasR`)** | `src/lib/prompts.ts`, `src/lib/ai/gemini-client.ts`, `src/lib/ai/citizen.ts`, `src/lib/ai/scenario-gen.ts`, `src/lib/ai/firecrawl.ts`, `src/app/api/entities/route.ts`, `src/app/api/chat/route.ts`, `src/app/api/scenarios/**`, `src/app/entidades/page.tsx` | `src/lib/ai/evaluator.ts`, `src/app/api/evaluate`, `src/app/api/dashboard`, `src/app/impacto` |
 | **Juan Felipe (`@felipe97rg`)** | `db/schema.sql`, `db/seed.ts`, `src/lib/seed-data.ts`, `src/lib/db.ts`, `src/lib/scoring.ts`, `src/lib/ai/evaluator.ts`, `src/app/api/evaluate/route.ts`, `src/app/api/dashboard/route.ts`, `src/app/impacto/page.tsx`, `src/components/impact/*` | `src/lib/ai/gemini-client.ts`, `citizen.ts`, `scenario-gen.ts`, `src/app/api/chat`, `src/app/api/scenarios/**`, `src/components/interview/*` |
-| **Kevin (`@KevinSRDev`)** | `tests/smoke-api.mjs`, matriz de QA y validación de URLs con Firecrawl | Lógica de producción sin issue asignada |
+| **Kevin (`@KevinSRDev`)** | Diseño Figma (`docs/PROMPT-FIGMA.md`), apoyo en Frontend e integración API de vistas (`src/components/**`, `src/app/entidades/page.tsx`, `src/app/impacto/page.tsx`, coordinado), `tests/smoke-api.mjs`, QA y Video | `src/app/api/**`, `db/**`, `src/lib/schemas.ts` sin acuerdo previo |
 
 ---
 
