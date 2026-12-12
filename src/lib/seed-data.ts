@@ -150,6 +150,24 @@ export const SEED_SCENARIOS: Scenario[] = [
     ],
     sourceUrl: "https://www.habitatbogota.gov.co/",
   },
+  {
+    id: "22222222-2222-4222-8222-222222222207",
+    entityId: "11111111-1111-4111-8111-111111111102",
+    title:
+      "Persona campesina o de comunidad étnica solicita orientación en Alcaldía Local",
+    tramiteContext:
+      "Una lideresa de una vereda de la localidad llega a la Alcaldía Local para preguntar por apoyos y rutas de atención para su comunidad. Recibió información contradictoria por teléfono y teme que la devuelvan a otra sede.",
+    citizenPersona:
+      "Rosa Elena, 46 años, habitante de zona rural y lideresa comunitaria; habla pausado, pide explicaciones sencillas y necesita una ruta escrita para compartir con su comunidad.",
+    initialMessage:
+      "Buenos días, vengo de la vereda y me dijeron que aquí podía preguntar por los apoyos para mi comunidad. No sé si este trámite es acá o me toca ir a otra entidad.",
+    protocolPoints: [
+      "Reconocer el enfoque diferencial, étnico y territorial sin estereotipos ni suposiciones sobre la comunidad (Manual v3).",
+      "Verificar la competencia de la entidad y entregar una ruta concreta, sin devolver a la ciudadana sin alternativa.",
+      "Confirmar en lenguaje sencillo qué entendió y cómo compartirá la información con su comunidad (P2.9).",
+    ],
+    sourceUrl: "https://www.gobiernobogota.gov.co/",
+  },
 ];
 
 interface RawSeedBlueprint {
