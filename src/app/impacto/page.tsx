@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
+import {
+  BASELINE_2026,
+  MIN_PARTICIPANTS_FOR_DISTRIBUTION,
+} from "@/lib/baseline-2026";
 import type { DashboardResponse, EvaluationEngine } from "@/lib/schemas";
 
 const ENGINE_LABELS: Record<EvaluationEngine, string> = {
@@ -207,9 +211,18 @@ export default function ImpactoPage() {
             {data.kpis.participants}
           </div>
           <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
-            {data.kpis.sessionsDistribution.two} · 3+:{" "}
-            {data.kpis.sessionsDistribution.threePlus}
+            {data.kpis.participants >= MIN_PARTICIPANTS_FOR_DISTRIBUTION ? (
+              <>
+                1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
+                {data.kpis.sessionsDistribution.two} · 3+:{" "}
+                {data.kpis.sessionsDistribution.threePlus}
+              </>
+            ) : (
+              <>
+                Distribución oculta con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
+                participantes
+              </>
+            )}
           </div>
         </div>
 
@@ -220,8 +233,8 @@ export default function ImpactoPage() {
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#059669]">
             {data.kpis.repeatRatePercent}%
           </div>
-          <div className="mt-1 text-[11px] text-[#475569]">
-            Umbral de certificación del programa
+          <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
+            Línea base 2026: {BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones
           </div>
         </div>
       </div>
