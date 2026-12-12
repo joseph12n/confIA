@@ -141,16 +141,25 @@ export function InterviewBooth() {
 
         setEntities(data.entities);
         setScenarios(data.scenarios);
+
+        const requestedScenarioId = new URLSearchParams(
+          window.location.search
+        ).get("scenario");
+        const requestedScenario =
+          data.scenarios.find((s) => s.id === requestedScenarioId) ?? null;
         const firstEntity = data.entities[0];
-        if (firstEntity) {
-          setSelectedEntityId(firstEntity.id);
-          const firstScenario = data.scenarios.find(
-            (s) => s.entityId === firstEntity.id
-          );
-          if (firstScenario) {
-            setSelectedScenarioId(firstScenario.id);
+        const initialEntityId = requestedScenario?.entityId ?? firstEntity?.id;
+
+        if (initialEntityId) {
+          setSelectedEntityId(initialEntityId);
+          const initialScenario =
+            requestedScenario ??
+            data.scenarios.find((s) => s.entityId === initialEntityId) ??
+            null;
+          if (initialScenario) {
+            setSelectedScenarioId(initialScenario.id);
             setTranscript([
-              { role: "citizen", text: firstScenario.initialMessage },
+              { role: "citizen", text: initialScenario.initialMessage },
             ]);
           }
         }
