@@ -6,10 +6,93 @@ import {
   type TranscriptTurn,
 } from "@/lib/schemas";
 
-/**
- * Propiedad de Juan Manuel (#5): genera el siguiente turno del ciudadano bogotano
- * usando Gemini API + Zod. Retorna null si no hay GEMINI_API_KEY para usar mock local.
- */
+export const MAX_CITIZEN_REPLY_WORDS = 55;
+export const MIN_SERVER_TURNS_FOR_WRAP_UP = 3;
+
+const MARKDOWN_PATTERN = /[`*_~#>]+/g;
+const BULLET_PATTERN = /(^|\s)[-•]\s+/g;
+const EMOJI_PATTERN = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\uFE0F|\u200D/gu;
+const TRAILING_CHARS = new Set([
+  " ",
+  "\t",
+  "\n",
+  ",",
+  ";",
+  ":",
+  ".",
+  "-",
+  "–",
+  "—",
+]);
+
+function stripLinkSyntax(text: string): string {
+  let output = "";
+  let index = 0;
+
+  while (index < text.length) {
+    const labelStart = text.indexOf("[", index);
+    if (labelStart === -1) {
+      return output + text.slice(index);
+    }
+
+    const labelEnd = text.indexOf("]", labelStart + 1);
+    const urlStart = labelEnd === -1 ? -1 : text.indexOf("(", labelEnd + 1);
+    const urlEnd = urlStart === -1 ? -1 : text.indexOf(")", urlStart + 1);
+    const isLink = labelEnd !== -1 && urlStart === labelEnd + 1 && urlEnd !== -1;
+
+    if (!isLink) {
+      output += text.slice(index, labelStart + 1);
+      index = labelStart + 1;
+      continue;
+    }
+
+    output += text.slice(index, labelStart) + text.slice(labelStart + 1, labelEnd);
+    index = urlEnd + 1;
+  }
+
+  return output;
+}
+
+function stripTrailingPunctuation(text: string): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_CHARS.has(text[end - 1])) {
+    end -= 1;
+  }
+  return text.slice(0, end);
+}
+
+export function sanitizeCitizenReply(raw: string): string {
+  return stripLinkSyntax(raw)
+    .replace(MARKDOWN_PATTERN, "")
+    .replace(BULLET_PATTERN, "$1")
+    .replace(EMOJI_PATTERN, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function capReplyWords(
+  text: string,
+  maxWords: number = MAX_CITIZEN_REPLY_WORDS
+): string {
+  const words = text.split(" ").filter(Boolean);
+  if (words.length <= maxWords) {
+    return text;
+  }
+
+  const capped = words.slice(0, maxWords).join(" ");
+  const lastSentenceEnd = Math.max(
+    capped.lastIndexOf(". "),
+    capped.lastIndexOf("! "),
+    capped.lastIndexOf("? ")
+  );
+
+  if (lastSentenceEnd >= Math.floor(capped.length * 0.6)) {
+    return capped.slice(0, lastSentenceEnd + 1);
+  }
+
+  return stripTrailingPunctuation(capped).trim();
+}
+
 export async function generateCitizenTurn(params: {
   entityName: string;
   tramiteContext: string;
@@ -17,10 +100,10 @@ export async function generateCitizenTurn(params: {
   transcript: TranscriptTurn[];
 }): Promise<ChatResponse | null> {
   const serverTurnsCount = params.transcript.filter(
-    (t) => t.role === "server"
+    (turn) => turn.role === "server"
   ).length;
 
-  return callGeminiJson({
+  const response = await callGeminiJson({
     systemInstruction: buildCitizenPrompt({
       entityName: params.entityName,
       tramiteContext: params.tramiteContext,
@@ -32,4 +115,20 @@ export async function generateCitizenTurn(params: {
     schema: ChatResponseSchema,
     temperature: 0.45,
   });
+
+  if (!response) {
+    return null;
+  }
+
+  const reply = capReplyWords(sanitizeCitizenReply(response.reply));
+  if (!reply) {
+    return null;
+  }
+
+  return {
+    reply,
+    emotionLevel: response.emotionLevel,
+    shouldWrapUp:
+      serverTurnsCount >= MIN_SERVER_TURNS_FOR_WRAP_UP && response.shouldWrapUp,
+  };
 }

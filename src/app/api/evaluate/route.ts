@@ -1,25 +1,21 @@
 import { NextResponse } from "next/server";
 import { evaluateWithGemini, generateCoachFeedback } from "@/lib/ai/evaluator";
 import { isGeminiConfigured } from "@/lib/ai/gemini-client";
-import { isDatabaseConfigured } from "@/lib/db";
+import { resolvePracticeContext, type PracticeContext } from "@/lib/catalog";
 import {
   buildHeuristicCoach,
   evaluateHeuristically,
-  findMockPracticeContext,
   recordMockSession,
 } from "@/lib/mocks";
-import {
-  findPracticeContextInDatabase,
-  insertPracticeSession,
-} from "@/lib/repository";
+import { insertPracticeSession } from "@/lib/repository";
 import {
   EvaluateRequestSchema,
   EvaluateResponseSchema,
   type CoachFeedback,
   type CompetencyScores,
-  type Entity,
+  type EvaluateRequest,
+  type EvaluateResponse,
   type EvaluationEngine,
-  type Scenario,
   type TranscriptTurn,
 } from "@/lib/schemas";
 import {
@@ -33,9 +29,8 @@ export const maxDuration = 30;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
- * Cookie anónima de participante (issue #34): un UUID opaco que agrupa las
- * prácticas del mismo navegador para medir hábito. Sin firma ni privilegios:
- * conocerlo no da acceso a nada; solo permite que las métricas cuenten retorno.
+ * Cookie anónima de participante (issue #34): UUID opaco que agrupa las
+ * prácticas del mismo navegador para medir hábito. Sin firma ni privilegios.
  */
 const PARTICIPANT_COOKIE = "confia_pid";
 
@@ -52,13 +47,7 @@ function readParticipantKey(req: Request): string | null {
   return null;
 }
 
-type StorageSource = "database" | "mock";
-
-interface PracticeContext {
-  entity: Entity;
-  scenario: Scenario;
-  source: StorageSource;
-}
+type StorageSource = PracticeContext["source"];
 
 interface QuantitativeResult {
   engine: EvaluationEngine;
@@ -73,6 +62,17 @@ interface EvaluatorInput {
   transcript: TranscriptTurn[];
 }
 
+interface SessionToSave {
+  entityId: string;
+  scenarioId: string;
+  serverName: string;
+  scores: CompetencyScores;
+  defensiveToneProb: number;
+  noClearRouteProb: number;
+  evaluationEngine: EvaluationEngine;
+  participantKey?: string | null;
+}
+
 const DEGRADED_COACH: CoachFeedback = {
   summary:
     "Evaluación cuantitativa completada. El detalle del coach no estuvo disponible en este intento.",
@@ -82,28 +82,35 @@ const DEGRADED_COACH: CoachFeedback = {
   degraded: true,
 };
 
-/**
- * Busca el escenario primero en PostgreSQL y luego en el store en memoria
- * (escenarios creados en `/entidades` mientras esa ruta no persista en la BD).
- * Sin fallback silencioso: si no existe en ninguno, devuelve null → 404.
- */
-async function resolvePracticeContext(scenarioId: string): Promise<PracticeContext | null> {
-  if (isDatabaseConfigured()) {
-    try {
-      const fromDb = await findPracticeContextInDatabase(scenarioId);
-      if (fromDb) return { ...fromDb, source: "database" };
-    } catch (err) {
-      console.error("[/api/evaluate] Error consultando el escenario en PostgreSQL:", err);
-    }
+function errorResponse(status: number, error: string, extra?: object) {
+  return NextResponse.json({ error, ...extra }, { status });
+}
+
+/** Lee y valida el cuerpo. Devuelve los datos o una respuesta 400 lista para enviar. */
+async function parseRequest(
+  req: Request
+): Promise<{ data: EvaluateRequest } | { response: NextResponse }> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return { response: errorResponse(400, "El cuerpo de la solicitud no es JSON válido.") };
   }
 
-  const fromMock = findMockPracticeContext(scenarioId);
-  return fromMock ? { ...fromMock, source: "mock" } : null;
+  const parsed = EvaluateRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return {
+      response: errorResponse(400, "Solicitud inválida para /api/evaluate.", {
+        issues: parsed.error.flatten(),
+      }),
+    };
+  }
+  return { data: parsed.data };
 }
 
 /**
  * Evaluador cuantitativo: Gemini y, si no hay llave o falla, el heurístico local
- * (motor "mock", nunca disfrazado de Gemini). Nunca devuelve null.
+ * (motor "mock", nunca disfrazado de Gemini). Nunca lanza ni devuelve null.
  */
 async function runQuantitativeEvaluation(input: EvaluatorInput): Promise<QuantitativeResult> {
   try {
@@ -115,118 +122,114 @@ async function runQuantitativeEvaluation(input: EvaluatorInput): Promise<Quantit
   } catch (err) {
     console.error("[/api/evaluate] Gemini falló; se usa el evaluador local:", err);
   }
-
   return { engine: "mock", ...evaluateHeuristically(input.transcript) };
 }
 
+/** Coach de Gemini; si no responde, el heurístico (motor mock) o el mensaje degradado. */
+function pickFeedback(
+  coach: PromiseSettledResult<CoachFeedback | null>,
+  engine: EvaluationEngine,
+  transcript: TranscriptTurn[],
+  entityName: string
+): CoachFeedback {
+  if (coach.status === "fulfilled" && coach.value) return coach.value;
+  if (coach.status === "rejected") {
+    console.error("[/api/evaluate] Coach cualitativo falló:", coach.reason);
+  }
+  return engine === "mock" ? buildHeuristicCoach(transcript, entityName) : DEGRADED_COACH;
+}
+
+/**
+ * Fail-Soft Parallelism: evaluador y coach en paralelo; si falla el coach, nunca se
+ * pierden los 4 puntajes.
+ */
+async function evaluateAndCoach(input: EvaluatorInput) {
+  const [evalSettled, coachSettled] = await Promise.allSettled([
+    runQuantitativeEvaluation(input),
+    generateCoachFeedback(input),
+  ]);
+
+  let evalResult: QuantitativeResult;
+  if (evalSettled.status === "fulfilled") {
+    evalResult = evalSettled.value;
+  } else {
+    console.error("[/api/evaluate] Evaluación cuantitativa falló:", evalSettled.reason);
+    evalResult = { engine: "mock", ...evaluateHeuristically(input.transcript) };
+  }
+
+  const feedback = pickFeedback(coachSettled, evalResult.engine, input.transcript, input.entityName);
+  return { evalResult, feedback };
+}
+
+function scaleScores(raw: CompetencyScores): CompetencyScores {
+  return {
+    empathy: scaleRawScore(raw.empathy),
+    clarity: scaleRawScore(raw.clarity),
+    deescalation: scaleRawScore(raw.deescalation),
+    resolution: scaleRawScore(raw.resolution),
+  };
+}
+
+/**
+ * Persistencia: PostgreSQL si el escenario vive allí; si falla, la evaluación no se
+ * pierde (queda en memoria y la respuesta lo dice con persistedIn: "mock").
+ */
+async function persistSession(
+  source: StorageSource,
+  session: SessionToSave,
+  transcript: TranscriptTurn[],
+  feedback: CoachFeedback
+): Promise<{ id: string; createdAt: string; persistedIn: StorageSource }> {
+  if (source === "database") {
+    try {
+      const saved = await insertPracticeSession({ ...session, transcript, feedback });
+      return { ...saved, persistedIn: "database" };
+    } catch (err) {
+      console.error("[/api/evaluate] No se pudo guardar la sesión en PostgreSQL:", err);
+    }
+  }
+  return { ...recordMockSession(session), persistedIn: "mock" };
+}
+
 export async function POST(req: Request) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "El cuerpo de la solicitud no es JSON válido." },
-      { status: 400 }
-    );
-  }
-
-  const parsed = EvaluateRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: "Solicitud inválida para /api/evaluate.",
-        issues: parsed.error.flatten(),
-      },
-      { status: 400 }
-    );
-  }
-
-  const { entityId, scenarioId, serverName, transcript } = parsed.data;
+  const request = await parseRequest(req);
+  if ("response" in request) return request.response;
+  const { entityId, scenarioId, serverName, transcript } = request.data;
   const existingParticipantKey = readParticipantKey(req);
   const participantKey = existingParticipantKey ?? crypto.randomUUID();
 
   try {
-    const context = await resolvePracticeContext(scenarioId);
+    // Sin fallback silencioso: escenario inexistente o de otra entidad → 404.
+    const context = await resolvePracticeContext(entityId, scenarioId);
     if (!context) {
-      return NextResponse.json(
-        { error: "El escenario indicado no existe." },
-        { status: 404 }
-      );
+      return errorResponse(404, "El escenario no existe o no pertenece a la entidad indicada.");
     }
-    if (context.entity.id !== entityId) {
-      return NextResponse.json(
-        { error: "El escenario no pertenece a la entidad indicada." },
-        { status: 404 }
-      );
-    }
-
     const { entity, scenario } = context;
-    const evaluatorInput: EvaluatorInput = {
+
+    const { evalResult, feedback } = await evaluateAndCoach({
       entityName: entity.name,
       protocolPoints: scenario.protocolPoints,
       transcript,
-    };
+    });
+    const scores = scaleScores(evalResult.rawScores);
 
-    // Fail-Soft Parallelism: si falla el Coach cualitativo, nunca se pierden los 4 puntajes.
-    const [evalSettled, coachSettled] = await Promise.allSettled([
-      runQuantitativeEvaluation(evaluatorInput),
-      generateCoachFeedback(evaluatorInput),
-    ]);
+    const saved = await persistSession(
+      context.source,
+      {
+        entityId: entity.id,
+        scenarioId: scenario.id,
+        serverName,
+        scores,
+        defensiveToneProb: evalResult.defensiveToneProb,
+        noClearRouteProb: evalResult.noClearRouteProb,
+        evaluationEngine: evalResult.engine,
+        participantKey,
+      },
+      transcript,
+      feedback
+    );
 
-    let evalResult: QuantitativeResult;
-    if (evalSettled.status === "fulfilled") {
-      evalResult = evalSettled.value;
-    } else {
-      console.error("[/api/evaluate] Evaluación cuantitativa falló:", evalSettled.reason);
-      evalResult = { engine: "mock", ...evaluateHeuristically(transcript) };
-    }
-
-    if (coachSettled.status === "rejected") {
-      console.error("[/api/evaluate] Coach cualitativo falló:", coachSettled.reason);
-    }
-    const coachFromAi =
-      coachSettled.status === "fulfilled" ? coachSettled.value : null;
-    const feedback: CoachFeedback =
-      coachFromAi ??
-      (evalResult.engine === "mock"
-        ? buildHeuristicCoach(transcript, entity.name)
-        : DEGRADED_COACH);
-
-    const scores: CompetencyScores = {
-      empathy: scaleRawScore(evalResult.rawScores.empathy),
-      clarity: scaleRawScore(evalResult.rawScores.clarity),
-      deescalation: scaleRawScore(evalResult.rawScores.deescalation),
-      resolution: scaleRawScore(evalResult.rawScores.resolution),
-    };
-
-    const sessionData = {
-      entityId: entity.id,
-      scenarioId: scenario.id,
-      serverName,
-      scores,
-      defensiveToneProb: evalResult.defensiveToneProb,
-      noClearRouteProb: evalResult.noClearRouteProb,
-      evaluationEngine: evalResult.engine,
-      participantKey,
-    };
-
-    // Persistencia: PostgreSQL si el escenario vive allí; si falla, no se pierde la
-    // evaluación (queda en memoria y la respuesta lo dice con persistedIn: "mock").
-    let saved: { id: string; createdAt: string };
-    let persistedIn: StorageSource = "mock";
-    if (context.source === "database") {
-      try {
-        saved = await insertPracticeSession({ ...sessionData, transcript, feedback });
-        persistedIn = "database";
-      } catch (err) {
-        console.error("[/api/evaluate] No se pudo guardar la sesión en PostgreSQL:", err);
-        saved = recordMockSession(sessionData);
-      }
-    } else {
-      saved = recordMockSession(sessionData);
-    }
-
-    const payload = EvaluateResponseSchema.parse({
+    const payload: EvaluateResponse = EvaluateResponseSchema.parse({
       sessionId: saved.id,
       entityId: entity.id,
       entityName: entity.name,
@@ -244,7 +247,7 @@ export async function POST(req: Request) {
       evaluationEngine: evalResult.engine,
       feedback,
       createdAt: saved.createdAt,
-      persistedIn,
+      persistedIn: saved.persistedIn,
     });
 
     const response = NextResponse.json(payload, { headers: NO_STORE });
@@ -262,9 +265,6 @@ export async function POST(req: Request) {
     return response;
   } catch (err) {
     console.error("[/api/evaluate] Error inesperado:", err);
-    return NextResponse.json(
-      { error: "No fue posible evaluar la sesión de práctica." },
-      { status: 500 }
-    );
+    return errorResponse(500, "No fue posible evaluar la sesión de práctica.");
   }
 }
