@@ -1,5 +1,8 @@
 # CONTEXTO-MAESTRO — ConfIA
 
+> **Decisión vigente (2026-12-12): identidad sin PII, sin login en el MVP.**
+> El MVP **no incluye** `/login`, registro, contraseñas ni `document_hash`. Para medir hábito por persona se usa `participant_key`: un UUID anónimo en cookie `httpOnly` (issue #34). Toda mención a `HMAC-SHA256`, `scrypt`, `AUTH_PEPPER`, `/api/auth/*` o roles autenticados queda **fuera de alcance** y se retoma post-hackathon con SSO institucional (Azure AD / LDAP). Ante conflicto, mandan esta decisión y `AGENTS.md`.
+
 > **Documento de contexto de producto y trazabilidad de necesidades.** Léelo antes de implementar cualquier cambio. Responde tres preguntas: **qué problema oficial resuelve ConfIA**, **qué necesidades concretas cumple el desarrollo** y **cómo saber si una implementación es correcta**. La evidencia completa está en [`docs/insumos-hackaton-govtech.md`](insumos-hackaton-govtech.md); las reglas técnicas y de propiedad, en [`AGENTS.md`](../AGENTS.md); el plan de ejecución de 24 h, en [`docs/plan-maestro.md`](plan-maestro.md).
 
 ## 0. Vigencia y jerarquía documental

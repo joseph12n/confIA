@@ -1,5 +1,8 @@
 # AGENTS.md — Contexto Canónico para Agentes de IA en ConfIA
 
+> **Decisión vigente (2026-12-12): identidad sin PII, sin login en el MVP.**
+> El MVP **no incluye** `/login`, registro, contraseñas ni `document_hash`. Para medir hábito por persona se usa `participant_key`: un UUID anónimo en cookie `httpOnly` (issue #34). Toda mención a `HMAC-SHA256`, `scrypt`, `AUTH_PEPPER`, `/api/auth/*` o roles autenticados queda **fuera de alcance** y se retoma post-hackathon con SSO institucional (Azure AD / LDAP). Ante conflicto, manda esta decisión.
+
 Este archivo define las reglas arquitectónicas, visuales, de propiedad de archivos y de flujo Git para cualquier asistente (Antigravity, Codex, OpenCode, Claude Code) que trabaje en **ConfIA** durante la **GovTech Hackathon 2026**.
 
 ---

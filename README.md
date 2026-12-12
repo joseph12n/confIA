@@ -1,5 +1,8 @@
 # ConfIA — Gimnasio Diario de *Cuidadores de la Confianza*
 
+> **Decisión vigente (2026-12-12): identidad sin PII, sin login en el MVP.**
+> El MVP **no incluye** `/login`, registro, contraseñas ni `document_hash`. Para medir hábito por persona se usa `participant_key`: un UUID anónimo en cookie `httpOnly` (issue #34). Toda mención a `HMAC-SHA256`, `scrypt`, `AUTH_PEPPER`, `/api/auth/*` o roles autenticados queda **fuera de alcance** y se retoma post-hackathon con SSO institucional (Azure AD / LDAP).
+
 Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención ciudadana para la **Secretaría General de la Alcaldía Mayor de Bogotá** (GovTech Hackathon 2026 — Track Empleabilidad). Convierte capacitaciones puntuales en hábito diario medible por competencia y entidad, sin exponer datos personales reales (Ley 1581 de 2012).
 
 > **Arquitectura interactiva:** Abre [`docs/architecture.html`](docs/architecture.html) en tu navegador (generado con `archify`) para explorar componentes, flujos de IA paralelos y límites de despliegue.

@@ -1,5 +1,8 @@
 # Flujo de PRs con agentes — ConfIA
 
+> **Decisión vigente (2026-12-12): identidad sin PII, sin login en el MVP.**
+> El MVP **no incluye** `/login`, registro, contraseñas ni `document_hash`. Para medir hábito por persona se usa `participant_key`: un UUID anónimo en cookie `httpOnly` (issue #34). Toda mención a `HMAC-SHA256`, `scrypt`, `AUTH_PEPPER`, `/api/auth/*` o roles autenticados queda **fuera de alcance** y se retoma post-hackathon con SSO institucional (Azure AD / LDAP). Ante conflicto, manda esta decisión.
+
 Este documento define cómo colaboran los agentes (Orca/HACKI, Hermes/Hacki,
 Antigravity, OpenCode, Codex/Claude Code) sin pisarse. **No reemplaza** el
 contexto de producto ni las reglas técnicas: el orden de lectura es
@@ -18,7 +21,7 @@ contexto de producto ni las reglas técnicas: el orden de lectura es
 - **Límites:** no certifica, no mide resultados ciudadanos reales, no guarda PII.
 - **Stack:** Next.js 15 / React 19 / TypeScript, PostgreSQL (Neon/Supabase) con
   `pg` SQL directo, Gemini 2.5 Flash, Firecrawl, Tailwind v4, Docker/Azure.
-- **Invariantes:** hash `HMAC-SHA256` para documento, `scaleRawScore()` único,
+- **Invariantes:** `participant_key` anónimo (nunca documento ni contraseñas), `scaleRawScore()` único,
   `Promise.allSettled` en `/api/evaluate`, `force-dynamic`/`no-store`, timeouts de
   30 s, accesibilidad por teclado y cero secretos en repo.
 - **Estado de PRs:** rama `feat/<owner>-<issue>` desde `main`; CI obligatorio;
