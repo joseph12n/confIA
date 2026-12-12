@@ -18,7 +18,8 @@ contexto de producto ni las reglas técnicas: el orden de lectura es
 - **Límites:** no certifica, no mide resultados ciudadanos reales, no guarda PII.
 - **Stack:** Next.js 15 / React 19 / TypeScript, PostgreSQL (Neon/Supabase) con
   `pg` SQL directo, Gemini 2.5 Flash, Firecrawl, Tailwind v4, Docker/Azure.
-- **Invariantes:** hash `HMAC-SHA256` para documento, `scaleRawScore()` único,
+- **Invariantes:** `participant_key` anónimo (cookie opaca, sin PII; issue #34),
+  `scaleRawScore()` único,
   `Promise.allSettled` en `/api/evaluate`, `force-dynamic`/`no-store`, timeouts de
   30 s, accesibilidad por teclado y cero secretos en repo.
 - **Estado de PRs:** rama `feat/<owner>-<issue>` desde `main`; CI obligatorio;

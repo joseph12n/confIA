@@ -11,6 +11,13 @@
 
 **Regla de conflicto:** producto → este documento; técnica → `AGENTS.md`; evidencia → insumos. Si dos documentos discrepan en una cifra, gana la fuente primaria y se corrige el resto.
 
+> **Nota de vigencia (#34, dic-2026):** para el MVP la identificación es un
+> `participant_key` anónimo (cookie opaca `confia_pid`, UUID sin firma y sin
+> privilegios), no un login por documento. La issue **#23** (`document_hash`,
+> `scrypt`, `/login`) queda **fuera del MVP** y se retomará post-hackathon con
+> SSO institucional. Donde este documento mencione login o `document_hash`,
+> léase como histórico.
+
 ## 0.1 Estado actual del repo (referencia)
 
 El repo ya tiene: contratos Zod (`src/lib/schemas.ts`), fórmula de scoring (`src/lib/scoring.ts`), esquema/seed SQL (`db/`), capa Gemini modular, 6 endpoints con mocks válidos, 3 vistas base (`/`, `/entidades`, `/impacto`), CI y `tests/smoke-api.mjs`. El cuello de botella ya no es el andamiaje: es **conectar datos reales, pulir la evaluación y demostrar impacto**.
