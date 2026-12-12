@@ -11,17 +11,18 @@ import {
   scrapeOfficialUrl,
   truncateOfficialContent,
 } from "../src/lib/ai/firecrawl";
+import {
+  captureErrors,
+  stubFetch,
+  stubHangingFetch,
+  type Call,
+} from "./verify-harness";
 
 const originalFetch = globalThis.fetch;
 const originalConsoleError = console.error;
 
 let checks = 0;
 let failures = 0;
-
-interface Call {
-  url: string;
-  init: RequestInit;
-}
 
 interface RunResult {
   calls: Call[];
@@ -35,29 +36,6 @@ function check(name: string, condition: boolean, detail: string): void {
   checks += 1;
   if (!condition) failures += 1;
   console.log(`${condition ? "PASS" : "FAIL"} ${name} | ${detail}`);
-}
-
-function requestUrl(input: RequestInfo | URL): string {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.href;
-  return input.url;
-}
-
-function stubFetch(handler: () => Response): Call[] {
-  const calls: Call[] = [];
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({ url: requestUrl(input), init: init ?? {} });
-    return Promise.resolve(handler());
-  }) as unknown as typeof fetch;
-  return calls;
-}
-
-function captureErrors(): string[] {
-  const logs: string[] = [];
-  console.error = (...args: unknown[]) => {
-    logs.push(args.map(String).join(" "));
-  };
-  return logs;
 }
 
 function scrapeResponse(markdown: string, success = true): Response {
@@ -175,17 +153,7 @@ async function main(): Promise<void> {
   // Timeout real: 10 s, sin reintento y con la causa registrada.
   if (!process.argv.includes("--no-timeout")) {
     process.env.FIRECRAWL_API_KEY = "test-key";
-    const aborts: number[] = [];
-    const hangingUrls: string[] = [];
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      hangingUrls.push(requestUrl(input));
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          aborts.push(1);
-          reject(new Error("aborted"));
-        });
-      });
-    }) as unknown as typeof fetch;
+    const { aborts, urls: hangingUrls } = stubHangingFetch();
     const logs = captureErrors();
     const startedAt = Date.now();
     const timedOut = await scrapeOfficialUrl(SAMPLE_URL);
