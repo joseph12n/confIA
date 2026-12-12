@@ -37,7 +37,7 @@ interface StoredSession {
   };
   defensiveToneProb: number;
   noClearRouteProb: number;
-  evaluationEngine: "claude_haiku" | "mock";
+  evaluationEngine: "gemini" | "mock";
   createdAt: string;
 }
 

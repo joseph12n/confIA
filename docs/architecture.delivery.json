@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "842f5774-f4ac-4952-baa7-aa87f246e1c7",
+  "receiptId": "9cfc7225-86ef-4d07-b5ac-7ee750dd401f",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "/home/joseph/Documentos/confIA/.archify/architecture-confia-20261212/candidate.json",
   "output": "/home/joseph/Documentos/confIA/docs/architecture.html",
   "specification": {
-    "sha256": "714b06803d441b42eb452cf172c696967796ff0aeeb5e596fae6a2891837997f",
-    "bytes": 8253
+    "sha256": "2a0cdcfd10af778fc4c99813250c79506177f23f7e627658b5f1e060ac6ba628",
+    "bytes": 8254
   },
   "artifact": {
-    "sha256": "d805354c913ab48ff263f516db7f9cb2457675fbf3bbe294069cc8a962474ff8",
-    "bytes": 966505
+    "sha256": "9d2550a900632c608b2144af6f26cfdda848dfeae4c73ce4742e755afedec98e",
+    "bytes": 966498
   }
 }

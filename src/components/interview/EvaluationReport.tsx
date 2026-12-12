@@ -49,8 +49,8 @@ export function EvaluationReport({
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#475569]">
               Evaluador:{" "}
-              {evaluation.evaluationEngine === "claude_haiku"
-                ? "Claude Haiku (Calibrado)"
+              {evaluation.evaluationEngine === "gemini"
+                ? "Gemini (Calibrado)"
                 : "Mock local"}
             </span>
             <span className="text-xs text-[#475569]">

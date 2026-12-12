@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
   score_resolution NUMERIC(3,1) NOT NULL CHECK (score_resolution >= 1.0 AND score_resolution <= 10.0),
   flag_defensive_prob NUMERIC(4,3) NOT NULL CHECK (flag_defensive_prob >= 0.0 AND flag_defensive_prob <= 1.0),
   flag_no_route_prob NUMERIC(4,3) NOT NULL CHECK (flag_no_route_prob >= 0.0 AND flag_no_route_prob <= 1.0),
-  evaluation_engine TEXT NOT NULL CHECK (evaluation_engine IN ('claude_haiku', 'mock')),
+  evaluation_engine TEXT NOT NULL CHECK (evaluation_engine IN ('gemini', 'mock')),
   feedback_json JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

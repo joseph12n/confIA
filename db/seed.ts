@@ -1,7 +1,7 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { Pool } from "pg";
+import { getPool } from "../src/lib/db";
 import {
   buildSeedSessions,
   SEED_ENTITIES,
@@ -21,7 +21,7 @@ async function main() {
     process.exit(1);
   }
 
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getPool();
 
   try {
     const schemaPath = path.resolve(process.cwd(), "db/schema.sql");

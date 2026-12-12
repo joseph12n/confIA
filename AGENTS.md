@@ -1,6 +1,6 @@
 # AGENTS.md — Contexto Canónico para Agentes de IA en ConfIA
 
-Este archivo define las reglas arquitectónicas, visuales y operativas de **ConfIA** para cualquier asistente o agente de codificación que trabaje en este repositorio durante la **GovTech Hackathon 2026**.
+Este archivo define las reglas arquitectónicas, visuales, de propiedad de archivos y de flujo Git para cualquier asistente (Antigravity, Codex, OpenCode, Claude Code) que trabaje en **ConfIA** durante la **GovTech Hackathon 2026**.
 
 ---
 
@@ -18,32 +18,46 @@ Este archivo define las reglas arquitectónicas, visuales y operativas de **Conf
 - **Framework:** Next.js 15 (App Router, `output: 'standalone'`), React 19, TypeScript (`strict: true`).
 - **Estilos:** Tailwind CSS v4 (`src/app/globals.css`), `lucide-react`, fuente `Plus Jakarta Sans`.
 - **Contratos:** Zod en [`src/lib/schemas.ts`](src/lib/schemas.ts).
-- **Base de datos:** PostgreSQL con `pg` (`node-postgres`) en [`src/lib/db.ts`](src/lib/db.ts), esquema en [`db/schema.sql`](db/schema.sql) y seed reseteable (`pnpm db:reset`) en [`db/seed.ts`](db/seed.ts).
-- **IA:** Stubs listos para conectar en [`src/lib/ai/claude.ts`](src/lib/ai/claude.ts) y [`src/lib/ai/firecrawl.ts`](src/lib/ai/firecrawl.ts). (Evaluador cuantitativo consolidado en **Claude Haiku** calibrado por falta de créditos en TypeSafe AI).
+- **Base de datos:** Instancia compartida **Neon / Supabase** (con Docker PostgreSQL local opcional) usando `pg` en [`src/lib/db.ts`](src/lib/db.ts) con SSL automático para hosts remotos, esquema en [`db/schema.sql`](db/schema.sql) y seed reseteable (`pnpm db:reset`) en [`db/seed.ts`](db/seed.ts).
+- **IA (separada por dueño para cero conflictos de merge):**
+  - [`src/lib/ai/gemini-client.ts`](src/lib/ai/gemini-client.ts): cliente compartido Google Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`) con `parseJsonSafe()`, `responseMimeType: "application/json"`, timeout 12s y máximo 1 reintento. *(Propiedad: Juan Manuel `#4`)*
+  - [`src/lib/ai/citizen.ts`](src/lib/ai/citizen.ts): ciudadano bogotano simulado. *(Propiedad: Juan Manuel `#5`)*
+  - [`src/lib/ai/scenario-gen.ts`](src/lib/ai/scenario-gen.ts): generador de escenarios. *(Propiedad: Juan Manuel `#6`)*
+  - [`src/lib/ai/firecrawl.ts`](src/lib/ai/firecrawl.ts): scraper Firecrawl (`onlyMainContent: true`, máx. 7.000 chars, créditos activos). *(Propiedad: Juan Manuel `#6`)*
+  - [`src/lib/ai/evaluator.ts`](src/lib/ai/evaluator.ts): evaluador calibrado (4 competencias `0..4` + 2 alertas) y Coach cualitativo. *(Propiedad: Juan Felipe `#9`/`#10`)*
 
 ---
 
-## 3. Invariantes Técnicas Obligatorias
+## 3. Propiedad Estricta de Archivos y Flujo Git Obligatorio
+
+1. **Nunca edites archivos fuera de tu propiedad** (ver tabla en [`CONTRIBUTING.md`](CONTRIBUTING.md) y [`docs/CONTEXTO-COLABORADORES.md`](docs/CONTEXTO-COLABORADORES.md)). Si necesitas un cambio en `src/lib/schemas.ts`, coordínalo antes.
+2. **Prohibido pushear directo a `main`:** Trabaja siempre en una rama `feat/<tu-nombre>-<issue>` desde `main` actualizado.
+3. **Antes de abrir PR:** Corre `pnpm typecheck && pnpm lint && pnpm build` (y `pnpm test:smoke` si tocaste `/api/*`).
+4. **CI + Revisión:** El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) valida cada PR automáticamente; **Joseph (`@joseph12n`) aprueba y hace merge a `main`**.
+
+---
+
+## 4. Invariantes Técnicas Obligatorias
 
 1. **Ley 1581 de 2012 (Cero PII):** Nunca agregar columnas o inputs de cédula, correo, teléfono ni datos personales reales. `server_name` es únicamente un alias demo editable.
 2. **Fórmula única de puntaje:** Siempre usar `scaleRawScore()` de [`src/lib/scoring.ts`](src/lib/scoring.ts):
    `Math.round((1 + (clamped / 4) * 9) * 10) / 10` (`0..4` → `1.0..10.0`), y umbral binario `ALERT_THRESHOLD = 0.6`.
-3. **Fail-Soft Parallelism en `/api/evaluate`:** Ejecutar evaluador cuantitativo calibrado (**Claude Haiku**, 4 competencias + 2 alertas) y Coach cualitativo con `Promise.allSettled`. Si falla el Coach, nunca se pierden los 4 puntajes ni el guardado.
-4. **Structured Output Hardening:** Validar toda salida de LLM con `parseJsonSafe()` + Zod (o Tool Use forzado) con máximo 1 reintento.
+3. **Fail-Soft Parallelism en `/api/evaluate`:** Ejecutar `evaluateWithGemini` y `generateCoachFeedback` en paralelo con `Promise.allSettled`. Si falla el Coach, nunca se pierden los 4 puntajes ni el guardado.
+4. **Degradación limpia sin API Key:** Si falta `GEMINI_API_KEY` o `FIRECRAWL_API_KEY` en desarrollo local, los módulos retornan `null` para que los endpoints sigan operando con `src/lib/mocks.ts`.
 5. **Lecturas sin caché:** Mantener `export const dynamic = "force-dynamic"` en `GET /api/entities` y `GET /api/dashboard`, y `cache: "no-store"` en fetches del cliente.
 6. **Timeouts en Vercel:** Mantener `export const maxDuration = 30` en `POST /api/evaluate` y `POST /api/scenarios/generate`.
 7. **Web Speech API Anti-Eco (`es-CO`):** Llamar siempre `window.speechSynthesis.cancel()` al presionar *Hablar*, enviar turno o cambiar de vista; escuchar `onvoiceschanged` para voz en español.
 
 ---
 
-## 4. Sistema Visual (Estética Cívica GOV.UK + Linear)
+## 5. Sistema Visual (Estética Cívica GOV.UK + Linear)
 
 - **Tokens:** Fondo `#F8FAFC` · Superficies `#FFFFFF` con borde `1px solid #E2E8F0` · Texto `#0F172A` / `#475569` · Acento `#1E3A8A` (`#1E40AF` hover) · Detalle `#D97706` · Semántica `>= 7.5` (`#059669` / `#ECFDF5`), `5.0–7.4` (`#D97706` / `#FFFBEB`), `< 5.0` o alerta `>= 0.6` (`#DC2626` / `#FEF2F2`).
 - **Reglas:** `tabular-nums` obligatorio en todo puntaje, KPI y contador. Cero gradientes neón, cero cards anidadas dentro de cards.
 
 ---
 
-## 5. Prohibido en las 24 Horas (Scope Lock)
+## 6. Prohibido en las 24 Horas (Scope Lock)
 
 - ❌ Login real, registro de usuarios, JWT o OAuth.
 - ❌ Motores de voz en streaming (WebRTC, ElevenLabs, OpenAI Realtime).
@@ -52,7 +66,7 @@ Este archivo define las reglas arquitectónicas, visuales y operativas de **Conf
 
 ---
 
-## 6. Comandos de Verificación
+## 7. Comandos de Verificación
 
 ```bash
 pnpm typecheck

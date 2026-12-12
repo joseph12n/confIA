@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import {
-  evaluateWithClaude,
+  evaluateWithGemini,
   generateCoachFeedback,
-} from "@/lib/ai/claude";
+} from "@/lib/ai/evaluator";
 import { evaluateMockSession, getMockStore } from "@/lib/mocks";
 import {
   EvaluateRequestSchema,
@@ -54,13 +54,13 @@ export async function POST(req: Request) {
         defensiveToneProb: number;
         noClearRouteProb: number;
       } | null> => {
-        const claudeEval = await evaluateWithClaude({
+        const geminiEval = await evaluateWithGemini({
           entityName: entity.name,
           protocolPoints: scenario.protocolPoints,
           transcript: parsed.data.transcript,
         });
-        if (claudeEval) {
-          return { engine: "claude_haiku", ...claudeEval };
+        if (geminiEval) {
+          return { engine: "gemini", ...geminiEval };
         }
 
         return null;

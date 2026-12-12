@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateScenarioDraft } from "@/lib/ai/claude";
+import { generateScenarioDraft } from "@/lib/ai/scenario-gen";
 import { scrapeOfficialUrl, truncateOfficialContent } from "@/lib/ai/firecrawl";
 import { generateMockScenarioDraft, getMockStore } from "@/lib/mocks";
 import {
@@ -46,7 +46,6 @@ export async function POST(req: Request) {
       ? await generateScenarioDraft({
           entityName: entity.name,
           sourceContent: boundedContent,
-          sourceUrl: parsed.data.sourceUrl ?? null,
         })
       : null;
 

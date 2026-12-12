@@ -110,8 +110,8 @@ export default function ImpactoPage() {
             </span>
             <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#475569]">
               Motor:{" "}
-              {data.latestPractice.evaluationEngine === "claude_haiku"
-                ? "Claude Haiku"
+              {data.latestPractice.evaluationEngine === "gemini"
+                ? "Gemini"
                 : "Mock local"}
             </span>
           </div>

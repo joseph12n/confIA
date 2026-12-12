@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateCitizenTurn } from "@/lib/ai/claude";
+import { generateCitizenTurn } from "@/lib/ai/citizen";
 import { getMockChatResponse, getMockStore } from "@/lib/mocks";
 import { ChatRequestSchema, ChatResponseSchema } from "@/lib/schemas";
 

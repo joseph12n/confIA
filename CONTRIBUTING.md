@@ -1,6 +1,6 @@
 # Guía de Contribución — ConfIA (24h GovTech Hackathon)
 
-Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackatón, cada integrante tiene propiedad clara de archivos, contratos compartidos en Zod y criterios de verificación antes de cada PR.
+Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackatón, cada integrante tiene propiedad estricta de archivos (incluso dentro de `src/lib/ai/`), una BD compartida en Neon/Supabase y un flujo único de Pull Requests validado por GitHub Actions.
 
 ---
 
@@ -12,17 +12,19 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
    cp .env.example .env
    pnpm install
    ```
-2. **Lee tu contexto:** Revisa [`AGENTS.md`](AGENTS.md) y tu bloque en [`docs/CONTEXTO-COLABORADORES.md`](docs/CONTEXTO-COLABORADORES.md).
-3. **Crea tu rama desde `main` actualizado:**
+   Pide por canal privado el `DATABASE_URL` compartido (Neon/Supabase) y las llaves `GEMINI_API_KEY` / `FIRECRAWL_API_KEY`. (`db.ts` activa SSL automáticamente cuando `DATABASE_URL` apunta a un host remoto).
+2. **Lee tu contexto:** Revisa [`AGENTS.md`](AGENTS.md) y tu bloque (incluyendo el prompt listo para tu agente) en [`docs/CONTEXTO-COLABORADORES.md`](docs/CONTEXTO-COLABORADORES.md).
+3. **Crea tu rama desde `main` actualizado (nunca commits directos a `main`):**
    ```bash
    git checkout main && git pull origin main
    git checkout -b feat/<tu-nombre>-<modulo>
    ```
-4. **Respeta el contrato Zod (`src/lib/schemas.ts`)** y modifica únicamente los archivos de tu propiedad.
-5. **Verifica antes de abrir PR:**
+4. **Respeta el contrato Zod (`src/lib/schemas.ts`)** y edita únicamente los archivos de tu propiedad.
+5. **Verifica local y abre PR:**
    ```bash
    pnpm typecheck && pnpm lint && pnpm build
    ```
+   Abre el PR hacia `main` referenciando tu Issue (`Closes #<num>`). GitHub Actions ejecutará CI y **Joseph (`@joseph12n`)** revisará y aprobará el merge.
 
 ---
 
@@ -30,10 +32,10 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
 
 | Integrante | Archivos bajo su propiedad | Qué NO debe editar sin coordinar |
 | :--- | :--- | :--- |
-| **Joseph** *(Líder Técnico / IA / Cloud)* | `src/app/layout.tsx`, `src/app/globals.css`, `src/components/RoleHeader.tsx`, `src/app/page.tsx`, `src/components/interview/*`, `Dockerfile`, `docker-compose.yml`, `README.md` | Rutas `/api/*`, `db/*`, `src/lib/ai/*` |
-| **Juan Manuel** *(TS / APIs / IA)* | `src/lib/schemas.ts` *(coordinado)*, `src/lib/prompts.ts`, `src/lib/ai/claude.ts`, `src/lib/ai/firecrawl.ts`, `src/app/api/entities/route.ts`, `src/app/api/chat/route.ts`, `src/app/api/scenarios/**`, `src/app/entidades/page.tsx` | `src/app/api/evaluate`, `src/app/api/dashboard`, `src/app/impacto` |
-| **Juan Felipe** *(Data / IA / ML)* | `db/schema.sql`, `db/seed.ts`, `src/lib/db.ts`, `src/lib/scoring.ts`, `src/lib/seed-data.ts`, `src/app/api/evaluate/route.ts`, `src/app/api/dashboard/route.ts`, `src/app/impacto/page.tsx`, `src/components/impact/*` | `src/app/api/chat`, `src/app/api/scenarios/**`, `src/components/interview/*` |
-| **Kevin** *(QA / Pruebas / Video)* | `tests/smoke-api.mjs`, documentación de pruebas y validaciones de URLs | Lógica de producción sin issue asignada |
+| **Joseph (`@joseph12n`)** | `src/app/layout.tsx`, `src/app/globals.css`, `src/components/RoleHeader.tsx`, `src/app/page.tsx`, `src/components/interview/*`, `Dockerfile`, `docker-compose.yml`, `README.md` | `src/app/api/*`, `db/*`, `src/lib/ai/*` |
+| **Juan Manuel (`@TheJuanRojasR`)** | `src/lib/prompts.ts`, `src/lib/ai/gemini-client.ts`, `src/lib/ai/citizen.ts`, `src/lib/ai/scenario-gen.ts`, `src/lib/ai/firecrawl.ts`, `src/app/api/entities/route.ts`, `src/app/api/chat/route.ts`, `src/app/api/scenarios/**`, `src/app/entidades/page.tsx` | `src/lib/ai/evaluator.ts`, `src/app/api/evaluate`, `src/app/api/dashboard`, `src/app/impacto` |
+| **Juan Felipe (`@felipe97rg`)** | `db/schema.sql`, `db/seed.ts`, `src/lib/seed-data.ts`, `src/lib/db.ts`, `src/lib/scoring.ts`, `src/lib/ai/evaluator.ts`, `src/app/api/evaluate/route.ts`, `src/app/api/dashboard/route.ts`, `src/app/impacto/page.tsx`, `src/components/impact/*` | `src/lib/ai/gemini-client.ts`, `citizen.ts`, `scenario-gen.ts`, `src/app/api/chat`, `src/app/api/scenarios/**`, `src/components/interview/*` |
+| **Kevin (`@KevinSRDev`)** | `tests/smoke-api.mjs`, matriz de QA y validación de URLs con Firecrawl | Lógica de producción sin issue asignada |
 
 ---
 
@@ -53,7 +55,6 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
 ## Checklist de Pull Request
 
 - [ ] Referencia la Issue correspondiente (`Closes #<numero>`).
-- [ ] `pnpm typecheck` y `pnpm lint` pasan sin errores.
-- [ ] `pnpm build` compila limpio.
+- [ ] `pnpm typecheck`, `pnpm lint` y `pnpm build` pasan sin errores (y GitHub Actions CI en verde).
 - [ ] Si tocaste APIs, `pnpm test:smoke` pasó contra el servidor local.
-- [ ] No hay secretos (`.env`, API keys) ni archivos fuera de tu propiedad sin acuerdo previo.
+- [ ] Sin PII real (Ley 1581 de 2012), sin secretos ni ediciones fuera de tu propiedad.
