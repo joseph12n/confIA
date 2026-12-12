@@ -4,6 +4,18 @@ Este archivo define las reglas arquitectónicas, visuales, de propiedad de archi
 
 ---
 
+## 0. Contexto oficial y necesidades (leer antes de codificar)
+
+Antes de proponer o implementar cualquier cambio:
+
+1. Lee [`docs/CONTEXTO-MAESTRO.md`](docs/CONTEXTO-MAESTRO.md) — problema oficial, necesidades **N1–N13**, matriz de trazabilidad necesidad → feature → criterio de aceptación, métricas y límites.
+2. Consulta [`docs/insumos-hackaton-govtech.md`](docs/insumos-hackaton-govtech.md) cuando necesites la evidencia completa (FT-177 2025, consolidado 2026, Manual v3, encuestas SEP 2026, seguimiento Cuidadores 2026).
+3. Si una propuesta no se puede mapear a una necesidad del contexto maestro, está fuera de alcance. Si contradice el Manual v3 o la Ley 1581, se rechaza.
+
+**Regla de oro:** no inventar datos, entidades, métricas ni estándares de servicio. Todo dato oficial va referenciado; los agregados aproximados se declaran como tales.
+
+---
+
 ## 1. Propósito del Producto (Solo MVP de 24h)
 
 **ConfIA** es el *Gimnasio Diario de Cuidadores de la Confianza* para la Secretaría General de la Alcaldía de Bogotá:

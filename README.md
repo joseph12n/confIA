@@ -111,6 +111,8 @@ npx skills add firecrawl/skills --skill firecrawl-build
 - **[`AGENTS.md`](AGENTS.md)** y **[`CLAUDE.md`](CLAUDE.md)** — Reglas técnicas, propiedad de archivos y prohibiciones para agentes (Antigravity, Codex, OpenCode, Claude Code).
 - **[`CONTRIBUTING.md`](CONTRIBUTING.md)** — Matriz de propiedad de archivos y checklist de PR.
 - **[`docs/CONTEXTO-COLABORADORES.md`](docs/CONTEXTO-COLABORADORES.md)** — Guía por integrante + **prompts de inicio copiables** para sus agentes.
+- **[`docs/CONTEXTO-MAESTRO.md`](docs/CONTEXTO-MAESTRO.md)** — Contexto de producto: problema oficial, necesidades **N1–N13**, trazabilidad necesidad → feature → criterio de aceptación, métricas y límites.
+- **[`docs/insumos-hackaton-govtech.md`](docs/insumos-hackaton-govtech.md)** — Evidencia oficial completa: consolidado 2026, FT-177 2025, Manual v3, encuestas SEP 2026 y seguimiento Cuidadores 2026.
 - **[`docs/PROMPT-FIGMA.md`](docs/PROMPT-FIGMA.md)** — Prompt maestro para Figma AI / Make con el flujo completo de las 4 vistas, tokens y contratos API.
 - **[`docs/architecture.html`](docs/architecture.html)** — Diagrama interactivo de arquitectura (`archify`).
 - **[`docs/plan-maestro.md`](docs/plan-maestro.md)** — Plan maestro unificado de 24 horas y guion del pitch.
