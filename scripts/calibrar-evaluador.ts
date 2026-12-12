@@ -20,7 +20,7 @@ import fs from "node:fs";
 import { evaluateWithGemini } from "../src/lib/ai/evaluator";
 import { isGeminiConfigured } from "../src/lib/ai/gemini-client";
 import { CALIBRATION_SET, type CalibrationTier } from "../src/lib/calibration-set";
-import { evaluateMockSession } from "../src/lib/mocks";
+import { evaluateHeuristically } from "../src/lib/mocks";
 import { SEED_ENTITIES, SEED_SCENARIOS } from "../src/lib/seed-data";
 import type { CompetencyKey } from "../src/lib/schemas";
 import { isAlertActive, scaleRawScore } from "../src/lib/scoring";
@@ -41,32 +41,17 @@ const useHeuristic = args.includes("--heuristico");
 const jsonIdx = args.indexOf("--json");
 const jsonPath = jsonIdx >= 0 ? args[jsonIdx + 1] : null;
 
-/** El evaluador local devuelve puntajes ya escalados; se invierte a la escala 0..4. */
-function unscale(score: number): number {
-  return ((score - 1) / 9) * 4;
-}
-
 async function evaluate(caseIdx: number): Promise<RawResult | null> {
   const c = CALIBRATION_SET[caseIdx];
   const scenario = SEED_SCENARIOS[c.scenarioIdx];
   const entity = SEED_ENTITIES.find((e) => e.id === scenario.entityId)!;
 
   if (useHeuristic) {
-    const r = evaluateMockSession({
-      entityId: entity.id,
-      scenarioId: scenario.id,
-      serverName: `Calibración ${c.id}`,
-      transcript: c.transcript,
-    });
+    const r = evaluateHeuristically(c.transcript);
     return {
-      rawScores: {
-        empathy: unscale(r.scores.empathy),
-        clarity: unscale(r.scores.clarity),
-        deescalation: unscale(r.scores.deescalation),
-        resolution: unscale(r.scores.resolution),
-      },
-      defensiveToneProb: r.flags.defensiveToneProb,
-      noClearRouteProb: r.flags.noClearRouteProb,
+      rawScores: r.rawScores,
+      defensiveToneProb: r.defensiveToneProb,
+      noClearRouteProb: r.noClearRouteProb,
     };
   }
 
