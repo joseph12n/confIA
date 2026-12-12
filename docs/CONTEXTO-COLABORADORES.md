@@ -5,6 +5,21 @@
 
 ---
 
+## Mapa de propiedad vigente (2026-12-12)
+
+Los bloques por persona de más abajo son el reparto original de la hora 0 y quedaron desfasados respecto de `main`. **Para cualquier archivo que no figure allí, manda esta tabla** (asignación del supervisor):
+
+| Archivo | Dueño |
+|---|---|
+| `src/lib/participant.ts`, `src/lib/baseline-2026.ts`, `src/lib/dashboard.ts`, `src/lib/repository.ts`, `src/lib/catalog.ts`, `src/lib/mocks.ts` | Juan Felipe |
+| `src/lib/non-verbal.ts`, `src/components/interview/EmotionalPausePanel.tsx` | Joseph |
+| `tests/verify-*.ts`, `tests/smoke-api.mjs`, `.github/workflows/**` | Joseph |
+| `src/**/*.test.ts` (tests co-locados) | Quien es dueño del módulo que prueban |
+| `src/lib/auth.ts` | **no existe**: fuera del MVP (vigencia #34) |
+| `src/app/login/**` | **no existe**: fuera del MVP (vigencia #34) |
+
+Regla: si un PR toca un archivo de esta tabla o de los bloques de abajo sin coordinación previa, se comenta y no se bloquea; si toca `schemas.ts`, `scoring.ts` o `src/app/api/**` sin ser su dueño, se devuelve. Un archivo ausente de todo el mapa se reporta como **sin dueño declarado**, que no es lo mismo que "fuera de propiedad".
+
 ## Flujo de Desarrollo Obligatorio (Todos)
 
 1. Pide por canal privado el `.env` con `DATABASE_URL` (instancia compartida **Neon / Supabase**), `GEMINI_API_KEY` y `FIRECRAWL_API_KEY`.
