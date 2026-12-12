@@ -67,11 +67,15 @@ const COMPETENCY_KEYS: CompetencyKey[] = [
 
 /**
  * Semana relativa a `now`: 0–6 días → "Semana 4", 7–13 → "Semana 3",
- * 14–20 → "Semana 2", 21–27 → "Semana 1". Devuelve null si tiene 28 días o más.
+ * 14–20 → "Semana 2", 21–27 → "Semana 1". Devuelve null si tiene 28 días o más,
+ * o si alguna de las dos fechas es inválida (auditoría H6: antes devolvía undefined).
  * Un `createdAt` levemente en el futuro (desfase de reloj BD/servidor) cuenta como hoy.
  */
 export function relativeWeekLabel(createdAt: string, now: Date): string | null {
-  const ageMs = Math.max(0, now.getTime() - new Date(createdAt).getTime());
+  const createdMs = new Date(createdAt).getTime();
+  const nowMs = now.getTime();
+  if (!Number.isFinite(createdMs) || !Number.isFinite(nowMs)) return null;
+  const ageMs = Math.max(0, nowMs - createdMs);
   const weeksAgo = Math.floor(ageMs / WEEK_MS);
   if (weeksAgo >= WEEK_LABELS.length) return null;
   return WEEK_LABELS[WEEK_LABELS.length - 1 - weeksAgo];
