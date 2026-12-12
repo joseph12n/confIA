@@ -4,9 +4,22 @@ Este archivo define las reglas arquitectónicas, visuales, de propiedad de archi
 
 ---
 
+## 0. Contexto oficial y necesidades (leer antes de codificar)
+
+Antes de proponer o implementar cualquier cambio:
+
+1. Lee [`docs/CONTEXTO-MAESTRO.md`](docs/CONTEXTO-MAESTRO.md) — problema oficial, necesidades **N1–N13**, matriz de trazabilidad necesidad → feature → criterio de aceptación, métricas y límites.
+2. Consulta [`docs/insumos-hackaton-govtech.md`](docs/insumos-hackaton-govtech.md) cuando necesites la evidencia completa (FT-177 2025, consolidado 2026, Manual v3, encuestas SEP 2026, seguimiento Cuidadores 2026).
+3. Si una propuesta no se puede mapear a una necesidad del contexto maestro, está fuera de alcance. Si contradice el Manual v3 o la Ley 1581, se rechaza.
+
+**Regla de oro:** no inventar datos, entidades, métricas ni estándares de servicio. Todo dato oficial va referenciado; los agregados aproximados se declaran como tales.
+
+---
+
 ## 1. Propósito del Producto (Solo MVP de 24h)
 
 **ConfIA** es el *Gimnasio Diario de Cuidadores de la Confianza* para la Secretaría General de la Alcaldía de Bogotá:
+- **`/login` (Acceso y Registro Seguro — Issue `#23` planificada):** Ingreso por documento de identidad (validación lógica 6–10 dígitos, almacenado únicamente como hash `HMAC-SHA256`) + contraseña (`scrypt`) + código institucional opcional por entidad + 3 botones demo de 1 clic para el jurado; cookie `HttpOnly` con acceso por rol real y botón *Cerrar sesión* en el header.
 - **`/` (Servidor Público):** Cabina de micro-práctica (3–4 turnos) por voz (`Web Speech API es-CO` anti-eco) o teclado + reporte calibrado.
 - **`/entidades` (Líder de Entidad):** Fábrica autónoma de escenarios desde URL oficial (`Firecrawl`, máx. 7.000 chars) o texto de protocolo.
 - **`/impacto` (Alcaldía de Bogotá):** Tablero en vivo sin caché (`Semana 4` liviana con 3 sesiones semilla) con banner *Última práctica registrada*.
@@ -39,7 +52,9 @@ Este archivo define las reglas arquitectónicas, visuales, de propiedad de archi
 
 ## 4. Invariantes Técnicas Obligatorias
 
-1. **Ley 1581 de 2012 (Cero PII):** Nunca agregar columnas o inputs de cédula, correo, teléfono ni datos personales reales. `server_name` es únicamente un alias demo editable.
+1. **Ley 1581 de 2012 (Privacy by Design — Separación Auth vs. Analítica):**
+   - El documento de identidad entra únicamente por `/api/auth/*`, se valida lógicamente (6–10 dígitos numéricos) y se almacena **solo como hash irreversible `HMAC-SHA256`** (`document_hash` con `AUTH_PEPPER`), junto a la contraseña con `scrypt` (`node:crypto`) y sesión en cookie `HttpOnly` (`AUTH_SECRET`).
+   - **Prohibido** guardar documentos en texto plano, correos o teléfonos en PostgreSQL, ni exponerlos en `practice_sessions.server_name`, logs o `/impacto` (`server_name` es únicamente alias visible/demo).
 2. **Fórmula única de puntaje:** Siempre usar `scaleRawScore()` de [`src/lib/scoring.ts`](src/lib/scoring.ts):
    `Math.round((1 + (clamped / 4) * 9) * 10) / 10` (`0..4` → `1.0..10.0`), y umbral binario `ALERT_THRESHOLD = 0.6`.
 3. **Fail-Soft Parallelism en `/api/evaluate`:** Ejecutar `evaluateWithGemini` y `generateCoachFeedback` en paralelo con `Promise.allSettled`. Si falla el Coach, nunca se pierden los 4 puntajes ni el guardado.
@@ -59,7 +74,7 @@ Este archivo define las reglas arquitectónicas, visuales, de propiedad de archi
 
 ## 6. Prohibido en las 24 Horas (Scope Lock)
 
-- ❌ Login real, registro de usuarios, JWT o OAuth.
+- ❌ OAuth externo, recuperación por correo/SMS ni almacenamiento de documentos en texto plano, correos o teléfonos.
 - ❌ Motores de voz en streaming (WebRTC, ElevenLabs, OpenAI Realtime).
 - ❌ Segunda base analítica (ClickHouse/MotherDuck) o cambios de ORM (usar `pg` SQL directo).
 - ❌ Conversaciones infinitas (máximo 3–4 turnos + *Finalizar y Evaluar*).

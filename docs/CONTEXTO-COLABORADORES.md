@@ -1,6 +1,7 @@
 # Contexto Operativo por Colaborador (Agent-Ready)
 
-> **Estado actual en `main`:** El proyecto Next.js 15 ya compila, tiene contratos Zod (`src/lib/schemas.ts`), fórmulas (`src/lib/scoring.ts`), esquema/seed SQL (`db/schema.sql`, `db/seed.ts`), capa modular de **Google Gemini API** (`src/lib/ai/gemini-client.ts` + módulos separados por dueño), los **6 endpoints API respondiendo con mocks válidos**, las **3 vistas base** (`/`, `/entidades`, `/impacto`), CI en GitHub Actions y `tests/smoke-api.mjs`.
+> **Estado actual en `main`:** El proyecto Next.js 15 ya compila, tiene [`docs/CONTEXTO-MAESTRO.md`](CONTEXTO-MAESTRO.md) (necesidades **N1–N13**), contratos Zod (`src/lib/schemas.ts`), fórmulas (`src/lib/scoring.ts`), esquema/seed SQL (`db/schema.sql`, `db/seed.ts`), capa modular de **Google Gemini API** (`src/lib/ai/gemini-client.ts` + módulos separados por dueño), los **6 endpoints API respondiendo con mocks válidos**, las **3 vistas base** (`/`, `/entidades`, `/impacto`), CI en GitHub Actions y `tests/smoke-api.mjs`.
+> **Actualización de arquitectura (Auth Privacy-by-Design):** El MVP incluye registro y login sencillo por documento (validación lógica 6–10 dígitos + hash `HMAC-SHA256`) y contraseña (`scrypt`), con 3 cuentas demo de 1 clic en `/login`, acceso por rol real y botón *Cerrar sesión* en el header (ver Issue `#23`). La tabla analítica y `/impacto` siguen 100 % libres de PII expuesto.
 
 ---
 
@@ -34,7 +35,7 @@ npx skills add firecrawl/skills --skill firecrawl-build
 
 ## 1. Joseph (`@joseph12n`) — *Líder Técnico / IA / Cloud*
 
-- **Issues asignadas:** `#1`, `#2`, `#3`
+- **Issues asignadas:** `#1`, `#2`, `#3`, `#23` (Auth por documento hash + rol)
 - **Archivos propios:**
   - `src/app/layout.tsx`, `src/app/globals.css`, `src/components/RoleHeader.tsx`
   - `src/app/page.tsx`, `src/components/interview/InterviewBooth.tsx`, `src/components/interview/EvaluationReport.tsx`
@@ -55,7 +56,7 @@ npx skills add firecrawl/skills --skill firecrawl-build
 - **Prompt de inicio para copiar en tu agente (Antigravity / Codex / Claude Code):**
 
 ```text
-Lee AGENTS.md, CONTRIBUTING.md y docs/CONTEXTO-COLABORADORES.md (sección Juan Manuel).
+Lee AGENTS.md, CONTRIBUTING.md, docs/CONTEXTO-MAESTRO.md y docs/CONTEXTO-COLABORADORES.md (sección Juan Manuel).
 Mis issues asignadas en joseph12n/confIA son #4, #5, #6 y #7.
 Solo puedes editar mis archivos propios:
 - src/lib/ai/gemini-client.ts, src/lib/ai/citizen.ts, src/lib/ai/scenario-gen.ts, src/lib/ai/firecrawl.ts, src/lib/prompts.ts
@@ -84,7 +85,7 @@ Al finalizar cada hito corre pnpm typecheck && pnpm lint && pnpm build y verific
 - **Prompt de inicio para copiar en tu agente (Antigravity / Codex / Claude Code):**
 
 ```text
-Lee AGENTS.md, CONTRIBUTING.md y docs/CONTEXTO-COLABORADORES.md (sección Juan Felipe).
+Lee AGENTS.md, CONTRIBUTING.md, docs/CONTEXTO-MAESTRO.md y docs/CONTEXTO-COLABORADORES.md (sección Juan Felipe).
 Mis issues asignadas en joseph12n/confIA son #8, #9, #10 y #11.
 Solo puedes editar mis archivos propios:
 - db/schema.sql, db/seed.ts, src/lib/seed-data.ts, src/lib/db.ts, src/lib/scoring.ts
@@ -115,14 +116,14 @@ Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm
 - **Prompt de inicio para copiar en tu agente (Antigravity / Codex / Claude Code):**
 
 ```text
-Lee AGENTS.md, CONTRIBUTING.md, docs/PROMPT-FIGMA.md y docs/CONTEXTO-COLABORADORES.md (sección Kevin).
+Lee AGENTS.md, CONTRIBUTING.md, docs/CONTEXTO-MAESTRO.md, docs/PROMPT-FIGMA.md y docs/CONTEXTO-COLABORADORES.md (sección Kevin).
 Mis issues asignadas en joseph12n/confIA son #12, #13, #14 y #15.
-Mi rol cubre Diseño en Figma -> Frontend React/Tailwind + Integración con los 6 endpoints API + QA/Video:
-- Diseño/UI: sigue los tokens exactos GOV.UK + Linear (#F8FAFC, #FFFFFF, borde #E2E8F0, #1E3A8A, #D97706, tabular-nums, cero gradientes neón ni cards anidadas) y los contratos de src/lib/schemas.ts.
+Mi rol cubre Diseño en Figma -> Frontend React/Tailwind + Integración con los endpoints API + QA/Video:
+- Diseño/UI: sigue docs/PROMPT-FIGMA.md (incluyendo Frame 0 /login con registro + 3 botones demo de 1 clic + header autenticado con Cerrar sesión), los tokens GOV.UK + Linear (#F8FAFC, #FFFFFF, borde #E2E8F0, #1E3A8A, #D97706, tabular-nums) y src/lib/schemas.ts.
 - NO edites src/app/api/**, db/** ni src/lib/schemas.ts sin coordinar con su dueño.
 
 Arranquemos en rama feat/kevin-frontend-apis con:
-1. Usar docs/PROMPT-FIGMA.md para estructurar/validar las 4 vistas en Figma y trasladar mejoras visuales e integración limpia a los componentes de /, /entidades e /impacto (Issue #15).
+1. Usar docs/PROMPT-FIGMA.md para estructurar/validar los 5 frames en Figma (/login, / cabina, / reporte, /entidades, /impacto) y trasladar mejoras visuales e integración limpia a los componentes (Issue #15).
 2. Validar 2-3 URLs oficiales reales de Bogotá con Firecrawl (Issue #12).
 3. Ampliar tests/smoke-api.mjs para verificar flujo E2E (sesión evaluada -> latestPractice en /api/dashboard; escenario publicado -> /api/entities) y ejecutar checklist QA en Chrome HTTPS (Issue #13).
 4. Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm test:smoke antes de abrir PR hacia main.

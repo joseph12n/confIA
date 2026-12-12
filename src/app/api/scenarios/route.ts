@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createMockScenario } from "@/lib/mocks";
+import { createScenario } from "@/lib/catalog";
 import {
   CreateScenarioRequestSchema,
   CreateScenarioResponseSchema,
@@ -20,11 +20,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const created = CreateScenarioResponseSchema.parse(
-      createMockScenario(parsed.data)
-    );
+    const created = await createScenario(parsed.data);
+    if (!created) {
+      return NextResponse.json(
+        { error: "La entidad no existe en el catálogo." },
+        { status: 404 }
+      );
+    }
 
-    return NextResponse.json(created, {
+    return NextResponse.json(CreateScenarioResponseSchema.parse(created), {
       status: 201,
       headers: { "Cache-Control": "no-store" },
     });

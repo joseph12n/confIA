@@ -44,7 +44,7 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
 | Área | Regla |
 | :--- | :--- |
 | **Contratos API** | Toda entrada y salida de `/api/*` se valida con `src/lib/schemas.ts`. Si cambias un campo, avisa en el grupo antes de hacer push. |
-| **Privacidad (Ley 1581)** | Prohibido pedir o almacenar cédulas, correos, teléfonos o nombres reales de ciudadanos/servidores. `server_name` es solo alias demo. |
+| **Privacidad (Ley 1581)** | El documento de identidad entra solo por `/api/auth/*` y se guarda únicamente como hash `HMAC-SHA256` (`document_hash`). Prohibido guardar documento en claro, correos o teléfonos; `practice_sessions.server_name` es solo alias demo. |
 | **Scoring único** | Usar `scaleRawScore()` (`Math.round((1 + (raw / 4) * 9) * 10) / 10`) y `ALERT_THRESHOLD = 0.6` desde `src/lib/scoring.ts`. |
 | **Sin caché en lecturas** | `GET /api/dashboard` y `GET /api/entities` mantienen `export const dynamic = 'force-dynamic'` y fetch con `cache: 'no-store'`. |
 | **Timeouts Serverless** | `POST /api/evaluate` y `POST /api/scenarios/generate` mantienen `export const maxDuration = 30`. |

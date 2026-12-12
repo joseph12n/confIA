@@ -215,7 +215,9 @@ export function InterviewBooth() {
   }
 
   function toggleVoiceInput() {
-    if (!speechSupported || typeof window === "undefined") return;
+    if (!speechSupported || typeof window === "undefined" || serverTurnsCount >= 4) {
+      return;
+    }
 
     if (isListening) {
       recognitionRef.current?.stop();
@@ -256,7 +258,13 @@ export function InterviewBooth() {
   async function handleSendTurn(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = inputText.trim();
-    if (!trimmed || !selectedEntityId || !selectedScenarioId || isSendingTurn) {
+    if (
+      !trimmed ||
+      !selectedEntityId ||
+      !selectedScenarioId ||
+      isSendingTurn ||
+      serverTurnsCount >= 4
+    ) {
       return;
     }
 
@@ -332,13 +340,28 @@ export function InterviewBooth() {
       });
 
       if (!res.ok) {
+        if (res.status === 400) {
+          const err = (await res.json().catch(() => null)) as {
+            error?: string;
+            issues?: { fieldErrors?: Record<string, string[]> };
+          } | null;
+          const detail =
+            err?.issues?.fieldErrors?.serverName?.[0] ??
+            err?.error ??
+            "Revisa los datos de la práctica.";
+          throw new Error(detail);
+        }
         throw new Error("No fue posible evaluar la sesión.");
       }
 
       const result = (await res.json()) as EvaluateResponse;
       setEvaluation(result);
-    } catch {
-      setErrorMessage("Ocurrió un error al ejecutar el Evaluador de Confianza.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al ejecutar el Evaluador de Confianza."
+      );
     } finally {
       setIsEvaluating(false);
     }
@@ -425,16 +448,23 @@ export function InterviewBooth() {
                 htmlFor="server-alias"
                 className="block text-xs font-semibold text-[#0F172A]"
               >
-                Alias del servidor (sin PII real)
+                Alias demo del servidor (sin PII real)
               </label>
               <input
                 id="server-alias"
                 type="text"
                 value={serverName}
                 onChange={(e) => setServerName(e.target.value)}
+                maxLength={80}
+                autoComplete="off"
+                aria-describedby="server-alias-hint"
                 placeholder="Camila Rojas — Red CADE"
                 className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
               />
+              <p id="server-alias-hint" className="mt-1 text-[11px] text-[#475569]">
+                Alias de demostración. No uses nombres reales, correos ni
+                números de documento.
+              </p>
             </div>
           </div>
         </div>
@@ -503,6 +533,12 @@ export function InterviewBooth() {
                 if (ttsEnabled) cancelSpeech();
                 setTtsEnabled((v) => !v);
               }}
+              aria-pressed={ttsEnabled}
+              aria-label={
+                ttsEnabled
+                  ? "Desactivar lectura en voz alta"
+                  : "Activar lectura en voz alta"
+              }
               className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A]"
             >
               {ttsEnabled ? (
@@ -533,7 +569,14 @@ export function InterviewBooth() {
           </div>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-5" style={{ minHeight: "340px", maxHeight: "460px" }}>
+        <div
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions text"
+          aria-label="Transcripción de la práctica"
+          className="flex-1 space-y-3 overflow-y-auto p-5"
+          style={{ minHeight: "340px", maxHeight: "460px" }}
+        >
           {transcript.map((turn, index) => (
             <div
               key={index}
@@ -569,7 +612,10 @@ export function InterviewBooth() {
         </div>
 
         {errorMessage && (
-          <div className="mx-5 mb-3 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]">
+          <div
+            role="alert"
+            className="mx-5 mb-3 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]"
+          >
             {errorMessage}
           </div>
         )}
@@ -582,7 +628,13 @@ export function InterviewBooth() {
             <button
               type="button"
               onClick={toggleVoiceInput}
-              disabled={!speechSupported}
+              disabled={!speechSupported || serverTurnsCount >= 4}
+              aria-pressed={isListening}
+              aria-label={
+                isListening
+                  ? "Detener dictado por voz"
+                  : "Hablar con dictado por voz en español"
+              }
               title={
                 speechSupported
                   ? "Hablar en español (es-CO)"
@@ -608,23 +660,46 @@ export function InterviewBooth() {
               )}
             </button>
 
+            <label htmlFor="server-response" className="sr-only">
+              Tu respuesta como servidor público
+            </label>
             <input
+              id="server-response"
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
+              maxLength={1500}
+              autoComplete="off"
+              disabled={serverTurnsCount >= 4}
+              aria-describedby={
+                serverTurnsCount >= 4 ? "turn-limit-hint" : undefined
+              }
               placeholder="Responde con empatía, lenguaje claro y confirma el siguiente paso..."
-              className="flex-1 rounded-md border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A]"
+              className="flex-1 rounded-md border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] disabled:cursor-not-allowed disabled:opacity-50"
             />
 
             <button
               type="submit"
-              disabled={!inputText.trim() || isSendingTurn}
+              disabled={
+                !inputText.trim() ||
+                isSendingTurn ||
+                serverTurnsCount >= 4
+              }
               className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1E3A8A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               Enviar
             </button>
           </div>
+
+          {serverTurnsCount >= 4 && (
+            <p
+              id="turn-limit-hint"
+              className="mt-2 text-xs font-medium text-[#D97706]"
+            >
+              Alcanzaste el límite de 4 turnos. Finaliza y evalúa tu práctica.
+            </p>
+          )}
         </form>
       </section>
     </div>

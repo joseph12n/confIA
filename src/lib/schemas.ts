@@ -103,7 +103,18 @@ export type CoachFeedback = z.infer<typeof CoachFeedbackSchema>;
 export const EvaluateRequestSchema = z.object({
   entityId: z.string().min(1),
   scenarioId: z.string().min(1),
-  serverName: z.string().trim().min(2).max(80),
+  serverName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .refine((value) => !/\d{6,}/.test(value), {
+      message:
+        "Usa un alias demo: no incluyas números de documento ni secuencias de 6+ dígitos.",
+    })
+    .refine((value) => !/[\w.+-]+@[\w-]+\.[\w.-]+/.test(value), {
+      message: "Usa un alias demo: no incluyas correos electrónicos.",
+    }),
   transcript: z.array(TranscriptTurnSchema).min(2).max(24),
 });
 export type EvaluateRequest = z.infer<typeof EvaluateRequestSchema>;
@@ -234,6 +245,8 @@ export const DashboardResponseSchema = z.object({
     overallAverage: z.number().min(0).max(10),
     activeEntities: z.number().int().nonnegative(),
     alertRatePercent: z.number().min(0).max(100),
+    /** Sesiones semilla de demostración incluidas en el total (opcional, retrocompatible). */
+    demoSessions: z.number().int().nonnegative().optional(),
   }),
   weeklyEvolution: z.array(WeeklyPointSchema),
   entityComparison: z.array(EntityComparisonSchema),
