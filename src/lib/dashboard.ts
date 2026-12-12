@@ -1,0 +1,176 @@
+import type {
+  CompetencyKey,
+  CompetencyScores,
+  DashboardResponse,
+  EntityComparison,
+  EvaluationEngine,
+  WeeklyPoint,
+} from "@/lib/schemas";
+import {
+  COMPETENCY_META,
+  computeOverallScore,
+  isAlertActive,
+} from "@/lib/scoring";
+
+/**
+ * Constructor puro del tablero `/impacto`.
+ * Lo usan por igual el camino PostgreSQL y el store en memoria, para que ambos
+ * devuelvan exactamente la misma forma y la misma lógica de agregación.
+ */
+
+export interface DashboardEntityInput {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface DashboardSessionInput {
+  id: string;
+  entityId: string;
+  scenarioId: string;
+  serverName: string;
+  scores: CompetencyScores;
+  defensiveToneProb: number;
+  noClearRouteProb: number;
+  evaluationEngine: EvaluationEngine;
+  /** ISO 8601 */
+  createdAt: string;
+}
+
+export interface DashboardInput {
+  source: "database" | "mock";
+  entities: DashboardEntityInput[];
+  /** scenarioId → título, para el banner "Última práctica registrada". */
+  scenarioTitles: Map<string, string>;
+  sessions: DashboardSessionInput[];
+  now?: Date;
+}
+
+export const WEEK_LABELS = ["Semana 1", "Semana 2", "Semana 3", "Semana 4"] as const;
+const WEEK_MS = 7 * 86_400_000;
+const COMPETENCY_KEYS: CompetencyKey[] = [
+  "empathy",
+  "clarity",
+  "deescalation",
+  "resolution",
+];
+
+/**
+ * Semana relativa a `now`: 0–6 días → "Semana 4", 7–13 → "Semana 3",
+ * 14–20 → "Semana 2", 21–27 → "Semana 1". Devuelve null si tiene 28 días o más.
+ * Un `createdAt` levemente en el futuro (desfase de reloj BD/servidor) cuenta como hoy.
+ */
+export function relativeWeekLabel(createdAt: string, now: Date): string | null {
+  const ageMs = Math.max(0, now.getTime() - new Date(createdAt).getTime());
+  const weeksAgo = Math.floor(ageMs / WEEK_MS);
+  if (weeksAgo >= WEEK_LABELS.length) return null;
+  return WEEK_LABELS[WEEK_LABELS.length - 1 - weeksAgo];
+}
+
+function avg(nums: number[]): number {
+  if (nums.length === 0) return 0;
+  return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
+}
+
+function hasAlert(s: DashboardSessionInput): boolean {
+  return isAlertActive(s.defensiveToneProb) || isAlertActive(s.noClearRouteProb);
+}
+
+function competencyAverages(group: DashboardSessionInput[]) {
+  const empathy = avg(group.map((s) => s.scores.empathy));
+  const clarity = avg(group.map((s) => s.scores.clarity));
+  const deescalation = avg(group.map((s) => s.scores.deescalation));
+  const resolution = avg(group.map((s) => s.scores.resolution));
+  return {
+    empathy,
+    clarity,
+    deescalation,
+    resolution,
+    average: avg([empathy, clarity, deescalation, resolution]),
+  };
+}
+
+export function buildDashboardResponse(input: DashboardInput): DashboardResponse {
+  const now = input.now ?? new Date();
+  const { entities, sessions, scenarioTitles } = input;
+
+  // Siempre 4 puntos (contrato del smoke test). Una semana sin sesiones queda en 0.
+  const weeklyEvolution: WeeklyPoint[] = WEEK_LABELS.map((week) => {
+    const group = sessions.filter((s) => relativeWeekLabel(s.createdAt, now) === week);
+    return { week, sessions: group.length, ...competencyAverages(group) };
+  });
+
+  const entityComparison: EntityComparison[] = entities.map((entity) => {
+    const group = sessions.filter((s) => s.entityId === entity.id);
+    const alerts = group.filter(hasAlert).length;
+    return {
+      entityId: entity.id,
+      slug: entity.slug,
+      entityName: entity.name,
+      sessions: group.length,
+      ...competencyAverages(group),
+      alertRatePercent:
+        group.length === 0 ? 0 : Math.round((alerts / group.length) * 100),
+    };
+  });
+
+  const latest =
+    [...sessions].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )[0] ?? null;
+  const latestEntity = latest ? entities.find((e) => e.id === latest.entityId) : null;
+
+  const totalAlerts = sessions.filter(hasAlert).length;
+
+  // Brecha prioritaria: la competencia más baja entre las entidades con sesiones.
+  let worstEntity: EntityComparison | undefined;
+  let worstKey: CompetencyKey = "resolution";
+  let worstScore = 10;
+  for (const ent of entityComparison) {
+    if (ent.sessions === 0) continue;
+    for (const key of COMPETENCY_KEYS) {
+      if (ent[key] < worstScore) {
+        worstScore = ent[key];
+        worstKey = key;
+        worstEntity = ent;
+      }
+    }
+  }
+
+  return {
+    generatedAt: now.toISOString(),
+    source: input.source,
+    latestPractice: latest
+      ? {
+          sessionId: latest.id,
+          serverName: latest.serverName,
+          entityName: latestEntity?.name ?? "Entidad Distrital",
+          scenarioTitle: scenarioTitles.get(latest.scenarioId) ?? "Práctica de ventanilla",
+          overallScore: computeOverallScore(latest.scores),
+          evaluationEngine: latest.evaluationEngine,
+          hasActiveAlert: hasAlert(latest),
+          createdAt: latest.createdAt,
+        }
+      : null,
+    kpis: {
+      totalSessions: sessions.length,
+      overallAverage: avg(sessions.map((s) => computeOverallScore(s.scores))),
+      activeEntities: entities.length,
+      alertRatePercent:
+        sessions.length === 0 ? 0 : Math.round((totalAlerts / sessions.length) * 100),
+    },
+    weeklyEvolution,
+    entityComparison,
+    priorityGap: {
+      competency: worstKey,
+      label: COMPETENCY_META[worstKey].label,
+      axis: COMPETENCY_META[worstKey].axis,
+      averageScore: worstEntity ? worstScore : 0,
+      entityName: worstEntity?.entityName ?? "Sin sesiones registradas",
+      recommendation:
+        worstKey === "resolution"
+          ? "Reforzar confirmación explícita P2.9 al cierre de cada atención para evitar devoluciones y reprocesos."
+          : "Reforzar micro-prácticas de 2 minutos enfocadas en lenguaje cotidiano y contención emocional.",
+    },
+  };
+}
