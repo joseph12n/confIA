@@ -185,12 +185,25 @@ export function evaluateHeuristically(transcript: TranscriptTurn[]): {
   const { hasWarmth, hasClarity, hasConfirmation, hasDefensive } =
     readServerSignals(transcript);
 
+  const empathy = hasWarmth ? 4 : 2;
+  const clarity = hasClarity ? 3 : 2;
+
+  let deescalation = 2;
+  if (hasDefensive) deescalation = 1;
+  else if (hasWarmth) deescalation = 3;
+
+  let resolution = 1;
+  if (hasConfirmation) resolution = 4;
+  else if (hasClarity) resolution = 3;
+
   return {
+    // Rúbrica 0..4 entera, igual que Gemini: `scaleRawScore` solo debe recibir
+    // niveles de la rúbrica (1.0/3.3/5.5/7.8/10.0), no valores fraccionarios.
     rawScores: {
-      empathy: hasWarmth ? 3.4 : 2.3,
-      clarity: hasClarity ? 3.3 : 2.1,
-      deescalation: hasDefensive ? 1.5 : hasWarmth ? 3.2 : 2.5,
-      resolution: hasConfirmation ? 3.6 : hasClarity ? 2.6 : 1.7,
+      empathy,
+      clarity,
+      deescalation,
+      resolution,
     },
     defensiveToneProb: hasDefensive ? 0.72 : 0.12,
     noClearRouteProb: hasConfirmation ? 0.14 : 0.64,
