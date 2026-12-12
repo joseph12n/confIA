@@ -41,6 +41,12 @@ contexto de producto ni las reglas técnicas: el orden de lectura es
 **Regla de oro:** dos revisores independientes pueden trabajar en paralelo; los
 merges son secuenciales y los ejecuta un solo rol.
 
+**Gate de merge (vigente desde 2026-12-12):** un PR se mergea solo si tiene (1)
+issue existente y `Closes #` en el cuerpo, (2) checks verdes, y (3) etiqueta
+`merge:queued` puesta por el **Supervisor**. El Supervisor decide alcance y
+revisa; el resto de los bots reporta a él y no abre rama para alcance nuevo sin
+su OK. Sin etiqueta no hay merge, aunque todo esté verde.
+
 ## 3. Protocolo de concurrencia
 
 1. **Reclamar un PR:** asignarse el PR o comentar `tomo #N` con marcador
