@@ -62,9 +62,9 @@ export async function generateCitizenTurn(params: {
 }
 
 /**
- * Stub Hora 0-1 (Issue Juan Felipe): conectar fallback JSON estricto con Claude Haiku.
+ * Stub Hora 0-1 (Issue Juan Felipe): conectar Evaluador Calibrado con Claude Haiku (JSON estricto).
  */
-export async function evaluateWithClaudeFallback(params: {
+export async function evaluateWithClaude(params: {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];

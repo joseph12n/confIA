@@ -14,7 +14,7 @@
 | **Formato y límite** | 24 horas presenciales (~15–16 h efectivas) · Equipo de 4 personas (**Joseph, Juan Manuel, Juan Felipe, Kevin**) |
 | **Entregables oficiales** | 1) Repositorio público en GitHub · 2) Demo funcional en HTTPS (Vercel) · 3) Video pitch en YouTube *(confirmar tope: 2 o 3 min)* |
 | **Stack objetivo (Alcaldía)** | Next.js (App Router, React + Node.js) + TypeScript + Tailwind CSS + `lucide-react` + Zod + Recharts + PostgreSQL (Neon/Supabase) + Vercel (HTTPS) + Docker/Kubernetes/Azure documentados |
-| **Motores de IA (Patrocinadores)** | **Claude Haiku** (ciudadano simulado + coach comparativo + generador de escenarios) · **TypeSafe AI / Jev** (calificación calibrada `score` + alertas `noul`) · **Firecrawl** (ingesta de URLs oficiales) |
+| **Motores de IA (Activos)** | **Claude Haiku** (ciudadano simulado + evaluador calibrado + coach comparativo + generador de escenarios) · **Firecrawl** (ingesta de URLs oficiales, créditos activos) |
 
 ---
 
@@ -26,7 +26,7 @@
 
 1. **La mayoría asiste una sola vez y no construye hábito:** De **5.773** servidores entrenados en 2026, el **57 %** asistió a una sola sesión (mediana = 1; promedio = 3,16). Solo el **28 %** (1.621) está listo para certificarse (≥ 3 sesiones), mientras **886 personas tienen 2 sesiones** (a una sola acción de certificarse: activarlas subiría certificaciones en **+55 %**).
 2. **Los cursos asincrónicos pasivos no retienen:** El retorno en modalidad asincrónica es de apenas **11 %** (vs. 51 % virtual sincrónica y 30 % presencial). Por eso ConfIA **no es otro LMS pasivo**, sino una micro-práctica conversacional activa de 2 minutos.
-3. **La satisfacción y el quiz actual están en el techo y no miden cambio real:** El **97,7 %** califica 4 o 5 en satisfacción (media 4,70–4,76) y el quiz de 5 preguntas promedia **4,43 / 5** (59 % puntaje perfecto). Ninguno discrimina dominio real ni predice retorno. Por eso ConfIA separa el chat de la medición usando **TypeSafe AI (Jev)** para calificar comportamiento real en ventanilla.
+3. **La satisfacción y el quiz actual están en el techo y no miden cambio real:** El **97,7 %** califica 4 o 5 en satisfacción (media 4,70–4,76) y el quiz de 5 preguntas promedia **4,43 / 5** (59 % puntaje perfecto). Ninguno discrimina dominio real ni predice retorno. Por eso ConfIA separa el chat de la medición usando un evaluador calibrado independiente (**Claude Haiku** con rúbrica estricta) para calificar comportamiento real en ventanilla.
 4. **Brechas enormes entre entidades (autonomía necesaria):** La tasa de certificación varía desde **92 %** (Subred Centro Oriente) hasta **2–3 %** (Personería, Subred Sur), y entidades grandes con alto volumen certifican por debajo del promedio (SDG 23 %, SED 17 %, SDP 20 %). Además, el FURAG/FT-177 señala alta rotación de personal (56 % contratistas), interferencia con la carga laboral y falta de involucramiento de líderes.
 5. **Brechas de campo en atención (FT-177 Monitoreo Cliente Incógnito):**
    - **Encuesta de necesidades (n=258):** Inteligencia emocional y manejo de estrés (**18 %**), Enfoque diferencial / discapacidad / género / ciudadanos difíciles (**14 %**), Humanización y protocolos (**9 %**).
@@ -48,7 +48,7 @@
 | Criterio oficial del jurado | Cómo lo resuelve y demuestra ConfIA en la demo |
 | :--- | :--- |
 | **1. El servidor practica y refuerza lo aprendido en su trabajo diario.** | **Cabina de micro-práctica de 2 min (`/`):** 3–4 turnos realistas de ventanilla por voz (`es-CO`) o teclado con un ciudadano bogotano simulado + feedback inmediato *Lo que dijiste vs. Cómo decirlo mejor* + 1 micro-hábito. |
-| **2. Las entidades siguen la estrategia por su cuenta y la Alcaldía mide si cambia la atención.** | **Autonomía (`/entidades`):** cada entidad crea escenarios propios en 30 s desde una URL oficial (Firecrawl) o texto de protocolo.<br>**Medición real (`/impacto`):** evaluación objetiva separada del chat (TypeSafe AI `score` + `noul`) en PostgreSQL, superando encuestas saturadas (97,7 %) y mostrando evolución por competencia, entidad y brecha prioritaria (sin exponer PII). |
+| **2. Las entidades siguen la estrategia por su cuenta y la Alcaldía mide si cambia la atención.** | **Autonomía (`/entidades`):** cada entidad crea escenarios propios en 30 s desde una URL oficial (Firecrawl) o texto de protocolo.<br>**Medición real (`/impacto`):** evaluación objetiva separada del chat (Claude Haiku calibrado: 4 puntajes + 2 alertas) en PostgreSQL, superando encuestas saturadas (97,7 %) y mostrando evolución por competencia, entidad y brecha prioritaria (sin exponer PII). |
 | **3. Montable sobre tecnología de la Alcaldía (Node.js/Python, React/Angular, PostgreSQL/MongoDB; Docker, K8s y Azure documentados).** | **Next.js (React + Node.js) + PostgreSQL**, `Dockerfile` multi-stage, `docker-compose.yml` y arquitectura objetivo en `README.md` para **Azure Container Apps / AKS + Azure Database for PostgreSQL + Azure Key Vault**. |
 
 ---
@@ -92,7 +92,7 @@
 ### 4.3. Patrones de Arquitectura
 1. **Contract-First (Zod):** Fuente única de verdad en `src/lib/schemas.ts`.
 2. **Mocks Desbloqueadores en Hora 1:** Los 6 endpoints nacen devolviendo fixtures válidos según Zod.
-3. **Strategy + Fallback Transparente:** `evaluateSession` usa **TypeSafe AI Jev** como primario y **Claude Haiku JSON estricto** como respaldo bajo el mismo normalizador `src/lib/scoring.ts`.
+3. **Evaluación Calibrada Separada del Chat:** `evaluateSession` ejecuta **Claude Haiku JSON estricto** bajo el normalizador único `src/lib/scoring.ts`.
 4. **Fail-Soft Parallelism:** `Promise.allSettled` en `/api/evaluate` (si falla el Coach cualitativo, nunca se pierden los 4 puntajes ni el guardado).
 5. **Structured Output Hardening:** Tool Use forzado o `parseJsonSafe()` (limpia *code fences*, recorta `{...}`, valida Zod + 1 reintento).
 6. **No-Cache Reads + Bounded Writes:** `export const dynamic = 'force-dynamic'` + `cache: 'no-store'` en lecturas; `export const maxDuration = 30` en `/api/evaluate` y `/api/scenarios/generate`.
@@ -108,7 +108,7 @@
 - **Secretaría Distrital del Hábitat:** https://www.habitatbogota.gov.co/
 - **Secretaría Distrital de Gobierno (Alcaldías Locales):** https://www.gobiernobogota.gov.co/
 - **Secretaría Distrital de Movilidad / Salud:** https://www.movilidadbogota.gov.co/consulta-de-comparendos · https://www.saludcapital.gov.co/
-- **Documentación Stack:** [Claude API](https://docs.anthropic.com/en/api/messages) · [TypeSafe AI](https://typesafe.ai) · [Firecrawl Scrape](https://docs.firecrawl.dev/api-reference/endpoint/scrape) · [Neon](https://neon.tech/docs) · [Vercel `maxDuration`](https://vercel.com/docs/functions/configuring-functions/duration) · [Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/overview)
+- **Documentación Stack:** [Claude API](https://docs.anthropic.com/en/api/messages) · [Firecrawl Scrape](https://docs.firecrawl.dev/api-reference/endpoint/scrape) · [Neon](https://neon.tech/docs) · [Vercel `maxDuration`](https://vercel.com/docs/functions/configuring-functions/duration) · [Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/overview)
 
 ### 5.2. Mapa Rápido de Rutas Internas
 
@@ -121,7 +121,7 @@
 | `POST /api/scenarios/generate` | Borrador desde URL (Firecrawl) o texto (`maxDuration = 30`) | `src/app/api/scenarios/generate/route.ts` | Juan Manuel |
 | `POST /api/scenarios` | Publicar escenario en PostgreSQL | `src/app/api/scenarios/route.ts` | Juan Manuel |
 | `POST /api/chat` | Turno del ciudadano simulado (Claude Haiku) | `src/app/api/chat/route.ts` | Juan Manuel |
-| `POST /api/evaluate` | TypeSafe AI + Coach Claude + BD (`maxDuration = 30`) | `src/app/api/evaluate/route.ts` | Juan Felipe |
+| `POST /api/evaluate` | Evaluador Claude + Coach Claude + BD (`maxDuration = 30`) | `src/app/api/evaluate/route.ts` | Juan Felipe |
 | `GET /api/dashboard` | Última práctica, KPIs, series y brecha (`force-dynamic`) | `src/app/api/dashboard/route.ts` | Juan Felipe |
 
 ---
@@ -133,11 +133,11 @@
   - *Seed priorizado (FT-177):* **Red CADE (SuperCADE)**, **Alcaldías Locales**, **Secretaría Distrital del Hábitat**.
 - **`scenarios`**: `id`, `entity_id` (FK, índice), `title`, `tramite_context`, `citizen_persona`, `initial_message`, `protocol_points_json`, `source_url`, `created_at`
   - *6 escenarios semilla basados en brechas reales:* (1) Persona mayor con devolución de documentos en SuperCADE (enfoque diferencial + confirmación P2.9), (2) Ciudadano en crisis por demora de respuesta en Alcaldía Local (desescalamiento + Ley 1755), (3) Trámite de subsidio de vivienda explicado con tecnicismos en Hábitat (lenguaje claro), (4) Persona migrante o con discapacidad solicitando ruta de atención (accesibilidad + Manual v3), (5) Queja por fila y "ping-pong" entre ventanillas (orientación resolutiva), (6) Ciudadano inconforme en feria territorial / SuperCADE móvil.
-- **`practice_sessions`**: `id`, `entity_id` (FK, índice), `scenario_id` (FK), `server_name` *(alias/nombre demo editable, sin PII real)*, `transcript_json`, `score_empathy`, `score_clarity`, `score_deescalation`, `score_resolution`, `flag_defensive_prob`, `flag_no_route_prob`, `evaluation_engine` (`typesafe` | `claude_fallback`), `feedback_json`, `created_at` (índice).
+- **`practice_sessions`**: `id`, `entity_id` (FK, índice), `scenario_id` (FK), `server_name` *(alias/nombre demo editable, sin PII real)*, `transcript_json`, `score_empathy`, `score_clarity`, `score_deescalation`, `score_resolution`, `flag_defensive_prob`, `flag_no_route_prob`, `evaluation_engine` (`claude_haiku` | `mock`), `feedback_json`, `created_at` (índice).
   - *Seed:* ~30 sesiones en 4 semanas (**Semana 4 con solo 2–3 sesiones** para que la entrevista en vivo mueva visiblemente la gráfica) + script `pnpm db:reset` para limpiar pruebas antes de grabar el video.
 
 ### 6.2. Variables de Entorno
-`DATABASE_URL` · `ANTHROPIC_API_KEY` · `CLAUDE_MODEL` · `TYPESAFE_API_KEY` · `TYPESAFE_API_URL` *(validar con `curl` en primeros 15 min)* · `FIRECRAWL_API_KEY`
+`DATABASE_URL` · `ANTHROPIC_API_KEY` · `CLAUDE_MODEL` · `FIRECRAWL_API_KEY` *(créditos activos; setup: `npx -y firecrawl-cli@latest setup build --browser`)*
 
 ---
 
@@ -165,12 +165,12 @@ SISTEMA VISUAL Y BLINDAJES TÉCNICOS:
 - `export const maxDuration = 30` en POST /api/evaluate y POST /api/scenarios/generate.
 - `src/lib/ai/claude.ts`: usa CLAUDE_MODEL desde env + Tool Use forzado o parseJsonSafe() con 1 reintento.
 - `src/lib/scoring.ts`: fórmula única `Math.round((1 + (raw / 4) * 9) * 10) / 10` (0..4 -> 1.0..10.0) y alertas >= 0.6.
-- `POST /api/evaluate`: Promise.allSettled([evalTypeSafeConFallbackClaude, coachClaude]) para nunca bloquear los puntajes si falla el coach.
+- `POST /api/evaluate`: Promise.allSettled([evaluadorClaude, coachClaude]) para nunca bloquear los puntajes si falla el coach.
 - Voz (Web Speech API): `window.speechSynthesis.cancel()` al presionar Hablar, enviar texto o cambiar vista; escuchar `onvoiceschanged` para voz en español y fijar `lang = 'es-CO'`.
 
 ORDEN DE EJECUCIÓN (Hora 0-1):
 1. Crea `src/lib/schemas.ts`, `src/lib/scoring.ts`, `db/schema.sql`, `db/seed.ts` (con comando `pnpm db:reset`) y los 6 endpoints en `src/app/api/**` devolviendo mocks válidos según Zod.
-2. Luego conecta PostgreSQL, Claude, TypeSafe AI y Firecrawl de forma incremental verificando compilación TS.
+2. Luego conecta PostgreSQL, Claude y Firecrawl de forma incremental verificando compilación TS.
 ```
 
 ### 7.2. Prompt 1 — Ciudadano Simulado (`POST /api/chat` · Claude Haiku)
@@ -192,7 +192,7 @@ DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 { "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false }
 ```
 
-### 7.3. Prompt 2 — Evaluador Calibrado (`POST /api/evaluate` · TypeSafe AI Jev + Fallback Claude)
+### 7.3. Prompt 2 — Evaluador Calibrado (`POST /api/evaluate` · Claude Haiku JSON estricto)
 - **4 preguntas `score` (0..4 → escalado a 1.0–10.0 en `scoring.ts`):**
   1. `empathy` *(Eje Contener — Empatía, trato digno y enfoque diferencial)*: 0 frío/discriminatorio · 1 mecánico · 2 respetuoso sin validar emoción · 3 cálido y empático · 4 excepcional cercanía e inclusión.
   2. `clarity` *(Eje Hacer — Lenguaje claro e incluyente, Manual v3)*: 0 jerga/legalismos · 1 confuso · 2 comprensible con tecnicismos · 3 claro y directo · 4 cristalino en pasos simples.
@@ -253,14 +253,14 @@ DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 | :--- | :--- | :--- |
 | **Joseph** *(Líder Técnico / IA / Cloud)* | Repo base, skills, Vercel HTTPS, `layout.tsx`, `RoleHeader.tsx`, `src/app/page.tsx`, `src/components/interview/*`, `Dockerfile`, `docker-compose.yml`, `README.md` (Azure/AKS) | Arranque en pareja con Juan Manuel (Hora 0–1), interfaz de entrevista voz/texto + reporte, deploy continuo y paquete institucional Alcaldía. |
 | **Juan Manuel** *(TS / APIs / IA)* | `src/lib/schemas.ts`, `src/lib/prompts.ts`, `src/lib/ai/claude.ts`, `src/lib/ai/firecrawl.ts`, `/api/chat`, `/api/scenarios/*`, `/api/entities`, `src/app/entidades/page.tsx` | Contratos Zod + 6 mocks en Hora 1, cliente Claude (`parseJsonSafe`/Tool Use), Ciudadano Simulado y Fábrica Autónoma `/entidades`. |
-| **Juan Felipe** *(Data / IA / ML)* | `db/schema.sql`, `db/seed.ts` (`pnpm db:reset`), `src/lib/db.ts`, `src/lib/scoring.ts`, `src/lib/ai/typesafe.ts`, `/api/evaluate`, `/api/dashboard`, `src/app/impacto/page.tsx` | PostgreSQL + seed basado en FT-177 (Red CADE, Alcaldías Locales, Hábitat), evaluador TypeSafe AI + fallback en paralelo con Coach y dashboard Recharts. |
+| **Juan Felipe** *(Data / IA / ML)* | `db/schema.sql`, `db/seed.ts` (`pnpm db:reset`), `src/lib/db.ts`, `src/lib/scoring.ts`, `/api/evaluate`, `/api/dashboard`, `src/app/impacto/page.tsx` | PostgreSQL + seed basado en FT-177 (Red CADE, Alcaldías Locales, Hábitat), evaluador calibrado Claude Haiku en paralelo con Coach y dashboard Recharts. |
 | **Kevin** *(QA / Pruebas / Video)* | `tests/smoke-api.mjs`, validación de URLs reales de Bogotá, matriz QA (voz Chrome, anti-eco, fallback, caché) y producción del video pitch | Valida 2–3 URLs reales desde Hora 1, ejecuta `smoke-api.mjs` y pruebas de fallo, dirige ensayos y graba/edita el video pitch. |
 
 ### Cronograma de Guerra (Sáb 1:00 PM → Dom 1:00 PM)
-- **Horas 0–2:** Repo público + skills + Vercel HTTPS + PostgreSQL + `schemas.ts` + **6 endpoints mockeados en `main`** + `curl` validado contra TypeSafe AI + 2–3 URLs de Bogotá validadas por Kevin.
+- **Horas 0–2:** Repo público + skills + Vercel HTTPS + PostgreSQL + `schemas.ts` + **6 endpoints mockeados en `main`** + 2–3 URLs de Bogotá validadas con Firecrawl por Kevin.
 - **Horas 2–8:** Core vertical real de punta a punta (`/` → `/api/chat` → `/api/evaluate` → PostgreSQL → `/impacto` sin caché).
 - **Horas 8–13:** `/entidades` con Firecrawl + modo texto; `seed.ts` real cargado; Kevin certifica micrófono + TTS `es-CO` anti-eco en Chrome sobre Vercel HTTPS.
-- **Horas 13–17:** Kevin valida `smoke-api.mjs` y fallback TypeSafe AI; Joseph cierra `Dockerfile`, `docker-compose.yml`, polish visual (`impeccable`) y diagrama Azure/AKS en `README.md`.
+- **Horas 13–17:** Kevin valida `smoke-api.mjs` y resiliencia del Coach degradado; Joseph cierra `Dockerfile`, `docker-compose.yml`, polish visual (`impeccable`) y diagrama Azure/AKS en `README.md`.
 - **Horas 17–20:** **Feature Freeze obligatorio.** Solo corrección de bugs y 2 ensayos cronometrados.
 - **Horas 20–23:** Correr `pnpm db:reset` para dejar la BD limpia, grabar video pitch en Chrome (2:45 min si tope es 3 min; 1:50 min si es 2 min), subir a YouTube y enviar formulario **mínimo 40 min antes del cierre**.
 
@@ -270,6 +270,6 @@ DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 
 1. **0:00 – 0:25 · El Problema con Datos Reales:** *"Cuidadores de la Confianza entrenó a 5.773 servidores, pero 57 % solo va una vez, el curso asincrónico retiene apenas 11 %, y las encuestas en 97,7 % no miden si la atención cambia en ventanilla."*
 2. **0:25 – 0:50 · Acto 1 — Autonomía (`/entidades`):** Rol *Líder de Entidad (Secretaría del Hábitat o Alcaldía Local)*. Pega URL oficial → Firecrawl extrae el protocolo → se publica un escenario propio en segundos sin depender del equipo de 6 personas.
-3. **0:50 – 1:55 · Acto 2 — Entrevista Tú a Tú + Evaluador (`/`):** Rol *Servidor Público*. 2–3 turnos hablando al micrófono con ciudadano bogotano impaciente → al colgar, **TypeSafe AI** entrega 4 puntajes calibrados (Contener, Hacer, Reaccionar, Solucionar) + 2 alertas + tabla *Lo que dijiste vs. Cómo decirlo mejor*.
+3. **0:50 – 1:55 · Acto 2 — Entrevista Tú a Tú + Evaluador (`/`):** Rol *Servidor Público*. 2–3 turnos hablando al micrófono con ciudadano bogotano impaciente → al colgar, el Evaluador Calibrado entrega 4 puntajes (Contener, Hacer, Reaccionar, Solucionar) + 2 alertas + tabla *Lo que dijiste vs. Cómo decirlo mejor*.
 4. **1:55 – 2:25 · Acto 3 — Impacto Medible (`/impacto`):** Rol *Alcaldía de Bogotá*. Banner **Última práctica registrada**, la curva semanal sube en vivo en PostgreSQL, compara las 3 entidades priorizadas y muestra la brecha prioritaria (sin exponer datos personales).
 5. **2:25 – 2:45 · Viabilidad y Cierre:** Stack oficial Alcaldía (Next.js + PostgreSQL + Docker + Azure/AKS) y cierre: *"De capacitaciones de un solo día a práctica diaria medible en cada entidad. Esto es ConfIA."*

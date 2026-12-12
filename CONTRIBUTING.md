@@ -32,7 +32,7 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
 | :--- | :--- | :--- |
 | **Joseph** *(Líder Técnico / IA / Cloud)* | `src/app/layout.tsx`, `src/app/globals.css`, `src/components/RoleHeader.tsx`, `src/app/page.tsx`, `src/components/interview/*`, `Dockerfile`, `docker-compose.yml`, `README.md` | Rutas `/api/*`, `db/*`, `src/lib/ai/*` |
 | **Juan Manuel** *(TS / APIs / IA)* | `src/lib/schemas.ts` *(coordinado)*, `src/lib/prompts.ts`, `src/lib/ai/claude.ts`, `src/lib/ai/firecrawl.ts`, `src/app/api/entities/route.ts`, `src/app/api/chat/route.ts`, `src/app/api/scenarios/**`, `src/app/entidades/page.tsx` | `src/app/api/evaluate`, `src/app/api/dashboard`, `src/app/impacto` |
-| **Juan Felipe** *(Data / IA / ML)* | `db/schema.sql`, `db/seed.ts`, `src/lib/db.ts`, `src/lib/scoring.ts`, `src/lib/seed-data.ts`, `src/lib/ai/typesafe.ts`, `src/app/api/evaluate/route.ts`, `src/app/api/dashboard/route.ts`, `src/app/impacto/page.tsx`, `src/components/impact/*` | `src/app/api/chat`, `src/app/api/scenarios/**`, `src/components/interview/*` |
+| **Juan Felipe** *(Data / IA / ML)* | `db/schema.sql`, `db/seed.ts`, `src/lib/db.ts`, `src/lib/scoring.ts`, `src/lib/seed-data.ts`, `src/app/api/evaluate/route.ts`, `src/app/api/dashboard/route.ts`, `src/app/impacto/page.tsx`, `src/components/impact/*` | `src/app/api/chat`, `src/app/api/scenarios/**`, `src/components/interview/*` |
 | **Kevin** *(QA / Pruebas / Video)* | `tests/smoke-api.mjs`, documentación de pruebas y validaciones de URLs | Lógica de producción sin issue asignada |
 
 ---

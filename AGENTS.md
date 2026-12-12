@@ -19,7 +19,7 @@ Este archivo define las reglas arquitectónicas, visuales y operativas de **Conf
 - **Estilos:** Tailwind CSS v4 (`src/app/globals.css`), `lucide-react`, fuente `Plus Jakarta Sans`.
 - **Contratos:** Zod en [`src/lib/schemas.ts`](src/lib/schemas.ts).
 - **Base de datos:** PostgreSQL con `pg` (`node-postgres`) en [`src/lib/db.ts`](src/lib/db.ts), esquema en [`db/schema.sql`](db/schema.sql) y seed reseteable (`pnpm db:reset`) en [`db/seed.ts`](db/seed.ts).
-- **IA:** Stubs listos para conectar en [`src/lib/ai/claude.ts`](src/lib/ai/claude.ts), [`src/lib/ai/typesafe.ts`](src/lib/ai/typesafe.ts) y [`src/lib/ai/firecrawl.ts`](src/lib/ai/firecrawl.ts).
+- **IA:** Stubs listos para conectar en [`src/lib/ai/claude.ts`](src/lib/ai/claude.ts) y [`src/lib/ai/firecrawl.ts`](src/lib/ai/firecrawl.ts). (Evaluador cuantitativo consolidado en **Claude Haiku** calibrado por falta de créditos en TypeSafe AI).
 
 ---
 
@@ -28,7 +28,7 @@ Este archivo define las reglas arquitectónicas, visuales y operativas de **Conf
 1. **Ley 1581 de 2012 (Cero PII):** Nunca agregar columnas o inputs de cédula, correo, teléfono ni datos personales reales. `server_name` es únicamente un alias demo editable.
 2. **Fórmula única de puntaje:** Siempre usar `scaleRawScore()` de [`src/lib/scoring.ts`](src/lib/scoring.ts):
    `Math.round((1 + (clamped / 4) * 9) * 10) / 10` (`0..4` → `1.0..10.0`), y umbral binario `ALERT_THRESHOLD = 0.6`.
-3. **Fail-Soft Parallelism en `/api/evaluate`:** Ejecutar evaluador cuantitativo (TypeSafe AI + fallback Claude Haiku) y Coach cualitativo con `Promise.allSettled`. Si falla el Coach, nunca se pierden los 4 puntajes ni el guardado.
+3. **Fail-Soft Parallelism en `/api/evaluate`:** Ejecutar evaluador cuantitativo calibrado (**Claude Haiku**, 4 competencias + 2 alertas) y Coach cualitativo con `Promise.allSettled`. Si falla el Coach, nunca se pierden los 4 puntajes ni el guardado.
 4. **Structured Output Hardening:** Validar toda salida de LLM con `parseJsonSafe()` + Zod (o Tool Use forzado) con máximo 1 reintento.
 5. **Lecturas sin caché:** Mantener `export const dynamic = "force-dynamic"` en `GET /api/entities` y `GET /api/dashboard`, y `cache: "no-store"` en fetches del cliente.
 6. **Timeouts en Vercel:** Mantener `export const maxDuration = 30` en `POST /api/evaluate` y `POST /api/scenarios/generate`.

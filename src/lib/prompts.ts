@@ -32,7 +32,7 @@ DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 { "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false }`;
 }
 
-export const TYPESAFE_RUBRIC = {
+export const EVALUATION_RUBRIC = {
   scoreQuestions: [
     {
       key: "empathy" as const,
@@ -73,7 +73,7 @@ export const TYPESAFE_RUBRIC = {
   ],
 };
 
-export function buildEvaluatorFallbackPrompt(params: {
+export function buildEvaluatorPrompt(params: {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];

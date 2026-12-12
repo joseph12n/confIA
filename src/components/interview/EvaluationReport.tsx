@@ -49,9 +49,9 @@ export function EvaluationReport({
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#475569]">
               Evaluador:{" "}
-              {evaluation.evaluationEngine === "typesafe"
-                ? "TypeSafe AI (Jev)"
-                : "Claude Haiku (Fallback calibrado)"}
+              {evaluation.evaluationEngine === "claude_haiku"
+                ? "Claude Haiku (Calibrado)"
+                : "Mock local"}
             </span>
             <span className="text-xs text-[#475569]">
               {evaluation.entityName} · {evaluation.serverName}
@@ -137,7 +137,7 @@ export function EvaluationReport({
         </div>
       </div>
 
-      {/* 2 Alertas binarias (noul >= 0.6) */}
+      {/* 2 Alertas binarias (>= 0.6) */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div
           className={`flex items-start gap-3 rounded-md border p-3.5 ${

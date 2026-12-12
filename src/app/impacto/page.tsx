@@ -110,9 +110,9 @@ export default function ImpactoPage() {
             </span>
             <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#475569]">
               Motor:{" "}
-              {data.latestPractice.evaluationEngine === "typesafe"
-                ? "TypeSafe AI"
-                : "Claude Fallback"}
+              {data.latestPractice.evaluationEngine === "claude_haiku"
+                ? "Claude Haiku"
+                : "Mock local"}
             </span>
           </div>
         </div>
@@ -159,7 +159,7 @@ export default function ImpactoPage() {
 
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
           <div className="text-xs font-semibold text-[#475569]">
-            Tasa de alertas (noul ≥ 0.6)
+            Tasa de alertas (≥ 0.6)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#D97706]">
             {data.kpis.alertRatePercent}%

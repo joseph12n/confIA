@@ -1,7 +1,7 @@
 import type { CompetencyKey, CompetencyScores } from "@/lib/schemas";
 
 /**
- * Umbral binario oficial para activar alertas en TypeSafe AI (noul).
+ * Umbral binario oficial para activar alertas de riesgo en evaluación calibrada.
  */
 export const ALERT_THRESHOLD = 0.6;
 

@@ -17,7 +17,7 @@ export type CompetencyKey = z.infer<typeof CompetencyKeySchema>;
 export const EmotionLevelSchema = z.enum(["low", "medium", "high"]);
 export type EmotionLevel = z.infer<typeof EmotionLevelSchema>;
 
-export const EvaluationEngineSchema = z.enum(["typesafe", "claude_fallback"]);
+export const EvaluationEngineSchema = z.enum(["claude_haiku", "mock"]);
 export type EvaluationEngine = z.infer<typeof EvaluationEngineSchema>;
 
 export const EntitySchema = z.object({

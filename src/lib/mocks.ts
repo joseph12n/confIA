@@ -37,7 +37,7 @@ interface StoredSession {
   };
   defensiveToneProb: number;
   noClearRouteProb: number;
-  evaluationEngine: "typesafe" | "claude_fallback";
+  evaluationEngine: "claude_haiku" | "mock";
   createdAt: string;
 }
 
@@ -200,7 +200,7 @@ export function evaluateMockSession(input: EvaluateRequest): EvaluateResponse {
     scores,
     defensiveToneProb,
     noClearRouteProb,
-    evaluationEngine: "claude_fallback",
+    evaluationEngine: "mock",
     createdAt,
   });
 
@@ -219,7 +219,7 @@ export function evaluateMockSession(input: EvaluateRequest): EvaluateResponse {
       noClearRouteProb,
       noClearRouteActive: isAlertActive(noClearRouteProb),
     },
-    evaluationEngine: "claude_fallback",
+    evaluationEngine: "mock",
     feedback: {
       summary: hasConfirmation
         ? `Atención cercana y resolutiva en ${entity.name}; cerraste confirmando comprensión según el criterio P2.9.`

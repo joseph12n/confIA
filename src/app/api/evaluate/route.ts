@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import {
-  evaluateWithClaudeFallback,
+  evaluateWithClaude,
   generateCoachFeedback,
 } from "@/lib/ai/claude";
-import { evaluateWithTypeSafe } from "@/lib/ai/typesafe";
 import { evaluateMockSession, getMockStore } from "@/lib/mocks";
 import {
   EvaluateRequestSchema,
@@ -55,22 +54,13 @@ export async function POST(req: Request) {
         defensiveToneProb: number;
         noClearRouteProb: number;
       } | null> => {
-        const tsResult = await evaluateWithTypeSafe({
+        const claudeEval = await evaluateWithClaude({
           entityName: entity.name,
           protocolPoints: scenario.protocolPoints,
           transcript: parsed.data.transcript,
         });
-        if (tsResult) {
-          return { engine: "typesafe", ...tsResult };
-        }
-
-        const claudeFallback = await evaluateWithClaudeFallback({
-          entityName: entity.name,
-          protocolPoints: scenario.protocolPoints,
-          transcript: parsed.data.transcript,
-        });
-        if (claudeFallback) {
-          return { engine: "claude_fallback", ...claudeFallback };
+        if (claudeEval) {
+          return { engine: "claude_haiku", ...claudeEval };
         }
 
         return null;

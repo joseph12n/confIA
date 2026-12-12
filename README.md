@@ -12,7 +12,7 @@ Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención 
 | :--- | :--- |
 | **57 %** de 5.773 servidores asistió a **1 sola sesión** (886 tienen 2 sesiones; activarlas subiría certificaciones **+55 %**). | Cabina de micro-práctica de **2 minutos** (3–4 turnos) en `/` por voz (`es-CO`) o teclado. |
 | Cursos asincrónicos pasivos retienen apenas **11 %**. | Simulación activa con ciudadano bogotano dinámico y feedback inmediato *Lo que dijiste vs. Cómo decirlo mejor*. |
-| Encuestas en el techo (**97,7 %** en 4–5) y quiz en **4,43 / 5** no discriminan cambio real en ventanilla. | Evaluador independiente con **TypeSafe AI (Jev)** (4 puntajes `score` + 2 alertas `noul`) y fallback transparente a **Claude Haiku**. |
+| Encuestas en el techo (**97,7 %** en 4–5) y quiz en **4,43 / 5** no discriminan cambio real en ventanilla. | Evaluador independiente del chat con **Claude Haiku** calibrado (4 competencias `1.0–10.0` + 2 alertas `≥ 0.6`). |
 | Brechas fuertes entre entidades (**Red CADE** 96 % protocolos vs. **Alcaldías Locales** 65 % en P2.9 y **Hábitat** IDSC 59,4 %). | Fábrica autónoma `/entidades` (URL con Firecrawl o texto) + tablero `/impacto` sin caché y Semana 4 activa. |
 
 ---
@@ -26,7 +26,7 @@ Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención 
 | [`/impacto`](src/app/impacto/page.tsx) | **Alcaldía de Bogotá** | Banner *Última práctica registrada*, evolución semanal Recharts y brecha prioritaria | Juan Felipe |
 | `GET /api/entities` | Backend | Lista entidades priorizadas FT-177 y escenarios (`force-dynamic`) | Juan Manuel |
 | `POST /api/chat` | Backend | Turno del ciudadano simulado bogotano (Claude Haiku) | Juan Manuel |
-| `POST /api/evaluate` | Backend | `Promise.allSettled`: TypeSafe AI (+ fallback Claude) + Coach + PG (`maxDuration = 30`) | Juan Felipe |
+| `POST /api/evaluate` | Backend | `Promise.allSettled`: Evaluador Claude Haiku + Coach + PG (`maxDuration = 30`) | Juan Felipe |
 | `POST /api/scenarios/generate` | Backend | Scrape con Firecrawl (máx. 7.000 chars) + borrador Claude (`maxDuration = 30`) | Juan Manuel |
 | `POST /api/scenarios` | Backend | Publica nuevo escenario en PostgreSQL | Juan Manuel |
 | `GET /api/dashboard` | Backend | KPIs, serie de 4 semanas, comparativa y brecha (`force-dynamic`) | Juan Felipe |
@@ -71,10 +71,9 @@ BASE_URL=http://localhost:3099 pnpm test:smoke
 ```mermaid
 flowchart LR
   U["Servidor / Líder / Alcaldía (HTTPS)"] --> ACA["Azure Container Apps / AKS<br/>(Next.js Standalone · Dockerfile multi-stage)"]
-  ACA --> KV["Azure Key Vault<br/>(ANTHROPIC, TYPESAFE, FIRECRAWL)"]
+  ACA --> KV["Azure Key Vault<br/>(ANTHROPIC, FIRECRAWL)"]
   ACA --> PG["Azure Database for PostgreSQL<br/>(entities · scenarios · practice_sessions)"]
-  ACA --> TS["TypeSafe AI (Jev)<br/>4 scores + 2 noul"]
-  ACA --> CL["Claude Haiku<br/>Chat + Coach + Fallback"]
+  ACA --> CL["Claude Haiku<br/>Chat + Evaluador + Coach"]
   ACA --> FC["Firecrawl Scrape<br/>URLs oficiales (7K chars)"]
 ```
 
@@ -92,11 +91,18 @@ flowchart LR
 | Variable | Uso | Requerida en Hora 0–1 |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | Cadena PostgreSQL (Docker, Neon, Supabase o Azure) | Para persistencia real |
-| `ANTHROPIC_API_KEY` | Ciudadano simulado, Coach y fallback JSON | Para IA real |
+| `ANTHROPIC_API_KEY` | Ciudadano simulado, Evaluador calibrado y Coach | Para IA real |
 | `CLAUDE_MODEL` | Modelo Anthropic (por defecto `claude-3-5-haiku-latest`) | Opcional |
-| `TYPESAFE_API_KEY` | Llave del evaluador calibrado TypeSafe AI (Jev) | Para evaluador primario |
-| `TYPESAFE_API_URL` | Endpoint TypeSafe AI validado con `curl` | Para evaluador primario |
-| `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales | Para `/entidades` por URL |
+| `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales (créditos activos) | Para `/entidades` por URL |
+
+### Configuración rápida de Firecrawl (créditos activos)
+
+Para pruebas locales, scraping de URLs oficiales y asistencia con la skill de Firecrawl:
+
+```bash
+npx -y firecrawl-cli@latest setup build --browser
+npx skills add firecrawl/skills --skill firecrawl-build
+```
 
 ---
 
