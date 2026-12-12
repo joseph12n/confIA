@@ -9,16 +9,60 @@ import {
 export const MAX_CITIZEN_REPLY_WORDS = 55;
 export const MIN_SERVER_TURNS_FOR_WRAP_UP = 3;
 
-const LINK_PATTERN = /\[([^\]]+)\]\([^)]*\)/g;
 const MARKDOWN_PATTERN = /[`*_~#>]+/g;
 const BULLET_PATTERN = /(^|\s)[-•]\s+/g;
-const EMOJI_PATTERN =
-  /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u2B00-\u2BFF]/gu;
-const TRAILING_PUNCTUATION = /[\s,;:.\-–—]+$/;
+const EMOJI_PATTERN = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\uFE0F|\u200D/gu;
+const TRAILING_CHARS = new Set([
+  " ",
+  "\t",
+  "\n",
+  ",",
+  ";",
+  ":",
+  ".",
+  "-",
+  "–",
+  "—",
+]);
+
+function stripLinkSyntax(text: string): string {
+  let output = "";
+  let index = 0;
+
+  while (index < text.length) {
+    const labelStart = text.indexOf("[", index);
+    if (labelStart === -1) {
+      return output + text.slice(index);
+    }
+
+    const labelEnd = text.indexOf("]", labelStart + 1);
+    const urlStart = labelEnd === -1 ? -1 : text.indexOf("(", labelEnd + 1);
+    const urlEnd = urlStart === -1 ? -1 : text.indexOf(")", urlStart + 1);
+    const isLink = labelEnd !== -1 && urlStart === labelEnd + 1 && urlEnd !== -1;
+
+    if (!isLink) {
+      output += text.slice(index, labelStart + 1);
+      index = labelStart + 1;
+      continue;
+    }
+
+    output += text.slice(index, labelStart) + text.slice(labelStart + 1, labelEnd);
+    index = urlEnd + 1;
+  }
+
+  return output;
+}
+
+function stripTrailingPunctuation(text: string): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_CHARS.has(text[end - 1])) {
+    end -= 1;
+  }
+  return text.slice(0, end);
+}
 
 export function sanitizeCitizenReply(raw: string): string {
-  return raw
-    .replace(LINK_PATTERN, "$1")
+  return stripLinkSyntax(raw)
     .replace(MARKDOWN_PATTERN, "")
     .replace(BULLET_PATTERN, "$1")
     .replace(EMOJI_PATTERN, "")
@@ -46,7 +90,7 @@ export function capReplyWords(
     return capped.slice(0, lastSentenceEnd + 1);
   }
 
-  return capped.replace(TRAILING_PUNCTUATION, "").trim();
+  return stripTrailingPunctuation(capped).trim();
 }
 
 export async function generateCitizenTurn(params: {

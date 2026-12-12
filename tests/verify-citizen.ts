@@ -36,8 +36,10 @@ function geminiReply(payload: unknown): Response {
 function transcriptWithServerTurns(serverTurns: number): TranscriptTurn[] {
   const turns: TranscriptTurn[] = [{ role: "citizen", text: "Buenos días." }];
   for (let index = 0; index < serverTurns; index += 1) {
-    turns.push({ role: "server", text: `Turno del servidor ${index + 1}.` });
-    turns.push({ role: "citizen", text: "Sigo sin entender." });
+    turns.push(
+      { role: "server", text: `Turno del servidor ${index + 1}.` },
+      { role: "citizen", text: "Sigo sin entender." }
+    );
   }
   return turns;
 }
