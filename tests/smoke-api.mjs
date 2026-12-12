@@ -70,25 +70,26 @@ async function main() {
   console.log("  [OK] POST /api/chat");
 
   // 3. POST /api/evaluate
+  const evalPayload = {
+    entityId: firstEntity.id,
+    scenarioId: firstScenario.id,
+    serverName: "Camila Rojas — Red CADE",
+    transcript: [
+      { role: "citizen", text: firstScenario.initialMessage },
+      {
+        role: "server",
+        text: "Buenos días, entiendo su molestia. Con gusto reviso su carpeta y le explico paso a paso sin tecnicismos.",
+      },
+      { role: "citizen", text: "¿Y entonces qué documento debo traer?" },
+      {
+        role: "server",
+        text: "Solo la copia legible de su cédula en ventanilla 3 hoy mismo. ¿Le quedó claro el paso?",
+      },
+    ],
+  };
   const evalRes = await requestJson("/api/evaluate", {
     method: "POST",
-    body: JSON.stringify({
-      entityId: firstEntity.id,
-      scenarioId: firstScenario.id,
-      serverName: "Camila Rojas — Red CADE",
-      transcript: [
-        { role: "citizen", text: firstScenario.initialMessage },
-        {
-          role: "server",
-          text: "Buenos días, entiendo su molestia. Con gusto reviso su carpeta y le explico paso a paso sin tecnicismos.",
-        },
-        { role: "citizen", text: "¿Y entonces qué documento debo traer?" },
-        {
-          role: "server",
-          text: "Solo la copia legible de su cédula en ventanilla 3 hoy mismo. ¿Le quedó claro el paso?",
-        },
-      ],
-    }),
+    body: JSON.stringify(evalPayload),
   });
   assert(evalRes.status === 200, `POST /api/evaluate -> HTTP ${evalRes.status}`);
   for (const key of ["empathy", "clarity", "deescalation", "resolution"]) {
@@ -106,6 +107,31 @@ async function main() {
     "feedback.comparisons debe ser un arreglo"
   );
   console.log("  [OK] POST /api/evaluate");
+
+  // 3b. PII guard: rechaza correos y secuencias de 6+ dígitos en serverName
+  const piiEmailRes = await requestJson("/api/evaluate", {
+    method: "POST",
+    body: JSON.stringify({
+      ...evalPayload,
+      serverName: "Camila Rojas camila@example.com",
+    }),
+  });
+  assert(
+    piiEmailRes.status === 400,
+    `POST /api/evaluate con correo debe responder 400 (recibió ${piiEmailRes.status})`
+  );
+  const piiDocumentRes = await requestJson("/api/evaluate", {
+    method: "POST",
+    body: JSON.stringify({
+      ...evalPayload,
+      serverName: "Camila Rojas 1023456789",
+    }),
+  });
+  assert(
+    piiDocumentRes.status === 400,
+    `POST /api/evaluate con documento debe responder 400 (recibió ${piiDocumentRes.status})`
+  );
+  console.log("  [OK] POST /api/evaluate rechaza PII en serverName");
 
   // 4. POST /api/scenarios/generate
   const genRes = await requestJson("/api/scenarios/generate", {
