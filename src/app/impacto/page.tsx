@@ -149,7 +149,7 @@ export default function ImpactoPage() {
       )}
 
       {/* 4 KPIs con tabular-nums */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
           <div className="text-xs font-semibold text-[#475569]">
             Sesiones evaluadas
@@ -196,6 +196,32 @@ export default function ImpactoPage() {
           </div>
           <div className="mt-1 text-[11px] text-[#475569]">
             Tono defensivo o sin ruta P2.9
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
+          <div className="text-xs font-semibold text-[#475569]">
+            Participantes (identidad anónima)
+          </div>
+          <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
+            {data.kpis.participants}
+          </div>
+          <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
+            1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
+            {data.kpis.sessionsDistribution.two} · 3+:{" "}
+            {data.kpis.sessionsDistribution.threePlus}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
+          <div className="text-xs font-semibold text-[#475569]">
+            Vuelven (3+ prácticas)
+          </div>
+          <div className="tabular-nums mt-1 text-2xl font-bold text-[#059669]">
+            {data.kpis.repeatRatePercent}%
+          </div>
+          <div className="mt-1 text-[11px] text-[#475569]">
+            Umbral de certificación del programa
           </div>
         </div>
       </div>

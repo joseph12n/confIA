@@ -87,9 +87,9 @@ async function main() {
            id, entity_id, scenario_id, server_name, transcript_json,
            score_empathy, score_clarity, score_deescalation, score_resolution,
            flag_defensive_prob, flag_no_route_prob, evaluation_engine,
-           feedback_json, created_at
+           feedback_json, created_at, participant_key
          )
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15)
          ON CONFLICT (id) DO NOTHING`,
         [
           s.id,
@@ -106,6 +106,7 @@ async function main() {
           s.evaluationEngine,
           JSON.stringify(s.feedback),
           createdAt,
+          s.participantKey,
         ]
       );
     }

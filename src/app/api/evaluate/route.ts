@@ -28,6 +28,30 @@ export const maxDuration = 30;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
+/**
+ * Cookie anónima de participante (issue #34): UUID opaco que agrupa las
+ * prácticas del mismo navegador para medir hábito. Sin firma ni privilegios.
+ */
+const PARTICIPANT_COOKIE = "confia_pid";
+
+const PARTICIPANT_KEY_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function readParticipantKey(req: Request): string | null {
+  const header = req.headers.get("cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === PARTICIPANT_COOKIE) {
+      const value = rest.join("=").trim();
+      // Solo aceptamos un UUID propio: una cookie manipulada o un valor de
+      // otra forma (p. ej. `seed:c01`) ensuciaría el KPI de participantes.
+      return PARTICIPANT_KEY_RE.test(value) ? value : null;
+    }
+  }
+  return null;
+}
+
 type StorageSource = PracticeContext["source"];
 
 interface QuantitativeResult {
@@ -51,6 +75,7 @@ interface SessionToSave {
   defensiveToneProb: number;
   noClearRouteProb: number;
   evaluationEngine: EvaluationEngine;
+  participantKey?: string | null;
 }
 
 const DEGRADED_COACH: CoachFeedback = {
@@ -175,6 +200,8 @@ export async function POST(req: Request) {
   const request = await parseRequest(req);
   if ("response" in request) return request.response;
   const { entityId, scenarioId, serverName, transcript } = request.data;
+  const existingParticipantKey = readParticipantKey(req);
+  const participantKey = existingParticipantKey ?? crypto.randomUUID();
 
   try {
     // Sin fallback silencioso: escenario inexistente o de otra entidad → 404.
@@ -201,6 +228,7 @@ export async function POST(req: Request) {
         defensiveToneProb: evalResult.defensiveToneProb,
         noClearRouteProb: evalResult.noClearRouteProb,
         evaluationEngine: evalResult.engine,
+        participantKey,
       },
       transcript,
       feedback
@@ -227,7 +255,19 @@ export async function POST(req: Request) {
       persistedIn: saved.persistedIn,
     });
 
-    return NextResponse.json(payload, { headers: NO_STORE });
+    const response = NextResponse.json(payload, { headers: NO_STORE });
+    if (!existingParticipantKey) {
+      response.cookies.set({
+        name: PARTICIPANT_COOKIE,
+        value: participantKey,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+    }
+    return response;
   } catch (err) {
     console.error("[/api/evaluate] Error inesperado:", err);
     return errorResponse(500, "No fue posible evaluar la sesión de práctica.");

@@ -33,6 +33,8 @@ export interface DashboardSessionInput {
   defensiveToneProb: number;
   noClearRouteProb: number;
   evaluationEngine: EvaluationEngine;
+  /** Identificador anónimo del navegador (cookie `confia_pid`), nunca PII. */
+  participantKey?: string | null;
   /** ISO 8601 */
   createdAt: string;
 }
@@ -136,6 +138,25 @@ export function buildDashboardResponse(input: DashboardInput): DashboardResponse
 
   const totalAlerts = sessions.filter(hasAlert).length;
 
+  // Hábito por participante (issue #34): cuántos vuelven, no cuántas sesiones hay.
+  const sessionsPerParticipant = new Map<string, number>();
+  for (const session of sessions) {
+    if (!session.participantKey) continue;
+    sessionsPerParticipant.set(
+      session.participantKey,
+      (sessionsPerParticipant.get(session.participantKey) ?? 0) + 1
+    );
+  }
+  const participants = sessionsPerParticipant.size;
+  let oneSession = 0;
+  let twoSessions = 0;
+  let threePlusSessions = 0;
+  for (const count of sessionsPerParticipant.values()) {
+    if (count >= 3) threePlusSessions += 1;
+    else if (count === 2) twoSessions += 1;
+    else oneSession += 1;
+  }
+
   // Brecha prioritaria: la competencia más baja entre las entidades con sesiones.
   let worstEntity: EntityComparison | undefined;
   let worstKey: CompetencyKey = "resolution";
@@ -173,6 +194,16 @@ export function buildDashboardResponse(input: DashboardInput): DashboardResponse
       alertRatePercent:
         sessions.length === 0 ? 0 : Math.round((totalAlerts / sessions.length) * 100),
       demoSessions: sessions.filter((s) => isSeedSession(s.id)).length,
+      participants,
+      repeatRatePercent:
+        participants === 0
+          ? 0
+          : Math.round((threePlusSessions / participants) * 100),
+      sessionsDistribution: {
+        one: oneSession,
+        two: twoSessions,
+        threePlus: threePlusSessions,
+      },
     },
     weeklyEvolution,
     entityComparison,

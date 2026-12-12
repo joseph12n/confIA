@@ -27,6 +27,7 @@ interface StoredSession {
   defensiveToneProb: number;
   noClearRouteProb: number;
   evaluationEngine: EvaluationEngine;
+  participantKey?: string | null;
   createdAt: string;
 }
 
@@ -51,6 +52,7 @@ function createInitialStore(): MockStore {
     defensiveToneProb: s.defensiveToneProb,
     noClearRouteProb: s.noClearRouteProb,
     evaluationEngine: s.evaluationEngine,
+    participantKey: s.participantKey,
     createdAt: new Date(now - s.daysAgo * 86_400_000).toISOString(),
   }));
 
