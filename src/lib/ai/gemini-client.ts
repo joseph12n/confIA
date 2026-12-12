@@ -41,9 +41,34 @@ interface GeminiGenerateContentResponse {
 }
 
 /**
+ * Errores transitorios que sí valen el reintento único: cuota por minuto (429) y
+ * caídas o saturación del proveedor (5xx). Un 4xx no cambia entre intentos.
+ */
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/**
+ * Describe la causa de un fallo para los logs, sin exponer prompts, transcripciones
+ * ni contenido del ciudadano.
+ */
+function describeFailure(err: unknown): string {
+  const compact = (text: string): string => text.replace(/\s+/g, " ").slice(0, 200);
+  if (err instanceof Error) {
+    if (err.name === "AbortError") {
+      return `timeout de ${GEMINI_TIMEOUT_MS / 1000}s`;
+    }
+    return `${err.name}: ${compact(err.message)}`;
+  }
+  return compact(String(err));
+}
+
+/**
  * Cliente único para Google Gemini API (JSON estricto + Zod + máximo 1 reintento).
  * Retorna `null` si `GEMINI_API_KEY` no está configurada o si fallan ambos intentos,
  * permitiendo degradación limpia hacia mocks/fallbacks.
+ * Solo se reintenta ante errores transitorios; un 4xx es permanente y devuelve `null`
+ * de inmediato para no gastar el presupuesto de tiempo del request.
  */
 export async function callGeminiJson<T>(params: {
   systemInstruction: string;
@@ -98,6 +123,16 @@ export async function callGeminiJson<T>(params: {
       });
 
       if (!response.ok) {
+        if (!isRetryableStatus(response.status)) {
+          // 400/401/403/404: el segundo intento fallaría igual.
+          console.error(
+            `[gemini-client] HTTP ${response.status}: error permanente, no se reintenta.`
+          );
+          return null;
+        }
+        console.error(
+          `[gemini-client] HTTP ${response.status}: error transitorio (intento ${attempt + 1}/2).`
+        );
         continue;
       }
 
@@ -108,12 +143,19 @@ export async function callGeminiJson<T>(params: {
           .join("") ?? "";
 
       if (!rawText) {
+        console.error(
+          `[gemini-client] Respuesta sin texto en el intento ${attempt + 1}/2.`
+        );
         continue;
       }
 
       return parseJsonSafe(rawText, params.schema);
-    } catch {
-      // Reintenta una sola vez ante timeout, JSON malformado o error Zod.
+    } catch (err) {
+      // El abort lo decide la señal, no el tipo de error que lance `fetch`.
+      const cause = controller.signal.aborted
+        ? `timeout de ${GEMINI_TIMEOUT_MS / 1000}s`
+        : describeFailure(err);
+      console.error(`[gemini-client] Intento ${attempt + 1}/2 falló: ${cause}`);
     } finally {
       clearTimeout(timer);
     }
