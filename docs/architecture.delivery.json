@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "e718fe18-00f7-4272-ae38-dbd206d80229",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/joseph/Documentos/confIA/.archify/architecture-confia-20261212/candidate.json",
+  "output": "/home/joseph/Documentos/confIA/docs/architecture.html",
+  "specification": {
+    "sha256": "72740314710c810ec763f1b0d903bd5eb8123e41f72082f8ceb3cf6a522af555",
+    "bytes": 8181
+  },
+  "artifact": {
+    "sha256": "50461ca16d79c9637cb9711ebd820b3bd96f5808d8bc1ede8119487b197bb2d4",
+    "bytes": 966388
+  }
+}
