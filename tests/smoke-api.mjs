@@ -108,29 +108,23 @@ async function main() {
   );
   console.log("  [OK] POST /api/evaluate");
 
-  // 3b. PII guard: rechaza correos y secuencias de 6+ dígitos en serverName
-  const piiEmailRes = await requestJson("/api/evaluate", {
-    method: "POST",
-    body: JSON.stringify({
-      ...evalPayload,
-      serverName: "Camila Rojas camila@example.com",
-    }),
-  });
-  assert(
-    piiEmailRes.status === 400,
-    `POST /api/evaluate con correo debe responder 400 (recibió ${piiEmailRes.status})`
-  );
-  const piiDocumentRes = await requestJson("/api/evaluate", {
-    method: "POST",
-    body: JSON.stringify({
-      ...evalPayload,
-      serverName: "Camila Rojas 1023456789",
-    }),
-  });
-  assert(
-    piiDocumentRes.status === 400,
-    `POST /api/evaluate con documento debe responder 400 (recibió ${piiDocumentRes.status})`
-  );
+  // 3b. PII guard: correos y documentos, incluso separados por puntos o espacios
+  const piiAliases = [
+    "Camila Rojas camila@example.com",
+    "Camila Rojas 1023456789",
+    "Camila Rojas 1.020.304.050",
+    "Camila Rojas 1 020 304 050",
+  ];
+  for (const alias of piiAliases) {
+    const res = await requestJson("/api/evaluate", {
+      method: "POST",
+      body: JSON.stringify({ ...evalPayload, serverName: alias }),
+    });
+    assert(
+      res.status === 400,
+      `POST /api/evaluate con "${alias}" debe responder 400 (recibió ${res.status})`
+    );
+  }
   console.log("  [OK] POST /api/evaluate rechaza PII en serverName");
 
   // 4. POST /api/scenarios/generate
