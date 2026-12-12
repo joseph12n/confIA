@@ -169,6 +169,39 @@ async function main(): Promise<void> {
     JSON.stringify(withoutKey)
   );
 
+  process.env.GEMINI_API_KEY = "test-key";
+  const calls = stubFetch(() =>
+    geminiReply({
+      reply: "Gracias por explicarme con calma y mostrarme la guía.",
+      emotionLevel: "low",
+      shouldWrapUp: false,
+    })
+  );
+  const withNonVerbal = await generateCitizenTurn({
+    entityName: "Red CADE",
+    tramiteContext: "Consulta de requisitos",
+    citizenPersona: "Ciudadana preocupada",
+    transcript: [
+      { role: "citizen", text: "Buenos días, no entiendo qué traer." },
+      {
+        role: "server",
+        text: "Con mucho gusto le muestro el paso aquí.",
+        nonVerbalAction: "point_steps_written_guide",
+        emotionalPauseUsed: true,
+      },
+    ],
+  });
+  const capturedPrompt =
+    typeof calls[0]?.init.body === "string" ? calls[0].init.body : "";
+  check(
+    "propaga nonVerbalAction y pausa emocional al prompt del ciudadano",
+    withNonVerbal !== null &&
+      capturedPrompt.includes("Lenguaje no verbal") &&
+      capturedPrompt.includes("Protocolo de pausa/regulación emocional"),
+    `emotionLevel=${String(withNonVerbal?.emotionLevel)}`
+  );
+  delete process.env.GEMINI_API_KEY;
+
   globalThis.fetch = originalFetch;
   console.log(
     `\n${failures === 0 ? "GREEN" : "RED"}: ${checks - failures}/${checks} comprobaciones`

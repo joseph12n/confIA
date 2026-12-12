@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NON_VERBAL_ACTION_IDS } from "@/lib/non-verbal";
 
 /**
  * Fuente única de verdad (Contract-First) para ConfIA.
@@ -49,9 +50,14 @@ export const EntitiesResponseSchema = z.object({
 });
 export type EntitiesResponse = z.infer<typeof EntitiesResponseSchema>;
 
+export const NonVerbalActionSchema = z.enum(NON_VERBAL_ACTION_IDS);
+export type NonVerbalAction = z.infer<typeof NonVerbalActionSchema>;
+
 export const TranscriptTurnSchema = z.object({
   role: z.enum(["citizen", "server"]),
   text: z.string().min(1).max(1500),
+  nonVerbalAction: NonVerbalActionSchema.optional(),
+  emotionalPauseUsed: z.boolean().optional(),
 });
 export type TranscriptTurn = z.infer<typeof TranscriptTurnSchema>;
 

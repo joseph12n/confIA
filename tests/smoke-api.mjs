@@ -59,6 +59,7 @@ async function main() {
         {
           role: "server",
           text: "Buenos días, con mucho gusto le ayudo aquí mismo para aclararle paso a paso qué soporte necesita.",
+          nonVerbalAction: "open_posture_eye_contact",
         },
       ],
     }),
@@ -79,6 +80,8 @@ async function main() {
       {
         role: "server",
         text: "Buenos días, entiendo su molestia. Con gusto reviso su carpeta y le explico paso a paso sin tecnicismos.",
+        nonVerbalAction: "calm_tone_offer_seat",
+        emotionalPauseUsed: true,
       },
       { role: "citizen", text: "¿Y entonces qué documento debo traer?" },
       {

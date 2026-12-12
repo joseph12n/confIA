@@ -1,4 +1,5 @@
 import { buildDashboardResponse } from "@/lib/dashboard";
+import { getNonVerbalActionMeta } from "@/lib/non-verbal";
 import type {
   ChatRequest,
   ChatResponse,
@@ -78,8 +79,11 @@ export function getMockEntitiesResponse(): EntitiesResponse {
 
 export function getMockChatResponse(input: ChatRequest): ChatResponse {
   const serverTurns = input.transcript.filter((t) => t.role === "server");
-  const lastServerText = serverTurns.at(-1)?.text ?? "";
+  const lastServerTurn = serverTurns.at(-1);
+  const lastServerText = lastServerTurn?.text ?? "";
   const lower = lastServerText.toLowerCase();
+  const nonVerbalMeta = getNonVerbalActionMeta(lastServerTurn?.nonVerbalAction);
+  const usedPause = Boolean(lastServerTurn?.emotionalPauseUsed);
 
   const usesJargon =
     lower.includes("acto administrativo") ||
@@ -95,12 +99,49 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
     lower.includes("ventanilla") ||
     lower.includes("radicado");
 
+  if (
+    lastServerTurn?.nonVerbalAction === "respectful_handoff_pause" ||
+    usedPause
+  ) {
+    return {
+      reply:
+        serverTurns.length >= 3
+          ? "Le agradezco que se tome un momento y me atienda con calma. Si su compañero me ayuda a cerrar el paso aquí mismo, yo espero sin problema."
+          : "Gracias por hablarme con calma y no mandarme de un lado a otro. Con gusto espero un momento para que revisemos bien el caso.",
+      emotionLevel: "low",
+      shouldWrapUp: serverTurns.length >= 3,
+    };
+  }
+
+  if (
+    lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen" &&
+    serverTurns.length < 3
+  ) {
+    return {
+      reply:
+        "Siento que ni me está mirando y me despacha con afán. Por favor regáleme un minuto de atención y dígame en palabras sencillas qué debo hacer.",
+      emotionLevel: "high",
+      shouldWrapUp: false,
+    };
+  }
+
+  const hasPositiveNonVerbal = nonVerbalMeta?.valence === "positive";
+  const warmOrPositive = showsEmpathyAndClarity || hasPositiveNonVerbal;
+
   if (serverTurns.length >= 3) {
     return {
-      reply: showsEmpathyAndClarity
-        ? "Ahora sí le entendí perfecto, muchas gracias por explicarme sin vueltas. Ya me voy tranquilo con ese dato."
-        : "Bueno, todavía me queda una duda con lo que me dice, pero ya tengo que irme. Ojalá esta vez sí me reciban bien el papel.",
-      emotionLevel: showsEmpathyAndClarity ? "low" : "medium",
+      reply:
+        lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen"
+          ? "Bueno, igual sentí que estaba de afán mirando la pantalla, pero me llevo el dato. Ojalá esta vez sí me reciban bien el papel."
+          : warmOrPositive
+          ? "Ahora sí le entendí perfecto, muchas gracias por explicarme sin vueltas. Ya me voy tranquilo con ese dato."
+          : "Bueno, todavía me queda una duda con lo que me dice, pero ya tengo que irme. Ojalá esta vez sí me reciban bien el papel.",
+      emotionLevel:
+        lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen"
+          ? "high"
+          : warmOrPositive
+          ? "low"
+          : "medium",
       shouldWrapUp: true,
     };
   }
@@ -116,29 +157,45 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
 
   if (serverTurns.length === 1) {
     return {
-      reply: showsEmpathyAndClarity
+      reply: warmOrPositive
         ? "Le agradezco que me escuche con calma. Entonces, exactamente, ¿qué soporte debo entregar hoy y cuánto se demora la respuesta?"
         : "Sí, pero es que llevo horas dando vueltas. ¿Usted me confirma si este trámite sí se radica acá o me va a mandar a otro piso?",
-      emotionLevel: showsEmpathyAndClarity ? "medium" : "high",
+      emotionLevel: warmOrPositive ? "medium" : "high",
       shouldWrapUp: false,
     };
   }
 
   return {
-    reply: showsEmpathyAndClarity
+    reply: warmOrPositive
       ? "Listo, eso sí suena claro. ¿Con ese radicado puedo consultar después o me confirman por algún número?"
       : "Sigo preocupado porque no quiero perder el viaje otra vez. ¿Me puede confirmar paso a paso qué sigue?",
-    emotionLevel: showsEmpathyAndClarity ? "low" : "medium",
+    emotionLevel: warmOrPositive ? "low" : "medium",
     shouldWrapUp: false,
   };
 }
 
 function readServerSignals(transcript: TranscriptTurn[]) {
-  const serverText = transcript
-    .filter((t) => t.role === "server")
+  const serverTurns = transcript.filter((t) => t.role === "server");
+  const serverText = serverTurns
     .map((t) => t.text)
     .join(" ")
     .toLowerCase();
+
+  const hasNegativeNonVerbal = serverTurns.some(
+    (t) => t.nonVerbalAction === "rushed_gesture_look_screen"
+  );
+  const hasPositiveNonVerbal = serverTurns.some((t) => {
+    const meta = getNonVerbalActionMeta(t.nonVerbalAction);
+    return meta?.valence === "positive";
+  });
+  const hasWrittenGuide = serverTurns.some(
+    (t) => t.nonVerbalAction === "point_steps_written_guide"
+  );
+  const hasEmotionalPause = serverTurns.some(
+    (t) =>
+      Boolean(t.emotionalPauseUsed) ||
+      t.nonVerbalAction === "respectful_handoff_pause"
+  );
 
   return {
     hasWarmth:
@@ -148,13 +205,16 @@ function readServerSignals(transcript: TranscriptTurn[]) {
     hasClarity:
       /paso|copia|ventanilla|documento|hoy|sencillo|radicado|primer piso/.test(
         serverText
-      ),
+      ) || hasWrittenGuide,
     hasConfirmation:
       /quedó claro|le queda claro|alguna duda|confirmar|entiende/.test(serverText),
     hasDefensive:
       /no es mi culpa|no me toca|reglamento|así es el sistema|espere su turno/.test(
         serverText
       ),
+    hasNegativeNonVerbal,
+    hasPositiveNonVerbal,
+    hasEmotionalPause,
   };
 }
 
@@ -168,15 +228,28 @@ export function evaluateHeuristically(transcript: TranscriptTurn[]): {
   defensiveToneProb: number;
   noClearRouteProb: number;
 } {
-  const { hasWarmth, hasClarity, hasConfirmation, hasDefensive } =
-    readServerSignals(transcript);
+  const {
+    hasWarmth,
+    hasClarity,
+    hasConfirmation,
+    hasDefensive,
+    hasNegativeNonVerbal,
+    hasPositiveNonVerbal,
+    hasEmotionalPause,
+  } = readServerSignals(transcript);
 
-  const empathy = hasWarmth ? 4 : 2;
+  let empathy = hasWarmth ? 4 : 2;
+  if (hasPositiveNonVerbal && !hasWarmth) empathy = 3;
+  if (hasNegativeNonVerbal) empathy = Math.max(0, empathy - 2);
+
   const clarity = hasClarity ? 3 : 2;
 
   let deescalation = 2;
-  if (hasDefensive) deescalation = 1;
-  else if (hasWarmth) deescalation = 3;
+  if (hasDefensive || hasNegativeNonVerbal) {
+    deescalation = hasDefensive && hasNegativeNonVerbal ? 0 : 1;
+  } else if (hasWarmth || hasPositiveNonVerbal || hasEmotionalPause) {
+    deescalation = hasEmotionalPause && hasWarmth ? 4 : 3;
+  }
 
   let resolution = 1;
   if (hasConfirmation) resolution = 4;
@@ -191,7 +264,11 @@ export function evaluateHeuristically(transcript: TranscriptTurn[]): {
       deescalation,
       resolution,
     },
-    defensiveToneProb: hasDefensive ? 0.72 : 0.12,
+    defensiveToneProb: hasDefensive
+      ? 0.72
+      : hasNegativeNonVerbal
+      ? 0.65
+      : 0.12,
     noClearRouteProb: hasConfirmation ? 0.14 : 0.64,
   };
 }
@@ -201,15 +278,38 @@ export function buildHeuristicCoach(
   transcript: TranscriptTurn[],
   entityName: string
 ): CoachFeedback {
-  const { hasConfirmation } = readServerSignals(transcript);
+  const {
+    hasConfirmation,
+    hasNegativeNonVerbal,
+    hasPositiveNonVerbal,
+    hasEmotionalPause,
+  } = readServerSignals(transcript);
   const firstServerQuote =
     transcript.find((t) => t.role === "server")?.text ??
     "Pase sus documentos para revisar.";
 
+  let summary = hasConfirmation
+    ? `Atención cercana y resolutiva en ${entityName}; cerraste confirmando comprensión según el criterio P2.9.`
+    : `Buena disposición en ${entityName}, pero faltó confirmar explícitamente con el ciudadano que el paso a seguir quedó claro (P2.9).`;
+
+  if (hasNegativeNonVerbal) {
+    summary = `En ${entityName} el gesto apresurado mirando la pantalla generó distancia; acompaña tus palabras con contacto visual y pausa.`;
+  } else if (hasEmotionalPause) {
+    summary = `Aplicaste regulación emocional en ${entityName} sin culpar al ciudadano${
+      hasConfirmation ? " y cerraste con confirmación P2.9." : "; falta confirmar comprensión P2.9."
+    }`;
+  } else if (hasPositiveNonVerbal && hasConfirmation) {
+    summary = `Atención cercana en ${entityName}, reforzada con lenguaje no verbal respetuoso y confirmación P2.9.`;
+  }
+
+  const microHabit = hasNegativeNonVerbal
+    ? "Mantén contacto visual al hablar y evita mirar la pantalla mientras el ciudadano explica su caso."
+    : hasEmotionalPause
+    ? "Cuando suba la tensión, aplica pausa 4-4-4 o pide relevo respetuoso sin culpar al ciudadano."
+    : "Antes de despedir al ciudadano, pregunta siempre: '¿Le quedó claro qué sigue y dónde consultar su respuesta?'";
+
   return {
-    summary: hasConfirmation
-      ? `Atención cercana y resolutiva en ${entityName}; cerraste confirmando comprensión según el criterio P2.9.`
-      : `Buena disposición en ${entityName}, pero faltó confirmar explícitamente con el ciudadano que el paso a seguir quedó claro (P2.9).`,
+    summary,
     comparisons: [
       {
         said: firstServerQuote.slice(0, 140),
@@ -218,8 +318,7 @@ export function buildHeuristicCoach(
         why: "Combina trato cálido, lenguaje cotidiano y confirmación P2.9.",
       },
     ],
-    microHabit:
-      "Antes de despedir al ciudadano, pregunta siempre: '¿Le quedó claro qué sigue y dónde consultar su respuesta?'",
+    microHabit,
   };
 }
 
