@@ -93,21 +93,21 @@ Esta es la matriz de trazabilidad. **Si una propuesta no se puede mapear a una n
 
 | ID | Necesidad | Evidencia | Cómo la cumple ConfIA | Criterio de aceptación verificable |
 |---|---|---|---|---|
-| **N1** | Convertir la formación en **hábito diario** | 57 % va una sola vez; mediana = 1 | Cabina de micro-práctica de 2 min (3–4 turnos), sin login, por voz o teclado | Una práctica completa se hace en ≤ 3 min, se puede repetir sin fricción y queda registrada por entidad. La recurrencia por dispositivo seudónimo (ID local, sin PII) es del piloto; el MVP no promete métricas por persona |
+| **N1** | Convertir la formación en **hábito diario** | 57 % va una sola vez; mediana = 1 | Cabina de micro-práctica de 2 min (3–4 turnos) tras acceso rápido en `/login` (con 3 botones demo de 1 clic para el jurado), por voz o teclado | Una práctica completa se hace en ≤ 3 min, se puede repetir sin fricción y queda registrada por entidad. La recurrencia por usuario autenticado (con `document_hash` irreversible) permite medir hábito sin exponer PII |
 | **N2** | **Retener** mejor que el curso pasivo | Asincrónico 11 % vs. sincrónico 51 % | Simulación activa con ciudadano dinámico y feedback inmediato, no video/LMS | Cada práctica exige ≥ 2 turnos del servidor y genera feedback por sesión; no hay ruta pasiva |
 | **N3** | **Medir comportamiento real**, no satisfacción | 97,7 % en 4–5 y quiz 4,43/5 no discriminan | Evaluador independiente del chat (Gemini calibrado): 4 competencias 1.0–10.0 + 2 alertas ≥ 0,6 | Rúbrica 0–4 documentada y estable; evaluación separada del chat; alertas binarias; resultado persistido |
 | **N4** | Dar **autonomía a cada entidad** | Brecha 92 % vs. 2–3 %; SDG 23 %, SED 17 %, SDP 20 % | `/entidades`: crear escenario desde URL oficial (Firecrawl) o texto en ~30 s, previsualizar y publicar | Crear → previsualizar → publicar funciona; el escenario queda asociado a la entidad; no depende del equipo central |
 | **N5** | Cerrar **brechas de atención** priorizadas | P2.9 65–72 %; saludo 70 %; nombre 68 %; Manual 68–70 %; persona mayor 68 %; campesina 65 %; étnica 74 % | 6 escenarios semilla actuales + 1 escenario obligatorio campesino/étnico + evaluación que exige ruta concreta y confirmación (P2.9) + enfoque diferencial | El set cubre persona mayor, discapacidad, migrante, crisis, tecnicismos, fila/ping-pong y campesino/étnico; `resolution` exige siguiente paso y confirmación; el feedback cita principios del Manual |
 | **N6** | Dar a la Alcaldía **impacto medible** | Necesidad de saber si la atención cambia; encuestas saturadas | `/impacto`: última práctica, evolución semanal, comparativa entre entidades y brecha prioritaria, sin caché | El tablero refleja una sesión nueva; serie de 4 semanas; 3 entidades priorizadas; solo agregados, sin PII |
-| **N7** | **Privacidad por diseño** (Ley 1581) | El tablero original expuso datos personales y credenciales con *Publish to web* | Cero cédulas, correos, teléfonos o nombres reales; `server_name` es alias demo; solo agregados | Revisión de esquema: ninguna columna PII; la BD solo guarda alias, transcripción, puntajes y feedback |
+| **N7** | **Privacidad por diseño** (Ley 1581) | El tablero original expuso datos personales y credenciales con *Publish to web* | El acceso en `/login` valida el documento (6–10 dígitos) y lo guarda únicamente como hash irreversible `HMAC-SHA256` (`document_hash` + contraseña `scrypt` + cookie `HttpOnly`). Nunca se almacena documento en claro, correos ni teléfonos; `practice_sessions` y `/impacto` muestran solo alias demo y agregados | Revisión de esquema: ninguna columna con documento en texto plano, correo ni teléfono; `users` guarda solo `document_hash`; `practice_sessions` guarda solo alias, transcripción, puntajes y feedback |
 | **N8** | **Montarse en el stack de la Alcaldía** | Requisito del jurado (bases del evento): Node/React, PostgreSQL, Docker/K8s/Azure | Next.js 15 + PostgreSQL + Dockerfile + compose + arquitectura Azure/AKS documentada | `pnpm build` y `docker build` pasan; smoke tests; README con arquitectura Azure |
 | **N9** | **Accesibilidad y baja fricción** | Manual v3: accesibilidad y lenguaje claro; servidor con carga laboral | Voz `es-CO` push-to-talk + input editable; fallback completo por teclado; contraste y `prefers-reduced-motion` | Todo el flujo funciona sin micrófono; navegación por teclado; copy claro; sin dependencia de audio |
 | **N10** | **Resiliencia y demo en 24 h** | Hackatón, APIs externas pueden fallar | Mocks/fixtures válidos, `Promise.allSettled`, `maxDuration = 30`, sin caché en lecturas, 1 reintento JSON | La app corre sin API keys; si falla el Coach no se pierden puntajes; CI verde; smoke tests pasan |
 | **N11** | **No reemplazar la certificación oficial** | La regla de 3+ sesiones es inferida; la certificación la otorga el programa | ConfIA practica y evalúa, pero no certifica ni emite juicios laborales | El copy no promete certificación; el tablero muestra práctica, no estado oficial de certificación |
-| **N12** | Cerrar brechas **multicanal** (**piloto**) | SEP 2026: virtual 69,5 % de resolución y 59,9 % en espera; telefónico 80,7 % de resolución y 74,3 % en espera; 55,6 % sin comunicación | Escenarios etiquetados por canal (`presencial` / `telefónico` / `virtual`) y simulador que adapta el encuadre; al menos 1 semilla por canal | El escenario declara canal; el flujo cambia el encuadre (ventanilla, llamada, chat); el tablero puede segmentar por canal; no requiere login |
-| **N13** | Activar **convocatoria y equipos** (**piloto**) | La certificación depende de si la entidad convoca u obliga (92 % vs. 2–3 %) | Enlace compartible por entidad/escenario que abre la práctica sin login y atribuye la sesión a la entidad | Copiar/abrir el enlace funciona; la práctica queda asociada a la entidad; el tablero muestra adopción por entidad |
+| **N12** | Cerrar brechas **multicanal** (**piloto**) | SEP 2026: virtual 69,5 % de resolución y 59,9 % en espera; telefónico 80,7 % de resolución y 74,3 % en espera; 55,6 % sin comunicación | Escenarios etiquetados por canal (`presencial` / `telefónico` / `virtual`) y simulador que adapta el encuadre; al menos 1 semilla por canal | El escenario declara canal; el flujo cambia el encuadre (ventanilla, llamada, chat); el tablero puede segmentar por canal |
+| **N13** | Activar **convocatoria y equipos** (**piloto**) | La certificación depende de si la entidad convoca u obliga (92 % vs. 2–3 %) | Enlace compartible por entidad/escenario (con acceso rápido de 1 clic o cuenta propia) que atribuye la sesión a la entidad | Copiar/abrir el enlace funciona; la práctica queda asociada a la entidad; el tablero muestra adopción por entidad |
 
-**Fase:** N1–N11 son MVP. N12 (multicanal) y N13 (enlace compartible) son **piloto prioritario**: no bloquean la demo de 24 h y no requieren login.
+**Fase:** N1–N11 son MVP. N12 (multicanal) y N13 (enlace compartible) son **piloto prioritario**: no bloquean la demo de 24 h.
 
 ### Lo que ConfIA **no** resuelve (límites honestos)
 
@@ -123,7 +123,7 @@ Esta es la matriz de trazabilidad. **Si una propuesta no se puede mapear a una n
 
 | Rol | Trabajo por hacer | Qué necesita de ConfIA | Qué NO necesita |
 |---|---|---|---|
-| **Servidor público** | Practicar en los tiempos muertos del día y recibir feedback accionable | 2 min, sin login, voz o teclado, reporte claro y 1 micro-hábito | Otro curso largo, otro quiz, otra encuesta |
+| **Servidor público** | Practicar en los tiempos muertos del día y recibir feedback accionable | 2 min, acceso rápido por documento/alias o botón demo, voz o teclado, reporte claro y 1 micro-hábito | Otro curso largo, otro quiz, otra encuesta |
 | **Líder de entidad** | Mantener escenarios al día según su protocolo real | Crear/editar desde URL oficial o texto en 30 s, previsualizar y publicar | Depender del equipo central para cada cambio |
 | **Alcaldía / Secretaría** | Saber si la atención cambia y dónde priorizar | Serie semanal, comparativa por entidad, brecha prioritaria, sin PII | Un tablero con datos personales o métricas saturadas |
 | **Equipo Cuidadores de la Confianza** | Escalar la estrategia sin multiplicar sesiones | Escenarios reutilizables y evidencia agregada | Un LMS nuevo o una certificación paralela |
@@ -134,7 +134,7 @@ Esta es la matriz de trazabilidad. **Si una propuesta no se puede mapear a una n
 
 **Sí construimos**
 
-- Selector de rol sin login: `Servidor Público` · `Líder de Entidad` · `Alcaldía de Bogotá`.
+- Acceso por rol real en `/login`: registro abierto con validación lógica (documento 6–10 dígitos guardado como hash `HMAC-SHA256` + contraseña `scrypt` + código institucional opcional por entidad) + 3 cuentas demo de 1 clic (`Servidor Público` → `/`, `Líder de Entidad` → `/entidades`, `Alcaldía de Bogotá` → `/impacto`) y botón *Cerrar sesión* en el header.
 - `/`: cabina de entrevista tú a tú (voz `es-CO` + teclado) y reporte del Evaluador de Confianza (4 puntajes, 2 alertas, tabla *Lo que dijiste vs. Cómo decirlo mejor*, 1 micro-hábito).
 - `/entidades`: fábrica de escenarios desde URL oficial (Firecrawl, máx. 7.000 chars) o texto, con vista previa editable y publicación.
 - `/impacto`: tablero sin caché con última práctica, KPIs, evolución semanal, comparativa y brecha prioritaria.
@@ -142,7 +142,7 @@ Esta es la matriz de trazabilidad. **Si una propuesta no se puede mapear a una n
 
 **No construimos** (scope lock)
 
-- Login real, registro, JWT/OAuth, cédulas/correos/teléfonos.
+- OAuth externo, recuperación por correo/SMS ni almacenamiento de documentos en texto plano, correos o teléfonos.
 - Voz en streaming (WebRTC, ElevenLabs, OpenAI Realtime).
 - Segunda base analítica u ORM distinto de `pg` SQL directo.
 - Conversaciones infinitas: 3–4 turnos + *Finalizar y Evaluar*.
@@ -163,13 +163,14 @@ Detalle de rutas, contratos y prompts en [`docs/plan-maestro.md`](plan-maestro.m
 | `POST /api/scenarios` | Publicar escenario | Validación Zod; asociado a entidad; disponible en `/api/entities` |
 | `GET /api/entities` | Listar entidades y escenarios | `force-dynamic`; incluye las 3 entidades priorizadas |
 | `/impacto` + `GET /api/dashboard` | KPIs, última práctica, serie, comparativa y brecha | `force-dynamic`, `cache: 'no-store'`; refleja la última sesión; solo agregados |
-| `GET /` y navegación | Selector de rol y estética cívica | Tokens del sistema visual; `tabular-nums`; sin cards anidadas |
+| `/login` y `/api/auth/*` *(planificado)* | Registro e ingreso por documento (6–10 dígitos, hash `HMAC-SHA256`), contraseña (`scrypt`), código institucional opcional y 3 botones demo | Cookie `HttpOnly` firmada; redirección por rol (`/` · `/entidades` · `/impacto`); botón *Cerrar sesión* en header |
+| `GET /` y navegación | Header autenticado por rol y estética cívica | Muestra entidad/rol activo + *Cerrar sesión*; tokens del sistema visual; `tabular-nums`; sin cards anidadas |
 
 ---
 
 ## 7. Requisitos no funcionales (invariantes)
 
-1. **Privacidad (Ley 1581):** cero PII real; `server_name` es alias; no cédula, correo, teléfono ni nombre real.
+1. **Privacidad (Ley 1581):** nunca guardar documento en texto plano, correo ni teléfono; la tabla `users` almacena únicamente `document_hash` (`HMAC-SHA256`), contraseña (`scrypt`) y alias visible; `practice_sessions.server_name` y `/impacto` exponen solo alias y agregados.
 2. **Scoring único:** `scaleRawScore()` (`0..4 → 1.0..10.0`) y `ALERT_THRESHOLD = 0.6` desde `src/lib/scoring.ts`.
 3. **Fail-soft:** `Promise.allSettled` en `/api/evaluate`; nunca perder puntajes por el Coach.
 4. **Degradación limpia:** sin `GEMINI_API_KEY` o `FIRECRAWL_API_KEY`, los endpoints funcionan con mocks/fixtures.
@@ -247,7 +248,7 @@ Detalle de rutas, contratos y prompts en [`docs/plan-maestro.md`](plan-maestro.m
 2. ¿Ataca **recurrencia/certificación** o solo “da capacitación”?
 3. ¿Usa el **Manual v3** como estándar (principios, competencias, P2.9, lenguaje claro, enfoque diferencial)?
 4. ¿Mide **comportamiento** con rúbrica explícita y separada del chat, o vuelve a la satisfacción/quiz?
-5. ¿Funciona **sin login, sin PII y sin micrófono**?
+5. ¿Protege el acceso por rol y los datos personales (**`document_hash` irreversible**, cero PII en analítica) y funciona **sin micrófono**?
 6. ¿Respeta el **scoring único**, las alertas ≥ 0,6 y el fail-soft?
 7. ¿El tablero refleja la última sesión **sin caché** y solo con agregados?
 8. ¿La creación de escenarios es **autónoma** (URL/texto) y queda asociada a la entidad?

@@ -21,6 +21,7 @@ Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención 
 
 | Vista / Ruta | Rol | Función principal | Dueño |
 | :--- | :--- | :--- | :--- |
+| [`/login`](src/app/login/page.tsx) *(planificado)* | **Todos los roles** | Registro e ingreso por documento (`HMAC-SHA256`) + contraseña (`scrypt`) + código institucional opcional + 3 botones demo | Joseph (`#23`) |
 | [`/`](src/app/page.tsx) | **Servidor Público** | Entrevista tú a tú (voz `es-CO` anti-eco + teclado) y Evaluador de Confianza | Joseph (`#1`, `#2`) |
 | [`/entidades`](src/app/entidades/page.tsx) | **Líder de Entidad** | Crea y edita escenarios en 30 s desde URL oficial o texto | Juan Manuel (`#7`) |
 | [`/impacto`](src/app/impacto/page.tsx) | **Alcaldía de Bogotá** | Banner *Última práctica registrada*, evolución semanal Recharts y brecha prioritaria | Juan Felipe (`#11`) |
@@ -29,6 +30,7 @@ Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención 
 | `POST /api/evaluate` | Backend | `Promise.allSettled`: Evaluador Gemini + Coach + PostgreSQL (`maxDuration = 30`) | Juan Felipe (`#10`) |
 | `POST /api/scenarios/generate` | Backend | Scrape con Firecrawl (máx. 7.000 chars) + borrador Gemini (`maxDuration = 30`) | Juan Manuel (`#6`) |
 | `POST /api/scenarios` | Backend | Publica nuevo escenario en PostgreSQL | Juan Manuel (`#6`) |
+| `POST /api/auth/*` *(planificado)* | Backend | `login`, `register`, `logout`, `me` con cookie `HttpOnly` firmada y `document_hash` | Joseph (`#23`) |
 | `GET /api/dashboard` | Backend | KPIs, serie de 4 semanas, comparativa y brecha (`force-dynamic`) | Juan Felipe (`#11`) |
 
 ---
@@ -83,7 +85,7 @@ flowchart LR
 | **Aplicación Fullstack** | Next.js 15 (App Router, React 19, Node.js, TypeScript) + `output: 'standalone'` | **Azure Container Apps** o **AKS** usando [`Dockerfile`](Dockerfile) |
 | **Base de Datos** | PostgreSQL 16 (`pg` SQL puro + SSL auto) en [`db/schema.sql`](db/schema.sql) | **Azure Database for PostgreSQL** (en hackathon: **Neon/Supabase** compartido) |
 | **Secretos** | Variables en `.env.example` (cero credenciales en repo) | **Azure Key Vault** inyectado como secretos de contenedor |
-| **Privacidad** | Sin cédulas, correos ni teléfonos (`server_name` = alias demo) | Cumplimiento nativo **Ley 1581 de 2012** |
+| **Privacidad** | Documento protegido con hash `HMAC-SHA256` en Auth; `practice_sessions` e `/impacto` sin documento, correo ni teléfono (`server_name` = alias) | Cumplimiento nativo **Ley 1581 de 2012** |
 
 ---
 
@@ -95,6 +97,7 @@ flowchart LR
 | `GEMINI_API_KEY` | Ciudadano simulado, Evaluador calibrado, Coach y generador de escenarios | Para IA real |
 | `GEMINI_MODEL` | Modelo Gemini (por defecto `gemini-2.5-flash`) | Opcional |
 | `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales (créditos activos) | Para `/entidades` por URL |
+| `AUTH_SECRET` / `AUTH_PEPPER` | Firma de cookie `HttpOnly` y hash `HMAC-SHA256` del documento *(Issue Auth)* | Para `/login` y registro |
 
 ### Configuración rápida de Firecrawl (créditos activos)
 
