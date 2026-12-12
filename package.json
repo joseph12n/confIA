@@ -12,7 +12,8 @@
     "db:seed": "tsx db/seed.ts",
     "db:reset": "tsx db/seed.ts --reset",
     "test:smoke": "node tests/smoke-api.mjs",
-    "test:client": "tsx tests/verify-gemini-client.ts"
+    "test:client": "tsx tests/verify-gemini-client.ts",
+    "test:firecrawl": "tsx tests/verify-firecrawl.ts"
   },
   "dependencies": {
     "dotenv": "^16.5.0",
