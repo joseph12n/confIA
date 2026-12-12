@@ -133,20 +133,6 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
   };
 }
 
-/**
- * Contexto de práctica desde el store en memoria. Sin fallback silencioso:
- * devuelve null si el escenario (o su entidad) no existe.
- */
-export function findMockPracticeContext(
-  scenarioId: string
-): { entity: Entity; scenario: Scenario } | null {
-  const store = getMockStore();
-  const scenario = store.scenarios.find((s) => s.id === scenarioId);
-  if (!scenario) return null;
-  const entity = store.entities.find((e) => e.id === scenario.entityId);
-  return entity ? { entity, scenario } : null;
-}
-
 function readServerSignals(transcript: TranscriptTurn[]) {
   const serverText = transcript
     .filter((t) => t.role === "server")

@@ -133,19 +133,29 @@ export async function findEntityById(entityId: string): Promise<Entity | null> {
   return getMockStore().entities.find((entity) => entity.id === entityId) ?? null;
 }
 
+export interface PracticeContext {
+  entity: Entity;
+  scenario: Scenario;
+  /** Dónde vive el escenario; `/api/evaluate` guarda la sesión en el mismo lugar. */
+  source: "database" | "mock";
+}
+
 /**
  * Resuelve entidad + escenario validando que el escenario pertenezca a la entidad.
- * Primero PostgreSQL; si no está o falla, el store en memoria.
+ * Primero PostgreSQL; si no está o falla, el store en memoria. Lo usan `/api/chat`
+ * y `/api/evaluate` (única implementación).
  */
 export async function resolvePracticeContext(
   entityId: string,
   scenarioId: string
-): Promise<{ entity: Entity; scenario: Scenario } | null> {
+): Promise<PracticeContext | null> {
   if (isDatabaseConfigured()) {
     try {
       const fromDatabase = await findPracticeContextInDatabase(scenarioId);
       if (fromDatabase) {
-        return fromDatabase.scenario.entityId === entityId ? fromDatabase : null;
+        return fromDatabase.scenario.entityId === entityId
+          ? { ...fromDatabase, source: "database" }
+          : null;
       }
     } catch (error) {
       logCatalogFallback("resolvePracticeContext", error);
@@ -156,7 +166,7 @@ export async function resolvePracticeContext(
   const scenario = store.scenarios.find((item) => item.id === scenarioId);
   if (!scenario || scenario.entityId !== entityId) return null;
   const entity = store.entities.find((item) => item.id === scenario.entityId);
-  return entity ? { entity, scenario } : null;
+  return entity ? { entity, scenario, source: "mock" } : null;
 }
 
 /**
