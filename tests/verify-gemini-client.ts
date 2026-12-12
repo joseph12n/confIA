@@ -32,11 +32,22 @@ function check(name: string, condition: boolean, detail: string): void {
   console.log(`${condition ? "PASS" : "FAIL"} ${name} | ${detail}`);
 }
 
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
+function bodyText(call: Call | undefined): string {
+  const body = call?.init.body;
+  return typeof body === "string" ? body : "";
+}
+
 function stubFetch(handler: () => Response): Call[] {
   const calls: Call[] = [];
-  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({ url: String(url), init: init ?? {} });
-    return handler();
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: requestUrl(input), init: init ?? {} });
+    return Promise.resolve(handler());
   }) as unknown as typeof fetch;
   return calls;
 }
@@ -44,7 +55,7 @@ function stubFetch(handler: () => Response): Call[] {
 function captureErrors(): string[] {
   const logs: string[] = [];
   console.error = (...args: unknown[]) => {
-    logs.push(args.map((arg) => String(arg)).join(" "));
+    logs.push(args.map(String).join(" "));
   };
   return logs;
 }
@@ -74,12 +85,25 @@ async function run(handler: () => Response, withKey = true): Promise<RunResult> 
   return { calls, result, logs };
 }
 
-function expectAttempts(name: string, run1: RunResult, expected: number): void {
-  check(name, run1.calls.length === expected, `intentos=${run1.calls.length}, esperado=${expected}`);
+function expectAttempts(name: string, outcome: RunResult, expected: number): void {
+  check(
+    name,
+    outcome.calls.length === expected,
+    `intentos=${outcome.calls.length}, esperado=${expected}`
+  );
 }
 
 function requestBody(call: Call | undefined): Record<string, unknown> {
-  return JSON.parse(String(call?.init.body)) as Record<string, unknown>;
+  return JSON.parse(bodyText(call)) as Record<string, unknown>;
+}
+
+function promptText(call: Call | undefined): string {
+  const contents = requestBody(call).contents as { parts: { text: string }[] }[];
+  return contents[0]?.parts[0]?.text ?? "";
+}
+
+function isApproximately(value: unknown, expected: number): boolean {
+  return typeof value === "number" && Math.abs(value - expected) < 0.001;
 }
 
 async function main(): Promise<void> {
@@ -113,13 +137,15 @@ async function main(): Promise<void> {
   const generationConfig = requestBody(ok.calls[0]).generationConfig as Record<string, unknown>;
   check(
     "petición: JSON estricto y temperatura de 0.3",
-    generationConfig.responseMimeType === "application/json" && generationConfig.temperature === 0.3,
+    generationConfig.responseMimeType === "application/json" &&
+      isApproximately(generationConfig.temperature, 0.3),
     JSON.stringify(generationConfig)
   );
 
   // Errores transitorios: conservan el reintento único.
   for (const status of [429, 500, 503]) {
-    const transient = await run(() => statusResponse(status));
+    // El doble de fetch es global, así que los casos corren en serie a propósito.
+    const transient = await run(() => statusResponse(status)); // NOSONAR
     expectAttempts(`HTTP ${status}: transitorio, 2 intentos`, transient, 2);
     check(
       `HTTP ${status}: null`,
@@ -130,7 +156,8 @@ async function main(): Promise<void> {
 
   // Errores permanentes: un solo intento y rastro en el log.
   for (const status of [400, 401, 403, 404]) {
-    const permanent = await run(() => statusResponse(status));
+    // El doble de fetch es global, así que los casos corren en serie a propósito.
+    const permanent = await run(() => statusResponse(status)); // NOSONAR
     expectAttempts(`HTTP ${status}: permanente, 1 intento`, permanent, 1);
     check(
       `HTTP ${status}: null y log de error permanente`,
@@ -145,18 +172,14 @@ async function main(): Promise<void> {
   expectAttempts("JSON fuera de esquema: 2 intentos", invalidSchema, 2);
   check(
     "JSON fuera de esquema: null y log de ZodError",
-    invalidSchema.result === null && invalidSchema.logs.some((line) => line.includes("ZodError")),
+    invalidSchema.result === null &&
+      invalidSchema.logs.some((line) => line.includes("ZodError")),
     `resultado=${JSON.stringify(invalidSchema.result)}, logs=${invalidSchema.logs.join(" / ")}`
-  );
-  const firstPrompt = String(
-    (requestBody(invalidSchema.calls[0]).contents as { parts: { text: string }[] }[])[0]?.parts[0]?.text
-  );
-  const secondPrompt = String(
-    (requestBody(invalidSchema.calls[1]).contents as { parts: { text: string }[] }[])[0]?.parts[0]?.text
   );
   check(
     "refuerzo de instrucción solo en el segundo intento",
-    !firstPrompt.includes("ÚNICAMENTE") && secondPrompt.includes("ÚNICAMENTE"),
+    !promptText(invalidSchema.calls[0]).includes("ÚNICAMENTE") &&
+      promptText(invalidSchema.calls[1]).includes("ÚNICAMENTE"),
     "intento 1 sin refuerzo, intento 2 con refuerzo"
   );
 
@@ -173,10 +196,11 @@ async function main(): Promise<void> {
   if (!process.argv.includes("--no-timeout")) {
     process.env.GEMINI_API_KEY = "test-key";
     const aborts: number[] = [];
+    const hangingUrls: string[] = [];
     // El doble rechaza con un Error genérico a propósito: el timeout debe detectarse
     // por la señal abortada, no por el nombre del error que lance `fetch`.
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      void input;
+      hangingUrls.push(requestUrl(input));
       return new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => {
           aborts.push(1);
@@ -194,7 +218,7 @@ async function main(): Promise<void> {
     const elapsedMs = Date.now() - startedAt;
     check(
       "timeout: 2 intentos y null",
-      aborts.length === 2 && timedOut === null,
+      aborts.length === 2 && timedOut === null && hangingUrls.length === 2,
       `intentos=${aborts.length}, resultado=${JSON.stringify(timedOut)}`
     );
     check(
