@@ -95,9 +95,30 @@ describe("buildDashboardResponse", () => {
       activeEntities: 3,
       alertRatePercent: 0,
       demoSessions: 0,
+      participants: 0,
+      repeatRatePercent: 0,
+      sessionsDistribution: { one: 0, two: 0, threePlus: 0 },
     });
     assert.equal(r.priorityGap.averageScore, 0);
     assert.equal(r.priorityGap.entityName, "Sin sesiones registradas");
+  });
+
+  it("mide hábito por participant_key: distintos, repetidores y distribución (#34)", () => {
+    const sessions = [
+      session({ participantKey: "p1", createdAt: daysAgo(20) }),
+      session({ participantKey: "p1", createdAt: daysAgo(12) }),
+      session({ participantKey: "p1", createdAt: daysAgo(3) }),
+      session({ participantKey: "p2", createdAt: daysAgo(10) }),
+      session({ participantKey: "p3", createdAt: daysAgo(1) }),
+      // Sin cookie (sesión previa o cliente que no la envía): no inventa participante.
+      session({ participantKey: null, createdAt: daysAgo(2) }),
+    ];
+    const r = buildDashboardResponse(input(sessions));
+    DashboardResponseSchema.parse(r);
+
+    assert.equal(r.kpis.participants, 3);
+    assert.deepEqual(r.kpis.sessionsDistribution, { one: 2, two: 0, threePlus: 1 });
+    assert.equal(r.kpis.repeatRatePercent, 33); // 1 de 3 llega a certificación
   });
 
   it("agrega por semana, entidad y KPIs, y respeta el contrato Zod", () => {

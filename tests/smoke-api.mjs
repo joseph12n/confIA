@@ -106,7 +106,16 @@ async function main() {
     Array.isArray(evalRes.json.feedback?.comparisons),
     "feedback.comparisons debe ser un arreglo"
   );
-  console.log("  [OK] POST /api/evaluate");
+  const evaluateCookie = evalRes.headers.get("set-cookie") ?? "";
+  assert(
+    evaluateCookie.includes("confia_pid="),
+    "POST /api/evaluate debe setear la cookie anónima confia_pid (#34)"
+  );
+  assert(
+    /HttpOnly/i.test(evaluateCookie),
+    "La cookie confia_pid debe ser HttpOnly"
+  );
+  console.log("  [OK] POST /api/evaluate setea confia_pid (HttpOnly)");
 
   // 3b. PII guard: correos y documentos, incluso separados por puntos o espacios
   const piiAliases = [
@@ -172,6 +181,18 @@ async function main() {
   assert(
     Array.isArray(dashRes.json.entityComparison) && dashRes.json.entityComparison.length >= 3,
     "entityComparison debe incluir al menos 3 entidades"
+  );
+  assert(
+    typeof dashRes.json.kpis.participants === "number",
+    "kpis.participants debe existir (#34)"
+  );
+  assert(
+    typeof dashRes.json.kpis.repeatRatePercent === "number",
+    "kpis.repeatRatePercent debe existir (#34)"
+  );
+  assert(
+    dashRes.json.kpis.participants >= dashRes.json.kpis.sessionsDistribution.one,
+    "la distribución no puede superar el total de participantes"
   );
   console.log("  [OK] GET /api/dashboard");
 

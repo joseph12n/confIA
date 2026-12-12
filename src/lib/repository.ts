@@ -116,6 +116,7 @@ export interface NewPracticeSession {
   noClearRouteProb: number;
   evaluationEngine: EvaluationEngine;
   feedback: CoachFeedback;
+  participantKey?: string | null;
 }
 
 /**
@@ -128,9 +129,10 @@ export async function insertPracticeSession(
     `INSERT INTO practice_sessions (
        entity_id, scenario_id, server_name, transcript_json,
        score_empathy, score_clarity, score_deescalation, score_resolution,
-       flag_defensive_prob, flag_no_route_prob, evaluation_engine, feedback_json
+       flag_defensive_prob, flag_no_route_prob, evaluation_engine, feedback_json,
+       participant_key
      )
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
      RETURNING id, created_at`,
     [
       session.entityId,
@@ -145,6 +147,7 @@ export async function insertPracticeSession(
       session.noClearRouteProb,
       session.evaluationEngine,
       JSON.stringify(session.feedback),
+      session.participantKey ?? null,
     ]
   );
 
@@ -173,6 +176,7 @@ interface DashboardSessionRow {
   flag_defensive_prob: string;
   flag_no_route_prob: string;
   evaluation_engine: EvaluationEngine;
+  participant_key: string | null;
   created_at: Date;
 }
 
@@ -198,6 +202,7 @@ export async function loadDashboardInputFromDatabase(now = new Date()): Promise<
               p.flag_defensive_prob,
               p.flag_no_route_prob,
               p.evaluation_engine,
+              p.participant_key,
               p.created_at
          FROM practice_sessions p
          JOIN scenarios s ON s.id = p.scenario_id
@@ -224,6 +229,7 @@ export async function loadDashboardInputFromDatabase(now = new Date()): Promise<
       defensiveToneProb: Number(row.flag_defensive_prob),
       noClearRouteProb: Number(row.flag_no_route_prob),
       evaluationEngine: row.evaluation_engine,
+      participantKey: row.participant_key,
       createdAt: toIso(row.created_at),
     };
   });

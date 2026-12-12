@@ -21,6 +21,8 @@ export interface SeedSessionRecord {
   noClearRouteProb: number;
   evaluationEngine: EvaluationEngine;
   feedback: CoachFeedback;
+  /** Clave anónima del participante demo: el mismo alias reaparece como hábito. */
+  participantKey: string;
 }
 
 export const SEED_ENTITIES: Entity[] = [
@@ -323,6 +325,24 @@ const TIER_SCRIPTS: Record<
   },
 };
 
+/**
+ * Reparto de participantes del seed, calibrado con el programa real
+ * (57 % asiste una sola vez, 28 % llega a 3+): 10 participantes con 1 práctica,
+ * 2 con 2 y 5 con 3 → 29 sesiones, 17 participantes, 59 % / 29 %.
+ */
+const SEED_PARTICIPANT_KEYS: string[] = [
+  ...Array.from({ length: 10 }, (_, i) => `seed:p${String(i + 1).padStart(2, "0")}`),
+  "seed:r01",
+  "seed:r01",
+  "seed:r02",
+  "seed:r02",
+  ...["c01", "c02", "c03", "c04", "c05"].flatMap((k) => [
+    `seed:${k}`,
+    `seed:${k}`,
+    `seed:${k}`,
+  ]),
+];
+
 export function buildSeedSessions(): SeedSessionRecord[] {
   return SESSION_BLUEPRINTS.map((bp, index) => {
     const entity = SEED_ENTITIES[bp.entityIdx];
@@ -355,6 +375,7 @@ export function buildSeedSessions(): SeedSessionRecord[] {
       defensiveToneProb: DEFENSIVE_PROB_BY_RAW[deescalation],
       noClearRouteProb: NO_ROUTE_PROB_BY_RAW[resolution],
       evaluationEngine: "mock" satisfies EvaluationEngine,
+      participantKey: SEED_PARTICIPANT_KEYS[index % SEED_PARTICIPANT_KEYS.length],
       feedback: script.feedback(entity.name),
     };
   });
