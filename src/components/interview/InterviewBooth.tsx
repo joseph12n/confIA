@@ -332,13 +332,28 @@ export function InterviewBooth() {
       });
 
       if (!res.ok) {
+        if (res.status === 400) {
+          const err = (await res.json().catch(() => null)) as {
+            error?: string;
+            issues?: { fieldErrors?: Record<string, string[]> };
+          } | null;
+          const detail =
+            err?.issues?.fieldErrors?.serverName?.[0] ??
+            err?.error ??
+            "Revisa los datos de la práctica.";
+          throw new Error(detail);
+        }
         throw new Error("No fue posible evaluar la sesión.");
       }
 
       const result = (await res.json()) as EvaluateResponse;
       setEvaluation(result);
-    } catch {
-      setErrorMessage("Ocurrió un error al ejecutar el Evaluador de Confianza.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al ejecutar el Evaluador de Confianza."
+      );
     } finally {
       setIsEvaluating(false);
     }
@@ -425,16 +440,23 @@ export function InterviewBooth() {
                 htmlFor="server-alias"
                 className="block text-xs font-semibold text-[#0F172A]"
               >
-                Alias del servidor (sin PII real)
+                Alias demo del servidor (sin PII real)
               </label>
               <input
                 id="server-alias"
                 type="text"
                 value={serverName}
                 onChange={(e) => setServerName(e.target.value)}
+                maxLength={80}
+                autoComplete="off"
+                aria-describedby="server-alias-hint"
                 placeholder="Camila Rojas — Red CADE"
                 className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
               />
+              <p id="server-alias-hint" className="mt-1 text-[11px] text-[#475569]">
+                Alias de demostración. No uses nombres reales, correos ni
+                números de documento.
+              </p>
             </div>
           </div>
         </div>
