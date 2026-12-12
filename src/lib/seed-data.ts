@@ -326,19 +326,21 @@ const TIER_SCRIPTS: Record<
 };
 
 /**
- * Reparto de participantes del seed, con la forma del programa real: la mayoría
- * asiste una sola vez (15), pocos repiten dos (2) y muy pocos llegan al umbral
- * de certificación de 3+ (2). Con 29 sesiones no se replica el 57 %/28 % de
- * 5.773 servidores, pero sí la forma: retorno escaso, no volumen.
+ * Reparto de participantes del seed, calibrado con el programa real
+ * (57 % asiste una sola vez, 28 % llega a 3+): 10 participantes con 1 práctica,
+ * 2 con 2 y 5 con 3 → 29 sesiones, 17 participantes, 59 % / 29 %.
  */
 const SEED_PARTICIPANT_KEYS: string[] = [
-  ...Array.from({ length: 15 }, (_, i) => `seed:p${String(i + 1).padStart(2, "0")}`),
+  ...Array.from({ length: 10 }, (_, i) => `seed:p${String(i + 1).padStart(2, "0")}`),
   "seed:r01",
   "seed:r01",
   "seed:r02",
   "seed:r02",
-  ...Array.from({ length: 5 }, () => "seed:c01"),
-  ...Array.from({ length: 5 }, () => "seed:c02"),
+  ...["c01", "c02", "c03", "c04", "c05"].flatMap((k) => [
+    `seed:${k}`,
+    `seed:${k}`,
+    `seed:${k}`,
+  ]),
 ];
 
 export function buildSeedSessions(): SeedSessionRecord[] {

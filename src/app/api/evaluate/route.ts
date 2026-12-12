@@ -34,6 +34,9 @@ const NO_STORE = { "Cache-Control": "no-store" };
  */
 const PARTICIPANT_COOKIE = "confia_pid";
 
+const PARTICIPANT_KEY_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function readParticipantKey(req: Request): string | null {
   const header = req.headers.get("cookie");
   if (!header) return null;
@@ -41,7 +44,9 @@ function readParticipantKey(req: Request): string | null {
     const [name, ...rest] = part.trim().split("=");
     if (name === PARTICIPANT_COOKIE) {
       const value = rest.join("=").trim();
-      return value.length > 0 ? value : null;
+      // Solo aceptamos un UUID propio: una cookie manipulada o un valor de
+      // otra forma (p. ej. `seed:c01`) ensuciaría el KPI de participantes.
+      return PARTICIPANT_KEY_RE.test(value) ? value : null;
     }
   }
   return null;
