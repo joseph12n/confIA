@@ -32,6 +32,26 @@ export const maxDuration = 30;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
+/**
+ * Cookie anónima de participante (issue #34): un UUID opaco que agrupa las
+ * prácticas del mismo navegador para medir hábito. Sin firma ni privilegios:
+ * conocerlo no da acceso a nada; solo permite que las métricas cuenten retorno.
+ */
+const PARTICIPANT_COOKIE = "confia_pid";
+
+function readParticipantKey(req: Request): string | null {
+  const header = req.headers.get("cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === PARTICIPANT_COOKIE) {
+      const value = rest.join("=").trim();
+      return value.length > 0 ? value : null;
+    }
+  }
+  return null;
+}
+
 type StorageSource = "database" | "mock";
 
 interface PracticeContext {
@@ -122,6 +142,8 @@ export async function POST(req: Request) {
   }
 
   const { entityId, scenarioId, serverName, transcript } = parsed.data;
+  const existingParticipantKey = readParticipantKey(req);
+  const participantKey = existingParticipantKey ?? crypto.randomUUID();
 
   try {
     const context = await resolvePracticeContext(scenarioId);
@@ -185,6 +207,7 @@ export async function POST(req: Request) {
       defensiveToneProb: evalResult.defensiveToneProb,
       noClearRouteProb: evalResult.noClearRouteProb,
       evaluationEngine: evalResult.engine,
+      participantKey,
     };
 
     // Persistencia: PostgreSQL si el escenario vive allí; si falla, no se pierde la
@@ -224,7 +247,19 @@ export async function POST(req: Request) {
       persistedIn,
     });
 
-    return NextResponse.json(payload, { headers: NO_STORE });
+    const response = NextResponse.json(payload, { headers: NO_STORE });
+    if (!existingParticipantKey) {
+      response.cookies.set({
+        name: PARTICIPANT_COOKIE,
+        value: participantKey,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+    }
+    return response;
   } catch (err) {
     console.error("[/api/evaluate] Error inesperado:", err);
     return NextResponse.json(

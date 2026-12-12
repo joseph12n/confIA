@@ -53,6 +53,11 @@ ALTER TABLE practice_sessions DROP CONSTRAINT IF EXISTS practice_sessions_evalua
 ALTER TABLE practice_sessions ADD CONSTRAINT practice_sessions_evaluation_engine_check
   CHECK (evaluation_engine IN ('gemini', 'mock')) NOT VALID;
 
+-- Identificador anónimo del navegador (cookie `confia_pid`): agrupa prácticas
+-- de la misma persona sin almacenar nombre, documento, correo ni teléfono (#34).
+ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS participant_key TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_id ON practice_sessions(entity_id);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_created_at ON practice_sessions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_created ON practice_sessions(entity_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_practice_sessions_participant_key ON practice_sessions(participant_key);

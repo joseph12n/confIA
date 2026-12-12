@@ -249,6 +249,16 @@ export const DashboardResponseSchema = z.object({
     alertRatePercent: z.number().min(0).max(100),
     /** Sesiones semilla de demostración incluidas en el total (opcional, retrocompatible). */
     demoSessions: z.number().int().nonnegative().optional(),
+    /** Participantes anónimos con al menos una práctica registrada (issue #34). */
+    participants: z.number().int().nonnegative(),
+    /** % de participantes con 3+ prácticas: umbral de certificación del programa. */
+    repeatRatePercent: z.number().min(0).max(100),
+    /** Distribución de participantes por cantidad de prácticas. */
+    sessionsDistribution: z.object({
+      one: z.number().int().nonnegative(),
+      two: z.number().int().nonnegative(),
+      threePlus: z.number().int().nonnegative(),
+    }),
   }),
   weeklyEvolution: z.array(WeeklyPointSchema),
   entityComparison: z.array(EntityComparisonSchema),

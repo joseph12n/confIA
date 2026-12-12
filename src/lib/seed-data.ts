@@ -21,6 +21,8 @@ export interface SeedSessionRecord {
   noClearRouteProb: number;
   evaluationEngine: EvaluationEngine;
   feedback: CoachFeedback;
+  /** Clave anónima del participante demo: el mismo alias reaparece como hábito. */
+  participantKey: string;
 }
 
 export const SEED_ENTITIES: Entity[] = [
@@ -355,6 +357,7 @@ export function buildSeedSessions(): SeedSessionRecord[] {
       defensiveToneProb: DEFENSIVE_PROB_BY_RAW[deescalation],
       noClearRouteProb: NO_ROUTE_PROB_BY_RAW[resolution],
       evaluationEngine: "mock" satisfies EvaluationEngine,
+      participantKey: `seed:${bp.serverName}`,
       feedback: script.feedback(entity.name),
     };
   });
