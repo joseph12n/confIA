@@ -1,0 +1,58 @@
+# CODEOWNERS — ConfIA
+#
+# Mapea cada área a sus dueños según docs/CONTEXTO-COLABORADORES.md.
+# Sirve para pedir revisores automáticamente; la aprobación y el merge siguen
+# siendo de Joseph (@joseph12n). En CODEOWNERS gana el último patrón que coincide.
+#
+# Si un archivo cambia de dueño, actualizá este archivo en el mismo PR.
+
+# Dueño por defecto
+*                                   @joseph12n
+
+# Contexto, documentación e infraestructura
+/docs/                              @joseph12n
+/AGENTS.md                          @joseph12n
+/README.md                          @joseph12n
+/Dockerfile                         @joseph12n
+/docker-compose.yml                 @joseph12n
+/.github/                           @joseph12n
+
+# Contratos compartidos y auth (issue #34: participant_key anónimo)
+/src/lib/schemas.ts                 @joseph12n
+/src/lib/auth.ts                    @joseph12n
+/src/lib/auth-store.ts              @joseph12n
+/src/lib/repository.ts              @joseph12n
+/src/app/api/auth/                  @joseph12n
+/src/app/login/                     @joseph12n @KevinSRDev
+
+# Vistas de Joseph y cabina de práctica
+/src/app/page.tsx                   @joseph12n
+/src/app/layout.tsx                 @joseph12n
+/src/app/globals.css                @joseph12n @KevinSRDev
+/src/components/RoleHeader.tsx      @joseph12n @KevinSRDev
+/src/components/interview/          @joseph12n @KevinSRDev
+
+# IA, prompts y Firecrawl (Juan Manuel)
+/src/lib/prompts.ts                 @TheJuanRojasR
+/src/lib/ai/gemini-client.ts        @TheJuanRojasR
+/src/lib/ai/citizen.ts              @TheJuanRojasR
+/src/lib/ai/scenario-gen.ts         @TheJuanRojasR
+/src/lib/ai/firecrawl.ts            @TheJuanRojasR
+/src/app/api/entities/              @TheJuanRojasR
+/src/app/api/chat/                  @TheJuanRojasR
+/src/app/api/scenarios/             @TheJuanRojasR
+/src/app/entidades/                 @TheJuanRojasR @KevinSRDev
+
+# Datos, evaluación y tablero de impacto (Juan Felipe)
+/src/lib/ai/evaluator.ts            @felipe97rg
+/src/lib/db.ts                      @felipe97rg
+/src/lib/scoring.ts                 @felipe97rg
+/src/lib/seed-data.ts               @felipe97rg
+/db/                                @felipe97rg
+/src/app/api/evaluate/              @felipe97rg
+/src/app/api/dashboard/             @felipe97rg
+/src/app/impacto/                   @felipe97rg @KevinSRDev
+/src/components/impact/             @felipe97rg @KevinSRDev
+
+# QA, smoke tests y matriz de pruebas (Kevin)
+/tests/                             @KevinSRDev
