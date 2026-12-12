@@ -325,6 +325,22 @@ const TIER_SCRIPTS: Record<
   },
 };
 
+/**
+ * Reparto de participantes del seed, con la forma del programa real: la mayoría
+ * asiste una sola vez (15), pocos repiten dos (2) y muy pocos llegan al umbral
+ * de certificación de 3+ (2). Con 29 sesiones no se replica el 57 %/28 % de
+ * 5.773 servidores, pero sí la forma: retorno escaso, no volumen.
+ */
+const SEED_PARTICIPANT_KEYS: string[] = [
+  ...Array.from({ length: 15 }, (_, i) => `seed:p${String(i + 1).padStart(2, "0")}`),
+  "seed:r01",
+  "seed:r01",
+  "seed:r02",
+  "seed:r02",
+  ...Array.from({ length: 5 }, () => "seed:c01"),
+  ...Array.from({ length: 5 }, () => "seed:c02"),
+];
+
 export function buildSeedSessions(): SeedSessionRecord[] {
   return SESSION_BLUEPRINTS.map((bp, index) => {
     const entity = SEED_ENTITIES[bp.entityIdx];
@@ -357,7 +373,7 @@ export function buildSeedSessions(): SeedSessionRecord[] {
       defensiveToneProb: DEFENSIVE_PROB_BY_RAW[deescalation],
       noClearRouteProb: NO_ROUTE_PROB_BY_RAW[resolution],
       evaluationEngine: "mock" satisfies EvaluationEngine,
-      participantKey: `seed:${bp.serverName}`,
+      participantKey: SEED_PARTICIPANT_KEYS[index % SEED_PARTICIPANT_KEYS.length],
       feedback: script.feedback(entity.name),
     };
   });
