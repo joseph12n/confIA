@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateCitizenTurn } from "@/lib/ai/citizen";
-import { getMockChatResponse, getMockStore } from "@/lib/mocks";
+import { resolvePracticeContext } from "@/lib/catalog";
+import { getMockChatResponse } from "@/lib/mocks";
 import { ChatRequestSchema, ChatResponseSchema } from "@/lib/schemas";
 
 export async function POST(req: Request) {
@@ -18,21 +19,19 @@ export async function POST(req: Request) {
       );
     }
 
-    const store = getMockStore();
-    const entity = store.entities.find((e) => e.id === parsed.data.entityId);
-    const scenario = store.scenarios.find(
-      (s) => s.id === parsed.data.scenarioId
+    const context = await resolvePracticeContext(
+      parsed.data.entityId,
+      parsed.data.scenarioId
     );
 
-    const aiReply =
-      entity && scenario
-        ? await generateCitizenTurn({
-            entityName: entity.name,
-            tramiteContext: scenario.tramiteContext,
-            citizenPersona: scenario.citizenPersona,
-            transcript: parsed.data.transcript,
-          })
-        : null;
+    const aiReply = context
+      ? await generateCitizenTurn({
+          entityName: context.entity.name,
+          tramiteContext: context.scenario.tramiteContext,
+          citizenPersona: context.scenario.citizenPersona,
+          transcript: parsed.data.transcript,
+        })
+      : null;
 
     const response = ChatResponseSchema.parse(
       aiReply ?? getMockChatResponse(parsed.data)
