@@ -47,6 +47,16 @@ export interface DashboardInput {
 }
 
 export const WEEK_LABELS = ["Semana 1", "Semana 2", "Semana 3", "Semana 4"] as const;
+
+/**
+ * Las sesiones semilla de `seed-data.ts` usan ids deterministas con este prefijo
+ * (`33333333-3333-4333-8333-3333333333NN`); así se distinguen de prácticas reales.
+ */
+const SEED_SESSION_ID_PREFIX = "33333333-3333-4333-8333-";
+
+export function isSeedSession(sessionId: string): boolean {
+  return sessionId.startsWith(SEED_SESSION_ID_PREFIX);
+}
 const WEEK_MS = 7 * 86_400_000;
 const COMPETENCY_KEYS: CompetencyKey[] = [
   "empathy",
@@ -158,6 +168,7 @@ export function buildDashboardResponse(input: DashboardInput): DashboardResponse
       activeEntities: entities.length,
       alertRatePercent:
         sessions.length === 0 ? 0 : Math.round((totalAlerts / sessions.length) * 100),
+      demoSessions: sessions.filter((s) => isSeedSession(s.id)).length,
     },
     weeklyEvolution,
     entityComparison,

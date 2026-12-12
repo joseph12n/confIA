@@ -234,6 +234,8 @@ export const DashboardResponseSchema = z.object({
     overallAverage: z.number().min(0).max(10),
     activeEntities: z.number().int().nonnegative(),
     alertRatePercent: z.number().min(0).max(100),
+    /** Sesiones semilla de demostración incluidas en el total (opcional, retrocompatible). */
+    demoSessions: z.number().int().nonnegative().optional(),
   }),
   weeklyEvolution: z.array(WeeklyPointSchema),
   entityComparison: z.array(EntityComparisonSchema),
