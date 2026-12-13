@@ -3,6 +3,11 @@
 
 Issue relacionada: Closes #
 
+<!-- Atribución: el merge es squash y la cuenta que mergea es compartida, así que
+     el commit final solo te acredita si dejas el trailer. Reemplazá nombre y email
+     por los de tu cuenta de GitHub (el email con el que firmás tus commits). -->
+Co-authored-by: Nombre Apellido <email@ejemplo.com>
+
 ## Archivos modificados
 - [ ] Solo archivos de mi propiedad (o coordinado en equipo)
 
