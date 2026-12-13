@@ -18,7 +18,11 @@ import {
 } from "lucide-react";
 import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { useSession } from "@/components/auth/use-session";
-import { BoothPresenceDock } from "@/components/interview/BoothPresenceDock";
+import {
+  BoothPresenceDock,
+  DesktopCameraPanel,
+  DesktopOrbPanel,
+} from "@/components/interview/BoothPresenceDock";
 import { BoothSidebar } from "@/components/interview/BoothSidebar";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
@@ -750,13 +754,23 @@ export function InterviewBooth() {
   };
 
   const viewportHeightClasses = user
-    ? "min-h-[calc(100dvh-9rem)] lg:h-[calc(100dvh-9.5rem)] lg:max-h-[calc(100dvh-9.5rem)]"
-    : "min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.75rem)] lg:max-h-[calc(100dvh-4.75rem)]";
+    ? "h-[calc(100dvh-6.75rem)] max-h-[calc(100dvh-6.75rem)] lg:h-[calc(100dvh-9.25rem)] lg:max-h-[calc(100dvh-9.25rem)]"
+    : "h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] lg:h-[calc(100dvh-4.5rem)] lg:max-h-[calc(100dvh-4.5rem)]";
+
+  const presenceProps = {
+    orbState,
+    feedbackTone: turnFeedback.tone,
+    feedbackCue: turnFeedback.cue,
+    handsFreeActive,
+    isListening: voice.isListening,
+    micLevel: voice.micLevel,
+    statusText: voice.voiceStatusMessage ?? ORB_STATUS[orbState],
+  };
 
   return (
     <div
       className={cn(
-        "flex min-h-0 w-full flex-1 flex-col overflow-x-hidden lg:flex-row lg:overflow-hidden",
+        "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden lg:flex-row",
         viewportHeightClasses
       )}
     >
@@ -767,6 +781,7 @@ export function InterviewBooth() {
         isMobileOpen={isMobileDrawerOpen}
         onMobileClose={() => setIsMobileDrawerOpen(false)}
         width={SIDEBAR_WIDTH}
+        overlayDesktop
         mobileChildren={
           <BoothSidebar
             {...sidebarProps}
@@ -937,37 +952,42 @@ export function InterviewBooth() {
           </div>
         ) : null}
 
-        {/* Columna central de conversación (máx 760 px) + cámara en vivo opcional */}
-        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
-          <BoothPresenceDock
-            orbState={orbState}
-            feedbackTone={turnFeedback.tone}
-            feedbackCue={turnFeedback.cue}
-            isCompact={transcript.length >= 2}
-            isDesktop={isDesktop}
-            handsFreeActive={handsFreeActive}
-            isListening={voice.isListening}
-            micLevel={voice.micLevel}
-            statusText={voice.voiceStatusMessage ?? ORB_STATUS[orbState]}
-            camera={camera}
-          />
+        {/* Escenario de 3 columnas en escritorio (Orbe | Chat | Cámara) o columna única fija en móvil */}
+        <div
+          className={cn(
+            "mx-auto flex min-h-0 w-full flex-1",
+            isDesktop
+              ? "max-w-[1400px] items-stretch gap-5 px-6 py-3"
+              : "max-w-4xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3"
+          )}
+        >
+          {isDesktop ? <DesktopOrbPanel {...presenceProps} /> : null}
 
-          {entityRoadmap.allCompleted ? (
-            <Alert tone="positive" className="shrink-0">
-              Completaste los {entityRoadmap.totalCount} niveles de{" "}
-              {activeEntityName ?? "esta entidad"} con ≥ {PASSING_SCORE.toFixed(1)}/10. Abre el panel izquierdo para cambiar de entidad o practicar un caso nuevo.
-            </Alert>
-          ) : null}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-3">
+            {isDesktop ? null : (
+              <BoothPresenceDock
+                {...presenceProps}
+                isDesktop={isDesktop}
+                camera={camera}
+              />
+            )}
 
-          {/* Subtítulos del ciudadano y respuestas del servidor */}
-          <div
-            ref={chatLogRef}
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions text"
-            aria-label="Transcripción de la práctica"
-            className="min-h-[220px] flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-3.5 shadow-card backdrop-blur-sm sm:min-h-0 sm:p-5"
-          >
+            {entityRoadmap.allCompleted ? (
+              <Alert tone="positive" className="shrink-0">
+                Completaste los {entityRoadmap.totalCount} niveles de{" "}
+                {activeEntityName ?? "esta entidad"} con ≥ {PASSING_SCORE.toFixed(1)}/10. Abre el panel izquierdo para cambiar de entidad o practicar un caso nuevo.
+              </Alert>
+            ) : null}
+
+            {/* Subtítulos del ciudadano y respuestas del servidor */}
+            <div
+              ref={chatLogRef}
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions text"
+              aria-label="Transcripción de la práctica"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-3.5 shadow-card backdrop-blur-sm sm:p-5"
+            >
             {transcript.map((turn, index) => {
               const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);
               const isServer = turn.role === "server";
@@ -1122,25 +1142,28 @@ export function InterviewBooth() {
                 className="order-first min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-interactive focus:outline-none disabled:bg-canvas-subtle sm:order-none sm:w-auto sm:flex-1"
               />
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                disabled={
-                  serverTurnsCount >= MAX_SERVER_TURNS ||
-                  isSendingTurn ||
-                  voice.isListening ||
-                  voice.isTranscribing ||
-                  inputText.trim().length === 0
-                }
-                leadingIcon={
-                  <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                }
-              >
-                Enviar
-              </Button>
-            </div>
-          </form>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={
+                    serverTurnsCount >= MAX_SERVER_TURNS ||
+                    isSendingTurn ||
+                    voice.isListening ||
+                    voice.isTranscribing ||
+                    inputText.trim().length === 0
+                  }
+                  leadingIcon={
+                    <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  }
+                >
+                  Enviar
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          {isDesktop ? <DesktopCameraPanel camera={camera} /> : null}
         </div>
       </section>
 

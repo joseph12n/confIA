@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Video, VideoOff } from "lucide-react";
 import {
   ParticleOrb,
   type OrbFeedbackTone,
@@ -33,28 +33,19 @@ const FEEDBACK_BADGE: Record<
   },
 };
 
-interface BoothPresenceDockProps {
+export interface PresencePanelBaseProps {
   readonly orbState: OrbState;
   readonly feedbackTone?: OrbFeedbackTone;
   readonly feedbackCue?: string | null;
-  readonly isCompact: boolean;
-  readonly isDesktop: boolean;
   readonly handsFreeActive: boolean;
   readonly isListening: boolean;
   readonly micLevel: number;
   readonly statusText: string;
-  readonly camera: UseLiveCameraResult;
 }
 
-function resolveOrbSize(
-  isDesktop: boolean,
-  isCompact: boolean,
-  isCameraOn: boolean
-): number {
-  if (!isDesktop) {
-    return isCameraOn ? 42 : 52;
-  }
-  return isCompact ? 52 : 80;
+interface BoothPresenceDockProps extends PresencePanelBaseProps {
+  readonly isDesktop: boolean;
+  readonly camera: UseLiveCameraResult;
 }
 
 function VoiceMeterBars({ micLevel }: Readonly<{ micLevel: number }>) {
@@ -169,6 +160,202 @@ function PresenceStatusBlock({
   );
 }
 
+function resolveDisplayStatus(
+  statusText: string,
+  feedbackTone: OrbFeedbackTone,
+  feedbackCue: string | null,
+  isListening: boolean
+): string {
+  return feedbackCue && feedbackTone !== "neutral" && !isListening
+    ? feedbackCue
+    : statusText;
+}
+
+/**
+ * Tarjeta lateral izquierda para escritorio (>= lg): muestra el orbe grande (164px)
+ * con el semáforo de asertividad en tiempo real y el nivel del micrófono.
+ */
+export function DesktopOrbPanel({
+  orbState,
+  feedbackTone = "neutral",
+  feedbackCue = null,
+  handsFreeActive,
+  isListening,
+  micLevel,
+  statusText,
+}: PresencePanelBaseProps) {
+  const displayStatus = resolveDisplayStatus(
+    statusText,
+    feedbackTone,
+    feedbackCue,
+    isListening
+  );
+
+  return (
+    <aside
+      aria-label="Indicador de voz y asertividad"
+      className="glass-surface hidden w-64 shrink-0 flex-col items-center justify-between gap-4 rounded-2xl p-5 shadow-raised lg:flex xl:w-72"
+    >
+      <div className="flex w-full items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-interactive">
+          Pulso en vivo
+        </p>
+        <FeedbackTonePill tone={feedbackTone} cue={feedbackCue} />
+      </div>
+
+      <div className="flex flex-1 flex-col items-center justify-center gap-4">
+        <ParticleOrb
+          state={orbState}
+          feedbackTone={feedbackTone}
+          size={164}
+        />
+        <PresenceStatusBlock
+          isListening={isListening}
+          handsFreeActive={handsFreeActive}
+          feedbackTone={feedbackTone}
+          feedbackCue={feedbackCue}
+          displayStatus={displayStatus}
+          micLevel={micLevel}
+          centered
+        />
+      </div>
+
+      <div className="w-full rounded-sm border border-line bg-surface/75 px-3 py-2 text-[11px] leading-snug text-muted">
+        <span className="font-semibold text-ink">Semáforo:</span>{" "}
+        verde asertiva · amarillo parcial · rojo fricción.
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * Tarjeta lateral derecha para escritorio (>= lg): vista de cámara grande y lectura
+ * en vivo de postura/gesticulación (Ley 1581: sin grabación).
+ */
+export function DesktopCameraPanel({
+  camera,
+}: Readonly<{ camera: UseLiveCameraResult }>) {
+  const gestureTitle = camera.isAnalyzingGesture
+    ? "Leyendo postura…"
+    : camera.lastGesture?.expressionLabel ?? "Observando postura y mirada";
+
+  return (
+    <aside
+      aria-label="Cámara en vivo y presencia no verbal"
+      className="glass-surface hidden w-72 shrink-0 flex-col justify-between gap-4 rounded-2xl p-5 shadow-raised lg:flex xl:w-80"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-interactive">
+          Cámara en vivo
+        </p>
+        {camera.isCameraOn ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-bg px-2.5 py-0.5 text-[11px] font-semibold text-positive">
+            <span className="voice-pulse-dot h-2 w-2 rounded-full bg-positive" />
+            Sin grabación
+          </span>
+        ) : (
+          <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-medium text-muted">
+            Opcional
+          </span>
+        )}
+      </div>
+
+      {camera.isCameraOn ? (
+        <div className="flex flex-1 flex-col justify-between gap-3">
+          <div className="flex flex-col gap-3">
+            <video
+              ref={camera.setVideoRef}
+              muted
+              playsInline
+              autoPlay
+              className="aspect-[4/3] w-full -scale-x-100 rounded-md bg-ink object-cover shadow-card"
+            />
+            <div className="rounded-sm bg-surface/80 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-ink">{gestureTitle}</p>
+                <span className="tabular-nums text-[11px] text-muted">
+                  {camera.samplesCount} lecturas
+                </span>
+              </div>
+              {camera.lastGesture?.observation ? (
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  {camera.lastGesture.observation}
+                </p>
+              ) : (
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Mantén contacto visual frontal mientras atiendes al ciudadano.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              fullWidth
+              disabled={camera.isAnalyzingGesture}
+              onClick={() => void camera.analyzeCurrentMoment()}
+              leadingIcon={
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    camera.isAnalyzingGesture ? "animate-spin" : ""
+                  )}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              }
+            >
+              Leer gesto ahora
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              fullWidth
+              onClick={camera.stopCamera}
+              leadingIcon={
+                <VideoOff className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              }
+            >
+              Desactivar cámara
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <Video className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold text-ink">
+              Evalúa tu presencia en ventanilla
+            </p>
+            <p className="text-xs leading-relaxed text-muted">
+              Analiza postura, mirada y calma en directo sin grabar ni almacenar video (Ley 1581).
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            fullWidth
+            disabled={!camera.cameraSupported}
+            onClick={() => void camera.toggleCamera()}
+            leadingIcon={
+              <Video className="h-4 w-4 text-primary" strokeWidth={1.5} aria-hidden="true" />
+            }
+          >
+            Activar cámara
+          </Button>
+        </div>
+      )}
+    </aside>
+  );
+}
+
 function CompactCameraInline({
   camera,
 }: Readonly<{ camera: UseLiveCameraResult }>) {
@@ -183,9 +370,9 @@ function CompactCameraInline({
         muted
         playsInline
         autoPlay
-        className="h-11 w-14 shrink-0 -scale-x-100 rounded-lg bg-ink object-cover sm:h-12 sm:w-16 sm:rounded-xs"
+        className="h-14 w-20 shrink-0 -scale-x-100 rounded-lg bg-ink object-cover"
       />
-      <div className="hidden max-w-[150px] md:block">
+      <div className="hidden max-w-[140px] sm:block">
         <p className="truncate text-xs font-semibold text-ink">{gestureLabel}</p>
         {camera.lastGesture?.observation ? (
           <p className="truncate text-[11px] text-muted">
@@ -202,39 +389,49 @@ function CompactCameraInline({
           onClick={() => void camera.analyzeCurrentMoment()}
           icon={
             <RefreshCw
-              className={cn("h-4 w-4", camera.isAnalyzingGesture ? "animate-spin" : "")}
+              className={cn(
+                "h-4 w-4",
+                camera.isAnalyzingGesture ? "animate-spin" : ""
+              )}
               strokeWidth={1.5}
               aria-hidden="true"
             />
           }
         />
       </span>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="hidden sm:inline-flex"
-        disabled={camera.isAnalyzingGesture}
-        onClick={() => void camera.analyzeCurrentMoment()}
-        leadingIcon={
-          <RefreshCw
-            className={cn("h-3.5 w-3.5", camera.isAnalyzingGesture ? "animate-spin" : "")}
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-        }
-      >
-        Leer gesto
-      </Button>
+      <span className="hidden sm:inline-flex">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={camera.isAnalyzingGesture}
+          onClick={() => void camera.analyzeCurrentMoment()}
+          leadingIcon={
+            <RefreshCw
+              className={cn(
+                "h-3.5 w-3.5",
+                camera.isAnalyzingGesture ? "animate-spin" : ""
+              )}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          }
+        >
+          Leer gesto
+        </Button>
+      </span>
     </div>
   );
 }
 
+/**
+ * Barra superior compacta fija para móvil/tablet (< lg). En escritorio se renderizan
+ * las tarjetas laterales grandes (`DesktopOrbPanel` y `DesktopCameraPanel`).
+ */
 export function BoothPresenceDock({
   orbState,
   feedbackTone = "neutral",
   feedbackCue = null,
-  isCompact,
   isDesktop,
   handsFreeActive,
   isListening,
@@ -242,46 +439,25 @@ export function BoothPresenceDock({
   statusText,
   camera,
 }: BoothPresenceDockProps) {
-  const displayStatus =
-    feedbackCue && feedbackTone !== "neutral" && !isListening
-      ? feedbackCue
-      : statusText;
-
-  const useCompactLayout = isCompact || !isDesktop;
-  const orbSize = resolveOrbSize(isDesktop, isCompact, camera.isCameraOn);
-
-  if (useCompactLayout) {
-    return (
-      <div className="glass-surface flex shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 shadow-card sm:gap-3 sm:px-3.5 sm:py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          <ParticleOrb
-            state={orbState}
-            feedbackTone={feedbackTone}
-            size={orbSize}
-            className="shrink-0"
-          />
-          <PresenceStatusBlock
-            isListening={isListening}
-            handsFreeActive={handsFreeActive}
-            feedbackTone={feedbackTone}
-            feedbackCue={feedbackCue}
-            displayStatus={displayStatus}
-            micLevel={micLevel}
-          />
-        </div>
-
-        {camera.isCameraOn ? <CompactCameraInline camera={camera} /> : null}
-      </div>
-    );
+  if (isDesktop) {
+    return null;
   }
 
+  const displayStatus = resolveDisplayStatus(
+    statusText,
+    feedbackTone,
+    feedbackCue,
+    isListening
+  );
+
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-center gap-4 sm:gap-6">
-      <div className="flex flex-col items-center gap-1">
+    <div className="glass-surface flex shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 shadow-card sm:gap-3 sm:px-3.5 sm:py-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <ParticleOrb
           state={orbState}
           feedbackTone={feedbackTone}
-          size={orbSize}
+          size={50}
+          className="shrink-0"
         />
         <PresenceStatusBlock
           isListening={isListening}
@@ -290,50 +466,10 @@ export function BoothPresenceDock({
           feedbackCue={feedbackCue}
           displayStatus={displayStatus}
           micLevel={micLevel}
-          centered
         />
       </div>
 
-      {camera.isCameraOn ? (
-        <div className="glass-surface flex items-center gap-3 rounded-md p-2.5 shadow-card">
-          <video
-            ref={camera.setVideoRef}
-            muted
-            playsInline
-            autoPlay
-            className="h-20 w-28 -scale-x-100 rounded-xs bg-ink object-cover"
-          />
-          <div className="max-w-[210px]">
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-positive">
-              En vivo · sin grabación
-            </p>
-            <p className="mt-0.5 text-xs font-semibold text-ink">
-              {camera.isAnalyzingGesture
-                ? "Leyendo postura…"
-                : camera.lastGesture?.expressionLabel ??
-                  "Observando postura y mirada"}
-            </p>
-            {camera.lastGesture?.observation ? (
-              <p className="mt-0.5 text-[11px] leading-snug text-muted">
-                {camera.lastGesture.observation}
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="mt-1.5"
-              disabled={camera.isAnalyzingGesture}
-              onClick={() => void camera.analyzeCurrentMoment()}
-              leadingIcon={
-                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              }
-            >
-              Leer gesto
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      {camera.isCameraOn ? <CompactCameraInline camera={camera} /> : null}
     </div>
   );
 }
