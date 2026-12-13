@@ -1,8 +1,25 @@
 allowBuilds:
+  # Solo se instala el binario de la plataforma que corre el comando, pero la
+  # lista completa mantiene el `pnpm install --frozen-lockfile` verde en CI
+  # (Linux), macOS y Windows.
+  "@embedded-postgres/darwin-arm64": true
+  "@embedded-postgres/darwin-x64": true
+  "@embedded-postgres/linux-arm": true
+  "@embedded-postgres/linux-arm64": true
+  "@embedded-postgres/linux-ia32": true
+  "@embedded-postgres/linux-ppc64": true
+  "@embedded-postgres/linux-x64": true
   "@embedded-postgres/windows-x64": true
   esbuild: true
 onlyBuiltDependencies:
-  - esbuild
+  - "@embedded-postgres/darwin-arm64"
+  - "@embedded-postgres/darwin-x64"
+  - "@embedded-postgres/linux-arm"
+  - "@embedded-postgres/linux-arm64"
+  - "@embedded-postgres/linux-ia32"
+  - "@embedded-postgres/linux-ppc64"
+  - "@embedded-postgres/linux-x64"
   - "@embedded-postgres/windows-x64"
+  - esbuild
   - sharp
   - unrs-resolver
