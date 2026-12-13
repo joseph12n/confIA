@@ -1,3 +1,4 @@
+import roadmapMetaRows from "@/lib/roadmap-meta.json";
 import type { RoadmapSummary, Scenario, ScenarioProgressEntry } from "@/lib/schemas";
 import { MAX_SCORE, PASSING_SCORE } from "@/lib/scoring";
 
@@ -15,45 +16,9 @@ export const POINTS_ATTEMPT = 10;
 
 const SEED_ID_PREFIX = "22222222-2222-4222-8222-22222222";
 
-const ROADMAP_META_ROWS: ReadonlyArray<
+const ROADMAP_META_ROWS = roadmapMetaRows as unknown as ReadonlyArray<
   readonly [suffix: string, order: number, stageLabel: string, channel: RoadmapChannel]
-> = [
-  // Red CADE (SuperCADE) — Niveles 1..10
-  ["2201", 1, "Trato preferencial", "Presencial"],
-  ["2202", 2, "Enfoque diferencial", "Presencial"],
-  ["2208", 3, "Canal telefónico / SDQS", "Telefónico"],
-  ["2209", 4, "Alta tensión P2.9", "Presencial"],
-  ["2213", 5, "Cuidado y género", "Presencial"],
-  ["2214", 6, "Lenguaje claro catastral", "Presencial"],
-  ["2215", 7, "Resolución virtual SEP", "Virtual"],
-  ["2216", 8, "Acceso sin brecha digital", "Presencial"],
-  ["2217", 9, "Relevo respetuoso", "Presencial"],
-  ["2218", 10, "Integrador interseccional P2.9", "Presencial"],
-
-  // Alcaldías Locales — Niveles 1..10
-  ["2204", 1, "Ruta sin ping-pong", "Presencial"],
-  ["2207", 2, "Enfoque territorial / étnico", "Presencial"],
-  ["2203", 3, "Crisis Ley 1755", "Presencial"],
-  ["2210", 4, "Canal virtual vencido", "Virtual"],
-  ["2219", 5, "Ajuste razonable físico", "Presencial"],
-  ["2220", 6, "Traducción jurídica clara", "Presencial"],
-  ["2221", 7, "Urgencia telefónica SEP", "Telefónico"],
-  ["2222", 8, "Inclusión sin internet", "Presencial"],
-  ["2223", 9, "Contención y reapertura", "Presencial"],
-  ["2224", 10, "Integrador territorial P2.9", "Presencial"],
-
-  // Secretaría Distrital del Hábitat — Niveles 1..10
-  ["2205", 1, "Lenguaje claro", "Presencial"],
-  ["2206", 2, "Contención territorial", "Presencial"],
-  ["2211", 3, "Arriendo solidario virtual", "Virtual"],
-  ["2212", 4, "Reclamo documental crítico", "Presencial"],
-  ["2225", 5, "Ajuste auditivo y escrito", "Presencial"],
-  ["2226", 6, "Cierre financiero sencillo", "Presencial"],
-  ["2227", 7, "Seguimiento telefónico SEP", "Telefónico"],
-  ["2228", 8, "Titulación presencial P2.7", "Presencial"],
-  ["2229", 9, "Contención en feria masiva", "Presencial"],
-  ["2230", 10, "Integrador cierre P2.9", "Presencial"],
-];
+>;
 
 export const SCENARIO_ROADMAP_META: Record<string, ScenarioRoadmapMeta> = Object.fromEntries(
   ROADMAP_META_ROWS.map(([suffix, order, stageLabel, channel]) => [
