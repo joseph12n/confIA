@@ -31,6 +31,7 @@ import type {
   ScenarioDraft,
 } from "@/lib/schemas";
 import { useSession } from "@/components/auth/use-session";
+import { validateProtocolText } from "@/lib/text-validation";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 
 const GENERATE_ERROR_FALLBACK = "No se pudo generar el borrador.";
@@ -162,6 +163,15 @@ export default function EntidadesPage() {
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedEntityId || isGenerating) return;
+
+    if (sourceType === "text") {
+      const check = validateProtocolText(rawText);
+      if (!check.valid) {
+        setErrorMessage(check.reason);
+        setPublishedScenario(null);
+        return;
+      }
+    }
 
     setIsGenerating(true);
     setErrorMessage(null);
@@ -352,7 +362,7 @@ export default function EntidadesPage() {
             <Field
               id="raw-protocol-text"
               label="Pega el protocolo o lineamiento del trámite"
-              hint="Mínimo 30 caracteres."
+              hint="Mínimo 30 caracteres con palabras reales sobre el trámite o caso ciudadano."
             >
               <textarea
                 id="raw-protocol-text"
