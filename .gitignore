@@ -27,3 +27,7 @@ docs/*.finalize-summary.json
 docs/*.browser-check.json
 docs/*.deliver.json
 docs/*.check.json
+
+# Aprovisionamiento de usuarios (#52): nunca commitear documentos ni contraseñas
+db/users.input*.json
+db/users.output*.json
