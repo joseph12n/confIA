@@ -45,9 +45,14 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright-core";
 
-const BASE_URL = (process.env.BASE_URL ?? "https://confia-govtech.vercel.app").replace(
-  /\/+$/,
-  ""
+function trimTrailingSlashes(value) {
+  let result = value;
+  while (result.endsWith("/")) result = result.slice(0, -1);
+  return result;
+}
+
+const BASE_URL = trimTrailingSlashes(
+  process.env.BASE_URL ?? "https://confia-govtech.vercel.app"
 );
 const ARTIFACTS_DIR = path.resolve(
   process.env.REHEARSAL_ARTIFACTS_DIR ?? "artifacts/rehearsal"
@@ -134,7 +139,8 @@ function describe(error) {
 function signal(name, ok, detail = null) {
   signals.push({ señal: name, presente: Boolean(ok), detalle: detail });
   if (!ok) {
-    console.warn(`  [SEÑAL AUSENTE] ${name}${detail ? ` — ${detail}` : ""}`);
+    const suffix = detail ? ` — ${detail}` : "";
+    console.warn(`  [SEÑAL AUSENTE] ${name}${suffix}`);
   }
   return ok;
 }
@@ -494,7 +500,8 @@ async function act1(browser) {
     );
     const payload = await response.json().catch(() => null);
     ids.scenarioId = payload?.scenario?.id ?? null;
-    ids.scenarioPersistedIn = payload?.persistedIn ?? null;
+    const persistedIn = payload?.persistedIn ?? null;
+    ids.scenarioPersistedIn = persistedIn;
     assert.ok(ids.scenarioId, "la respuesta de publicación no trae el id del escenario");
 
     const confirmation = page.getByText(
@@ -509,9 +516,9 @@ async function act1(browser) {
       confirmationText.length > 0,
       confirmationText
     );
-    if (ids.scenarioPersistedIn !== "database") {
+    if (persistedIn && persistedIn !== "database") {
       deployNotes.push(
-        `Acto 1: el escenario quedó "${ids.scenarioPersistedIn}" y no en la base (persistedIn).`
+        `Acto 1: el escenario quedó "${persistedIn}" y no en la base (persistedIn).`
       );
     }
 
@@ -895,7 +902,8 @@ async function main() {
       reasons.push(`Paso fallido: ${entry.name} — ${entry.error}`);
     }
     for (const entry of signals.filter((item) => !item.presente)) {
-      reasons.push(`Señal ausente: ${entry.señal}${entry.detalle ? ` (${entry.detalle})` : ""}`);
+      const detail = entry.detalle ? ` (${entry.detalle})` : "";
+      reasons.push(`Señal ausente: ${entry.señal}${detail}`);
     }
   } else if (actsOverBudget.length > 0 || sumActs > SUM_ACT_BUDGET) {
     verdict = "LENTO";
@@ -984,10 +992,13 @@ async function main() {
     }
   }
 
-  process.exitCode = verdict === "PASA" ? 0 : verdict === "LENTO" ? 1 : 2;
+  const exitCodes = { PASA: 0, LENTO: 1, "NO PASA": 2 };
+  process.exitCode = exitCodes[verdict] ?? 2;
 }
 
-main().catch((error) => {
+try {
+  await main();
+} catch (error) {
   console.error(error);
   process.exit(2);
-});
+}
