@@ -63,7 +63,9 @@ const SessionContext = createContext<UseSessionResult | null>(null);
  * Una sola lectura de `/api/auth/me` para todo el árbol: el header, el panel
  * personal y cualquier vista comparten la misma sesión y se refrescan juntos.
  */
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const isActiveRef = useRef<boolean>(true);

@@ -259,10 +259,10 @@ export default function LoginPage() {
             </h2>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-[#475569]">
-            Un clic por rol. Son cuentas reales de la base: entran por el mismo
-            <code className="mx-1 rounded bg-white px-1 py-0.5 text-[10px]">
+            Un clic por rol. Son cuentas reales de la base: entran por el mismo{" "}
+            <code className="rounded bg-white px-1 py-0.5 text-[10px]">
               /api/auth/login
-            </code>
+            </code>{" "}
             y cada rol ve solo su vista.
           </p>
 

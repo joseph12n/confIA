@@ -15,7 +15,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * mismo endpoint real** (`POST /api/auth/login`), sin credenciales literales en
  * el bundle. Requiere `DEMO_ACCOUNTS=1` y nunca responde en producción.
  */
-export async function GET() {
+export function GET() {
   const isEnabled =
     process.env.DEMO_ACCOUNTS === "1" && process.env.NODE_ENV !== "production";
   const password = process.env.DEMO_USER_PASSWORD?.trim() ?? "";

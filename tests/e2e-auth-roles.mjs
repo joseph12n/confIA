@@ -105,7 +105,7 @@ async function waitForHydration(page) {
 async function apiStatus(page, pathname, init) {
   return page.evaluate(
     async ({ pathname, init }) => {
-      const response = await fetch(pathname, { cache: "no-store", ...(init ?? {}) });
+      const response = await fetch(pathname, { cache: "no-store", ...init });
       let body = null;
       try {
         body = await response.json();

@@ -19,8 +19,15 @@ loadEnv();
 const dataDir = path.resolve(process.env.DEV_DB_DIR ?? ".dev-db/postgres");
 const port = Number(process.env.DEV_DB_PORT ?? 5432);
 const user = process.env.DEV_DB_USER ?? "confia";
-const password = process.env.POSTGRES_PASSWORD ?? "confia-local-dev";
 const database = process.env.DEV_DB_NAME ?? "confia";
+
+// Sin contraseña por defecto: el secreto vive en .env.local, nunca en el código.
+const password = process.env.POSTGRES_PASSWORD?.trim() ?? "";
+if (password.length === 0) {
+  throw new Error(
+    "Define POSTGRES_PASSWORD en .env.local (ver .env.example) antes de arrancar el clúster local."
+  );
+}
 
 mkdirSync(path.dirname(dataDir), { recursive: true });
 

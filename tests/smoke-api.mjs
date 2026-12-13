@@ -39,39 +39,49 @@ async function requestJson(path, options = {}) {
   return { status: res.status, headers: res.headers, json };
 }
 
+/**
+ * ¿Está encendido el login? Un 503 en el probe significa que faltan
+ * JWT_SECRET/AUTH_PEPPER y que las rutas de escritura siguen abiertas como
+ * antes de #52 (modo demo anónimo). Con credenciales, inicia sesión.
+ */
+async function bootstrapAuth() {
+  const probe = await requestJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({
+      document: "000000",
+      password: ["probe", Date.now()].join("-"),
+    }),
+  });
+
+  if (probe.status === 503) {
+    return { canWriteFactory: true, smokeUser: null };
+  }
+
+  const credentials = {
+    document: process.env.SMOKE_DOCUMENT || "99887766",
+    password: process.env.SMOKE_PASSWORD,
+  };
+
+  if (!credentials.password) {
+    console.log(
+      "  [INFO] login activo sin SMOKE_PASSWORD: se verificará el 401/403 de las rutas de escritura."
+    );
+    return { canWriteFactory: false, smokeUser: null };
+  }
+
+  const loginRes = await requestJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(credentials),
+  });
+  assert(loginRes.status === 200, `POST /api/auth/login -> HTTP ${loginRes.status}`);
+  console.log("  [OK] POST /api/auth/login");
+  return { canWriteFactory: true, smokeUser: loginRes.json };
+}
+
 async function main() {
   console.log(`Ejecutando smoke tests contra ${BASE_URL}...`);
 
-  // 0. ¿Está encendido el login? Un 503 en el probe significa que no hay
-  // JWT_SECRET/AUTH_PEPPER y que, por tanto, las rutas de escritura siguen
-  // abiertas como antes de #52 (modo demo anónimo).
-  const probe = await requestJson("/api/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ document: "000000", password: "probe-invalido" }),
-  });
-  const authConfigured = probe.status !== 503;
-  let smokeUser = null;
-
-  if (authConfigured) {
-    if (!process.env.SMOKE_PASSWORD) {
-      console.log(
-        "  [INFO] login activo sin SMOKE_PASSWORD: se verificará el 401/403 de las rutas de escritura."
-      );
-    } else {
-      const loginRes = await requestJson("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({
-          document: process.env.SMOKE_DOCUMENT || "99887766",
-          password: process.env.SMOKE_PASSWORD,
-        }),
-      });
-      assert(loginRes.status === 200, `POST /api/auth/login -> HTTP ${loginRes.status}`);
-      smokeUser = loginRes.json;
-      console.log(`  [OK] POST /api/auth/login (${smokeUser.role})`);
-    }
-  }
-
-  const canWriteFactory = !authConfigured || Boolean(smokeUser);
+  const { canWriteFactory, smokeUser } = await bootstrapAuth();
 
   // 1. GET /api/entities
   const entitiesRes = await requestJson("/api/entities");
