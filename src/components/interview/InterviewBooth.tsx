@@ -33,7 +33,10 @@ import type {
   OrbState,
 } from "@/components/interview/ParticleOrb";
 import { useLiveCamera } from "@/components/interview/useLiveCamera";
-import { useVoiceBooth } from "@/components/interview/useVoiceBooth";
+import {
+  useVoiceBooth,
+  type SpeakCitizenOptions,
+} from "@/components/interview/useVoiceBooth";
 import {
   Alert,
   Badge,
@@ -137,6 +140,7 @@ export function InterviewBooth() {
   const handsFreeTimerRef = useRef<number | null>(null);
   const pendingNonVerbalRef = useRef<NonVerbalAction | null>(null);
   const pendingPauseRef = useRef<boolean>(false);
+  const activeScenarioPersonaRef = useRef<string | undefined>(undefined);
 
   transcriptRef.current = transcript;
   selectedEntityIdRef.current = selectedEntityId;
@@ -161,7 +165,13 @@ export function InterviewBooth() {
   const isCameraOnRef = useRef(camera.isCameraOn);
   isCameraOnRef.current = camera.isCameraOn;
 
-  const speakRef = useRef<(text: string, onDone?: () => void) => void>(() => {});
+  const speakRef = useRef<
+    (
+      text: string,
+      onDone?: () => void,
+      options?: SpeakCitizenOptions
+    ) => void
+  >(() => {});
   const startListeningRef = useRef<() => Promise<void>>(async () => {});
   // AGENTS §4.7: el envío de un turno (formulario o dictado) corta la locución.
   const cancelSpeechRef = useRef<() => void>(() => {});
@@ -291,22 +301,29 @@ export function InterviewBooth() {
         stopHandsFree();
       }
 
-      speakRef.current(data.reply, () => {
-        if (
-          handsFreeActiveRef.current &&
-          updatedServerTurns < MAX_SERVER_TURNS &&
-          !data.shouldWrapUp &&
-          !showPausePanelRef.current &&
-          !isEvaluatingRef.current
-        ) {
-          clearHandsFreeTimer();
-          handsFreeTimerRef.current = window.setTimeout(() => {
-            if (handsFreeActiveRef.current && !showPausePanelRef.current) {
-              void startListeningRef.current();
-            }
-          }, 380);
+      speakRef.current(
+        data.reply,
+        () => {
+          if (
+            handsFreeActiveRef.current &&
+            updatedServerTurns < MAX_SERVER_TURNS &&
+            !data.shouldWrapUp &&
+            !showPausePanelRef.current &&
+            !isEvaluatingRef.current
+          ) {
+            clearHandsFreeTimer();
+            handsFreeTimerRef.current = window.setTimeout(() => {
+              if (handsFreeActiveRef.current && !showPausePanelRef.current) {
+                void startListeningRef.current();
+              }
+            }, 380);
+          }
+        },
+        {
+          citizenPersona: activeScenarioPersonaRef.current,
+          emotionLevel: data.emotionLevel,
         }
-      });
+      );
     } catch {
       stopHandsFree();
       setErrorMessage("No fue posible recibir la respuesta del ciudadano.");
@@ -327,8 +344,11 @@ export function InterviewBooth() {
     },
   });
 
-  speakRef.current = (text: string, onDone?: () => void) =>
-    voice.speakText(text, onDone);
+  speakRef.current = (
+    text: string,
+    onDone?: () => void,
+    options?: SpeakCitizenOptions
+  ) => voice.speakText(text, onDone, options);
   startListeningRef.current = voice.startListening;
   cancelSpeechRef.current = voice.cancelSpeech;
 
@@ -442,6 +462,7 @@ export function InterviewBooth() {
     () => entityScenarios.find((s) => s.id === selectedScenarioId) ?? null,
     [entityScenarios, selectedScenarioId]
   );
+  activeScenarioPersonaRef.current = activeScenario?.citizenPersona;
 
   const activeEntityName = useMemo(
     () => entities.find((e) => e.id === selectedEntityId)?.name ?? null,
@@ -1007,14 +1028,32 @@ export function InterviewBooth() {
                         : "citizen-mist-card"
                     )}
                   >
-                    <p
-                      className={cn(
-                        "mb-1 text-[11px] font-bold uppercase tracking-[0.1em]",
-                        isServer ? "text-muted" : "text-primary-hover"
-                      )}
-                    >
-                      {isServer ? "Tú (Servidor)" : "Ciudadano"}
-                    </p>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <p
+                        className={cn(
+                          "text-[11px] font-bold uppercase tracking-[0.1em]",
+                          isServer ? "text-muted" : "text-primary-hover"
+                        )}
+                      >
+                        {isServer ? "Tú (Servidor)" : "Ciudadano"}
+                      </p>
+                      {!isServer && ttsEnabled ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            voice.speakText(turn.text, undefined, {
+                              citizenPersona: activeScenario?.citizenPersona,
+                              emotionLevel,
+                            })
+                          }
+                          aria-label="Escuchar mensaje del ciudadano"
+                          className="inline-flex items-center gap-1 rounded-full bg-surface/80 px-2 py-0.5 text-[11px] font-semibold text-primary-hover transition-colors hover:bg-primary-soft"
+                        >
+                          <Volume2 className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
+                          Escuchar
+                        </button>
+                      ) : null}
+                    </div>
                     <p>{turn.text}</p>
                     {isServer && (actionMeta || turn.emotionalPauseUsed) ? (
                       <div className="mt-2 flex flex-wrap gap-1.5 border-t border-line pt-2 text-[11px]">

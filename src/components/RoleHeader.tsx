@@ -42,8 +42,11 @@ export function RoleHeader() {
 
   /** Invariante anti-eco: al cambiar de vista se cancela cualquier locución en curso. */
   function cancelSpeechOnRouteChange() {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("confia:cancel-speech"));
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
     }
   }
 

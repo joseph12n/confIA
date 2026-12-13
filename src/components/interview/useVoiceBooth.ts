@@ -37,6 +37,11 @@ export interface UseVoiceBoothOptions {
   onSilenceNoSpeech?: () => void;
 }
 
+export interface SpeakCitizenOptions {
+  readonly citizenPersona?: string;
+  readonly emotionLevel?: "low" | "medium" | "high";
+}
+
 export interface UseVoiceBoothResult {
   voiceSupported: boolean;
   speechRecognitionSupported: boolean;
@@ -51,7 +56,11 @@ export interface UseVoiceBoothResult {
   startListening: () => Promise<void>;
   stopListening: () => void;
   cancelListening: () => void;
-  speakText: (text: string, onDone?: () => void) => void;
+  speakText: (
+    text: string,
+    onDone?: () => void,
+    options?: SpeakCitizenOptions
+  ) => void;
   cancelSpeech: () => void;
 }
 
@@ -132,6 +141,10 @@ export function useVoiceBooth({
   const speechTextRef = useRef<string>("");
   const speechFailedRef = useRef<boolean>(false);
   const speechCanceledRef = useRef<boolean>(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const speechSessionIdRef = useRef<number>(0);
   const abortedRef = useRef<boolean>(false);
   const stoppingRef = useRef<boolean>(false);
 
@@ -195,13 +208,39 @@ export function useVoiceBooth({
     recognitionRef.current = null;
   }, []);
 
+  const cleanupAudioElement = useCallback(() => {
+    const currentAudio = audioRef.current;
+    if (currentAudio) {
+      currentAudio.onplay = null;
+      currentAudio.onended = null;
+      currentAudio.onerror = null;
+      currentAudio.pause();
+      currentAudio.removeAttribute("src");
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+  }, []);
+
   const cancelSpeech = useCallback(() => {
+    speechSessionIdRef.current += 1;
     speechCanceledRef.current = true;
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    cleanupAudioElement();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
-  }, []);
+    setVoiceStatusMessage((current) =>
+      current === "Preparando voz del ciudadano…" ||
+      current === "El ciudadano está hablando…"
+        ? null
+        : current
+    );
+  }, [cleanupAudioElement]);
 
   const transcribeClip = useCallback(async (blob: Blob): Promise<string> => {
     if (blob.size < 256) return "";
@@ -472,22 +511,25 @@ export function useVoiceBooth({
     stopMeterAndStream,
   ]);
 
-  const speakText = useCallback(
-    (text: string, onDone?: () => void) => {
+  const speakWithBrowserFallback = useCallback(
+    (text: string, sessionId: number, onDone?: () => void) => {
       if (
-        !ttsEnabled ||
+        sessionId !== speechSessionIdRef.current ||
+        speechCanceledRef.current ||
         typeof window === "undefined" ||
         !("speechSynthesis" in window)
       ) {
-        onDone?.();
+        setIsSpeaking(false);
+        setVoiceStatusMessage(null);
+        if (!speechCanceledRef.current && sessionId === speechSessionIdRef.current) {
+          onDone?.();
+        }
         return;
       }
 
-      cancelSpeech();
-      speechCanceledRef.current = false;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "es-CO";
-      utterance.rate = 1.02;
+      utterance.rate = 1.0;
 
       const esVoice =
         voicesRef.current.find((v) => v.lang.toLowerCase() === "es-co") ??
@@ -495,11 +537,13 @@ export function useVoiceBooth({
       if (esVoice) utterance.voice = esVoice;
 
       utterance.onstart = () => {
+        if (sessionId !== speechSessionIdRef.current) return;
         setIsSpeaking(true);
         setVoiceStatusMessage("El ciudadano está hablando…");
       };
 
       const finish = () => {
+        if (sessionId !== speechSessionIdRef.current) return;
         setIsSpeaking(false);
         setVoiceStatusMessage(null);
         if (!speechCanceledRef.current) {
@@ -511,7 +555,120 @@ export function useVoiceBooth({
       utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
     },
-    [cancelSpeech, ttsEnabled]
+    []
+  );
+
+  const playSynthesizedAudio = useCallback(
+    async (
+      blob: Blob,
+      sessionId: number,
+      onDone?: () => void
+    ): Promise<boolean> => {
+      if (
+        sessionId !== speechSessionIdRef.current ||
+        speechCanceledRef.current
+      ) {
+        return true;
+      }
+
+      cleanupAudioElement();
+      const objectUrl = URL.createObjectURL(blob);
+      audioUrlRef.current = objectUrl;
+      const audio = new Audio(objectUrl);
+      audioRef.current = audio;
+
+      return new Promise<boolean>((resolve) => {
+        let settled = false;
+        const finish = (startedOk: boolean) => {
+          if (settled) return;
+          settled = true;
+          cleanupAudioElement();
+          if (sessionId === speechSessionIdRef.current) {
+            setIsSpeaking(false);
+            setVoiceStatusMessage(null);
+            if (startedOk && !speechCanceledRef.current) {
+              onDone?.();
+            }
+          }
+          resolve(startedOk);
+        };
+
+        audio.onplay = () => {
+          if (sessionId !== speechSessionIdRef.current) {
+            audio.pause();
+            return;
+          }
+          setIsSpeaking(true);
+          setVoiceStatusMessage("El ciudadano está hablando…");
+        };
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false);
+
+        audio.play().catch(() => {
+          finish(false);
+        });
+      });
+    },
+    [cleanupAudioElement]
+  );
+
+  const speakText = useCallback(
+    (text: string, onDone?: () => void, options?: SpeakCitizenOptions) => {
+      if (!ttsEnabled || typeof window === "undefined" || !text.trim()) {
+        onDone?.();
+        return;
+      }
+
+      cancelSpeech();
+      const sessionId = speechSessionIdRef.current;
+      speechCanceledRef.current = false;
+      setVoiceStatusMessage("Preparando voz del ciudadano…");
+
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
+
+      void (async () => {
+        try {
+          const response = await fetch("/api/voice/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              text: text.slice(0, 600),
+              citizenPersona: options?.citizenPersona,
+              emotionLevel: options?.emotionLevel,
+            }),
+          });
+
+          if (
+            controller.signal.aborted ||
+            sessionId !== speechSessionIdRef.current ||
+            speechCanceledRef.current
+          ) {
+            return;
+          }
+
+          if (response.status === 200) {
+            const audioBlob = await response.blob();
+            if (audioBlob.size > 0) {
+              const played = await playSynthesizedAudio(
+                audioBlob,
+                sessionId,
+                onDone
+              );
+              if (played) return;
+            }
+          }
+        } catch {
+          if (controller.signal.aborted || speechCanceledRef.current) {
+            return;
+          }
+        }
+
+        speakWithBrowserFallback(text, sessionId, onDone);
+      })();
+    },
+    [cancelSpeech, playSynthesizedAudio, speakWithBrowserFallback, ttsEnabled]
   );
 
   useEffect(() => {
@@ -529,7 +686,11 @@ export function useVoiceBooth({
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
 
+    const onGlobalCancelSpeech = () => cancelSpeech();
+    window.addEventListener("confia:cancel-speech", onGlobalCancelSpeech);
+
     return () => {
+      window.removeEventListener("confia:cancel-speech", onGlobalCancelSpeech);
       abortedRef.current = true;
       stopRecognitionOnly();
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
