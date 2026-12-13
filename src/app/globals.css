@@ -1,42 +1,183 @@
 @import "tailwindcss";
 
+/* ---------------------------------------------------------------------------
+   ConfIA · Sistema visual
+   Paleta: Marca Ciudad Bogotá (Manual de Marca, nov-2025).
+   Forma y densidad: referencia Invo (tarjetas redondeadas + sombras suaves).
+   Tipografía: Open Sans (texto y datos) + Jost (titulares, geométrica tipo Futura).
+   --------------------------------------------------------------------------- */
+
 :root {
-  --confia-bg: #F8FAFC;
-  --confia-surface: #FFFFFF;
-  --confia-border: #E2E8F0;
-  --confia-text: #0F172A;
-  --confia-muted: #475569;
-  --confia-primary: #1E3A8A;
-  --confia-primary-hover: #1E40AF;
-  --confia-civic: #D97706;
+  /* Neutros */
+  --confia-bg: #f4f4f4;
+  --confia-bg-subtle: #ececec;
+  --confia-surface: #ffffff;
+  --confia-surface-muted: #f8f9fb;
+  --confia-border: #e4e6ea;
+  --confia-border-strong: #d0d3d9;
+  --confia-text: #000000;
+  --confia-muted: #595a5c;
+
+  /* Marca */
+  --confia-brand-red: #e3272a;
+  --confia-brand-red-hover: #c90b00;
+  --confia-blue: #225495;
+  --confia-blue-hover: #1a4070;
+  --confia-blue-soft: #eaf0f8;
+  --confia-accent: #f9d248;
+  --confia-accent-hover: #f0c22c;
+  --confia-on-color: #ffffff;
+
+  /* Semántica de puntaje (escala 1.0–10.0) */
+  --confia-positive: #1f7a4d;
+  --confia-positive-bg: #e6f4ec;
+  --confia-positive-border: #bfe3cf;
+  --confia-warning: #8a5a00;
+  --confia-warning-bg: #fdf3d3;
+  --confia-warning-border: #f0d89a;
+  --confia-critical: #c90b00;
+  --confia-critical-bg: #fbe9e9;
+  --confia-critical-border: #f2c9c9;
+
+  /* Series de datos (4 ejes FT-177) */
+  --confia-chart-empathy: #225495;
+  --confia-chart-clarity: #1f7a4d;
+  --confia-chart-deescalation: #8a5a00;
+  --confia-chart-resolution: #000000;
+
+  /* Forma */
+  --confia-radius-xs: 6px;
+  --confia-radius-sm: 10px;
+  --confia-radius-md: 14px;
+  --confia-radius-lg: 20px;
+  --confia-radius-xl: 28px;
+
+  /* Sombras suaves (nunca pesadas) */
+  --confia-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04),
+    0 8px 24px rgba(16, 24, 40, 0.06);
+  --confia-shadow-raised: 0 2px 4px rgba(16, 24, 40, 0.06),
+    0 16px 40px rgba(16, 24, 40, 0.1);
+  --confia-shadow-pop: 0 24px 64px rgba(16, 24, 40, 0.18);
+
+  /* Movimiento */
+  --confia-ease: cubic-bezier(0.2, 0, 0, 1);
+  --confia-duration-fast: 120ms;
+  --confia-duration-base: 240ms;
+  --confia-duration-slow: 420ms;
+}
+
+@theme inline {
+  --font-sans: var(--font-open-sans), system-ui, sans-serif;
+  --font-display: var(--font-jost), var(--font-open-sans), system-ui, sans-serif;
+
+  --color-canvas: var(--confia-bg);
+  --color-canvas-subtle: var(--confia-bg-subtle);
+  --color-surface: var(--confia-surface);
+  --color-surface-muted: var(--confia-surface-muted);
+  --color-line: var(--confia-border);
+  --color-line-strong: var(--confia-border-strong);
+  --color-ink: var(--confia-text);
+  --color-muted: var(--confia-muted);
+
+  --color-primary: var(--confia-brand-red);
+  --color-primary-hover: var(--confia-brand-red-hover);
+  --color-interactive: var(--confia-blue);
+  --color-interactive-hover: var(--confia-blue-hover);
+  --color-interactive-soft: var(--confia-blue-soft);
+  --color-accent: var(--confia-accent);
+  --color-accent-hover: var(--confia-accent-hover);
+  --color-on-color: var(--confia-on-color);
+
+  --color-positive: var(--confia-positive);
+  --color-positive-bg: var(--confia-positive-bg);
+  --color-positive-border: var(--confia-positive-border);
+  --color-warning: var(--confia-warning);
+  --color-warning-bg: var(--confia-warning-bg);
+  --color-warning-border: var(--confia-warning-border);
+  --color-critical: var(--confia-critical);
+  --color-critical-bg: var(--confia-critical-bg);
+  --color-critical-border: var(--confia-critical-border);
+
+  --color-chart-empathy: var(--confia-chart-empathy);
+  --color-chart-clarity: var(--confia-chart-clarity);
+  --color-chart-deescalation: var(--confia-chart-deescalation);
+  --color-chart-resolution: var(--confia-chart-resolution);
+
+  --radius-xs: var(--confia-radius-xs);
+  --radius-sm: var(--confia-radius-sm);
+  --radius-md: var(--confia-radius-md);
+  --radius-lg: var(--confia-radius-lg);
+  --radius-xl: var(--confia-radius-xl);
+
+  --shadow-card: var(--confia-shadow-card);
+  --shadow-raised: var(--confia-shadow-raised);
+  --shadow-pop: var(--confia-shadow-pop);
+
+  --ease-confia: var(--confia-ease);
 }
 
 @layer base {
-  html,
+  html {
+    background-color: var(--confia-bg);
+    scroll-behavior: smooth;
+  }
+
   body {
     background-color: var(--confia-bg);
     color: var(--confia-text);
+    font-feature-settings: "lnum" 1, "kern" 1;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  button,
-  a,
-  input,
-  select,
-  textarea {
-    transition-property: transform, opacity, background-color, border-color, color;
-    transition-duration: 150ms;
-    transition-timing-function: ease-out;
+  /* Titulares en Jost: geométrica, con tracking levemente cerrado. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background-color: var(--confia-accent);
+    color: var(--confia-text);
   }
 
   :focus-visible {
-    outline: 2px solid #1E3A8A;
+    outline: 2px solid var(--confia-blue);
     outline-offset: 2px;
   }
 }
 
+/* Cifras: lining + tabulares en todo puntaje, KPI y contador (Datawrapper). */
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Superficie base de tarjeta: radio medio, borde sutil y sombra suave. */
+.card-surface {
+  background-color: var(--confia-surface);
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius-md);
+  box-shadow: var(--confia-shadow-card);
+}
+
+/* Carruseles horizontales sin barra visible (nav móvil, tiras de KPIs). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.dot-grid {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(34, 84, 149, 0.16) 1px,
+    transparent 0
+  );
+  background-size: 22px 22px;
 }
 
 @keyframes voicePulse {
@@ -55,12 +196,37 @@
   animation: voicePulse 1.2s ease-in-out infinite;
 }
 
+@keyframes skeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--confia-bg-subtle) 0%,
+    #f7f7f7 50%,
+    var(--confia-bg-subtle) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
