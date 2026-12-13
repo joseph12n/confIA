@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { evaluateWithGemini, generateCoachFeedback } from "@/lib/ai/evaluator";
 import { isGeminiConfigured } from "@/lib/ai/gemini-client";
+import { readSessionClaims } from "@/lib/auth/session";
 import { resolvePracticeContext, type PracticeContext } from "@/lib/catalog";
 import {
   buildHeuristicCoach,
@@ -164,14 +165,34 @@ async function persistSession(
   source: StorageSource,
   session: SessionToSave,
   transcript: TranscriptTurn[],
-  feedback: CoachFeedback
+  feedback: CoachFeedback,
+  userId: string | null
 ): Promise<{ id: string; createdAt: string; persistedIn: StorageSource }> {
   if (source === "database") {
     try {
-      const saved = await insertPracticeSession({ ...session, transcript, feedback });
+      const saved = await insertPracticeSession({ ...session, transcript, feedback, userId });
       return { ...saved, persistedIn: "database" };
     } catch (err) {
       console.error("[/api/evaluate] No se pudo guardar la sesión en PostgreSQL:", err);
+      // Un `user_id` que ya no existe (típico después de `pnpm db:reset`, que vacía
+      // `users` por CASCADE) rompe la FK 23503 y la práctica se perdería en silencio.
+      // Reintentamos una vez sin usuario, dejando traza de lo que pasó.
+      if (userId) {
+        try {
+          const saved = await insertPracticeSession({
+            ...session,
+            transcript,
+            feedback,
+            userId: null,
+          });
+          console.error(
+            "[/api/evaluate] Sesión guardada sin user_id: el usuario ya no existe en la base."
+          );
+          return { ...saved, persistedIn: "database" };
+        } catch (retryErr) {
+          console.error("[/api/evaluate] Reintento sin user_id también falló:", retryErr);
+        }
+      }
     }
   }
   return { ...recordMockSession(session), persistedIn: "mock" };
@@ -182,6 +203,12 @@ export async function POST(req: Request) {
   if ("response" in request) return request.response;
   const { entityId, scenarioId, serverName, transcript } = request.data;
   const participant = resolveParticipant(req);
+  let userId: string | null = null;
+  try {
+    userId = (await readSessionClaims())?.userId ?? null;
+  } catch {
+    userId = null;
+  }
 
   try {
     // Sin fallback silencioso: escenario inexistente o de otra entidad → 404.
@@ -211,7 +238,8 @@ export async function POST(req: Request) {
         participantKey: participant.key,
       },
       transcript,
-      feedback
+      feedback,
+      userId
     );
 
     const payload: EvaluateResponse = EvaluateResponseSchema.parse({
