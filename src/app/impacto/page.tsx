@@ -28,6 +28,8 @@ import {
 import {
   BASELINE_2026,
   MIN_PARTICIPANTS_FOR_DISTRIBUTION,
+  getImpactPrivacyPolicy,
+  showEntityComparisonMetrics,
 } from "@/lib/baseline-2026";
 import type { DashboardResponse, EvaluationEngine } from "@/lib/schemas";
 import { cn } from "@/lib/cn";
@@ -112,6 +114,7 @@ export default function ImpactoPage() {
   // describen a personas concretas igual que la distribución, así que se ocultan juntos.
   const showHabitKpis =
     (data?.kpis.participants ?? 0) >= MIN_PARTICIPANTS_FOR_DISTRIBUTION;
+  const privacy = getImpactPrivacyPolicy(data?.kpis.participants ?? 0);
 
   const sectionLinks = (
     <nav
@@ -346,7 +349,9 @@ export default function ImpactoPage() {
                         Última práctica registrada
                       </p>
                       <p className="mt-1 text-sm font-medium text-ink">
-                        {data.latestPractice.serverName} ·{" "}
+                        {privacy.showLatestPracticeDetails
+                          ? `${data.latestPractice.serverName} · `
+                          : null}
                         <span className="text-muted">
                           {data.latestPractice.entityName}
                         </span>
@@ -358,10 +363,19 @@ export default function ImpactoPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="tabular-nums inline-flex items-baseline gap-1 rounded-full bg-canvas-subtle px-3 py-1 text-sm font-bold text-ink">
-                      {data.latestPractice.overallScore.toFixed(1)}
-                      <span className="text-xs font-normal text-muted">/ 10</span>
-                    </span>
+                    {privacy.showLatestPracticeDetails ? (
+                      <span className="tabular-nums inline-flex items-baseline gap-1 rounded-full bg-canvas-subtle px-3 py-1 text-sm font-bold text-ink">
+                        {data.latestPractice.overallScore.toFixed(1)}
+                        <span className="text-xs font-normal text-muted">
+                          / 10
+                        </span>
+                      </span>
+                    ) : (
+                      <Badge tone="neutral">
+                        Alias y puntaje ocultos (&lt;{" "}
+                        {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes)
+                      </Badge>
+                    )}
                     <Badge tone="neutral">
                       Motor:{" "}
                       {ENGINE_LABELS[data.latestPractice.evaluationEngine]}
@@ -466,36 +480,43 @@ export default function ImpactoPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {data.entityComparison.map((row) => (
+                      {data.entityComparison.map((row) => {
+                        const showRowMetrics = showEntityComparisonMetrics(
+                          row.sessions,
+                          data.kpis.participants,
+                        );
+
+                        return (
                         <tr key={row.entityId} className="hover:bg-surface-muted">
                           <td className="px-5 py-4 font-medium text-ink">
                             {row.entityName}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right text-muted">
-                            {row.sessions}
+                            {showRowMetrics ? row.sessions : "—"}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right">
-                            {row.empathy.toFixed(1)}
+                            {showRowMetrics ? row.empathy.toFixed(1) : "—"}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right">
-                            {row.clarity.toFixed(1)}
+                            {showRowMetrics ? row.clarity.toFixed(1) : "—"}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right">
-                            {row.deescalation.toFixed(1)}
+                            {showRowMetrics ? row.deescalation.toFixed(1) : "—"}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right font-semibold">
-                            {row.resolution.toFixed(1)}
+                            {showRowMetrics ? row.resolution.toFixed(1) : "—"}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right font-bold text-interactive">
-                            {row.average.toFixed(1)}
+                            {showRowMetrics ? row.average.toFixed(1) : "—"}
                           </td>
                           <td className="px-5 py-4 text-right">
                             <Badge tone="neutral" className="tabular-nums">
-                              {row.alertRatePercent}%
+                              {showRowMetrics ? `${row.alertRatePercent}%` : "—"}
                             </Badge>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

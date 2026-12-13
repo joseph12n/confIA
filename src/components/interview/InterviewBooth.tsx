@@ -1,19 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  CheckCircle,
-  Loader2,
-  Mic,
-  MicOff,
-  PauseCircle,
-  Radio,
-  Send,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckCircledIcon,
+  ColumnsIcon,
+  PauseIcon,
+  PaperPlaneIcon,
+  RadiobuttonIcon,
+  ReloadIcon,
+  SpeakerLoudIcon,
+  SpeakerOffIcon,
+} from "@radix-ui/react-icons";
+import { BoothSidebar } from "@/components/interview/BoothSidebar";
+import { MicIcon, MicOffIcon } from "@/components/interview/BoothIcons";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
+import { LessonProgress } from "@/components/interview/LessonProgress";
+import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
+import { Alert, Badge, Button, IconButton, Skeleton, controlClasses } from "@/components/ui";
 import {
   getNonVerbalActionMeta,
   RESPECTFUL_HANDOFF_SCRIPT,
@@ -27,6 +34,7 @@ import type {
   Scenario,
   TranscriptTurn,
 } from "@/lib/schemas";
+import { cn } from "@/lib/cn";
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -54,6 +62,30 @@ interface SpeechRecognitionInstance {
 }
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+const MAX_SERVER_TURNS = 4;
+const SIDEBAR_WIDTH = 400;
+
+const ORB_STATUS: Record<OrbState, string> = {
+  idle: "Ciudadano en espera de tu respuesta",
+  listening: "Escuchando tu respuesta en español (es-CO)",
+  thinking: "El ciudadano está respondiendo",
+  speaking: "El ciudadano está hablando",
+};
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(true);
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  return isDesktop;
+}
 
 export function InterviewBooth() {
   const [entities, setEntities] = useState<Entity[]>([]);
@@ -91,9 +123,14 @@ export function InterviewBooth() {
     null
   );
 
+  const isDesktop = useIsDesktop();
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const autoListenTimerRef = useRef<number | null>(null);
+  const chatLogRef = useRef<HTMLDivElement | null>(null);
 
   // Refs sincronizados para evitar cierres obsoletos en callbacks de Web Speech API
   const conversationalModeRef = useRef<boolean>(false);
@@ -190,7 +227,7 @@ export function InterviewBooth() {
     if (
       !speechSupported ||
       typeof window === "undefined" ||
-      serverTurnsCountRef.current >= 4 ||
+      serverTurnsCountRef.current >= MAX_SERVER_TURNS ||
       isSendingTurnRef.current ||
       showPausePanelRef.current
     ) {
@@ -237,7 +274,7 @@ export function InterviewBooth() {
         conversationalModeRef.current &&
         !showPausePanelRef.current &&
         !isSendingTurnRef.current &&
-        serverTurnsCountRef.current < 4 &&
+        serverTurnsCountRef.current < MAX_SERVER_TURNS &&
         captured.length > 0
       ) {
         void submitServerTurnRef.current(captured);
@@ -266,7 +303,7 @@ export function InterviewBooth() {
           allowAutoListen &&
           conversationalModeRef.current &&
           !showPausePanelRef.current &&
-          serverTurnsCountRef.current < 4
+          serverTurnsCountRef.current < MAX_SERVER_TURNS
         ) {
           autoListenTimerRef.current = window.setTimeout(() => {
             startVoiceRecognition();
@@ -301,7 +338,7 @@ export function InterviewBooth() {
           conversationalModeRef.current &&
           !showPausePanelRef.current &&
           !isSendingTurnRef.current &&
-          serverTurnsCountRef.current < 4
+          serverTurnsCountRef.current < MAX_SERVER_TURNS
         ) {
           // Pausa de 350ms tras finalizar TTS para evitar eco residual en el micrófono
           autoListenTimerRef.current = window.setTimeout(() => {
@@ -364,7 +401,7 @@ export function InterviewBooth() {
         if (active) setIsLoadingInitial(false);
       }
     }
-    loadCatalog();
+    void loadCatalog();
     return () => {
       active = false;
     };
@@ -379,6 +416,13 @@ export function InterviewBooth() {
     () => entityScenarios.find((s) => s.id === selectedScenarioId) ?? null,
     [entityScenarios, selectedScenarioId]
   );
+
+  // Mantiene el último mensaje visible sin desplazar la página completa.
+  useEffect(() => {
+    const log = chatLogRef.current;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+  }, [transcript, isSendingTurn]);
 
   function resetInterviewWithScenario(scenario: Scenario | null) {
     cancelSpeech();
@@ -419,7 +463,7 @@ export function InterviewBooth() {
     if (
       !speechSupported ||
       typeof window === "undefined" ||
-      serverTurnsCount >= 4 ||
+      serverTurnsCount >= MAX_SERVER_TURNS ||
       isSendingTurn
     ) {
       return;
@@ -445,7 +489,7 @@ export function InterviewBooth() {
     setTtsEnabled(true);
     setConversationalMode(true);
     setShowPausePanel(false);
-    if (serverTurnsCount < 4 && !isSendingTurn) {
+    if (serverTurnsCount < MAX_SERVER_TURNS && !isSendingTurn) {
       startVoiceRecognition();
     }
   }
@@ -465,7 +509,7 @@ export function InterviewBooth() {
         !currentEntityId ||
         !currentScenarioId ||
         isSendingTurnRef.current ||
-        currentServerTurns >= 4
+        currentServerTurns >= MAX_SERVER_TURNS
       ) {
         return;
       }
@@ -527,7 +571,7 @@ export function InterviewBooth() {
         const allowAutoListen =
           conversationalModeRef.current &&
           !data.shouldWrapUp &&
-          nextServerTurns < 4;
+          nextServerTurns < MAX_SERVER_TURNS;
         if (data.shouldWrapUp && conversationalModeRef.current) {
           setConversationalMode(false);
         }
@@ -637,201 +681,180 @@ export function InterviewBooth() {
 
   if (isLoadingInitial) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white p-8 text-sm text-[#475569]">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        Cargando escenarios de Cuidadores de la Confianza...
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid gap-4 lg:grid-cols-[400px_1fr]">
+          <Skeleton className="h-96 w-full" />
+          <Skeleton className="h-96 w-full" />
+        </div>
       </div>
     );
   }
 
   if (evaluation) {
     return (
-      <EvaluationReport
-        evaluation={evaluation}
-        onReset={() => resetInterviewWithScenario(activeScenario)}
-      />
+      <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+        <EvaluationReport
+          evaluation={evaluation}
+          onReset={() => resetInterviewWithScenario(activeScenario)}
+        />
+      </div>
     );
   }
 
-  const readyToHighlightFinish = serverTurnsCount >= 3 || shouldWrapUp;
-  const emotionalLoadStatus =
+  const readyToHighlightFinish =
+    serverTurnsCount >= 3 || shouldWrapUp;
+  const tensionTone =
+    emotionLevel === "high"
+      ? "critical"
+      : emotionLevel === "medium"
+        ? "warning"
+        : "positive";
+  const tensionLabel =
+    emotionLevel === "high" ? "Alta" : emotionLevel === "medium" ? "Media" : "Calma";
+  const emotionalLoad =
     highTensionStreak >= 2
-      ? {
-          label: "Sobrecarga",
-          badge: "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]",
-        }
+      ? { label: "Sobrecarga", tone: "critical" as const }
       : emotionLevel === "high"
-      ? {
-          label: "Elevada",
-          badge: "border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]",
-        }
-      : {
-          label: "Estable",
-          badge: "border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]",
-        };
+        ? { label: "Elevada", tone: "warning" as const }
+        : { label: "Estable", tone: "positive" as const };
+
+  const orbState: OrbState = isSpeaking
+    ? "speaking"
+    : isListening
+      ? "listening"
+      : isSendingTurn || isEvaluating
+        ? "thinking"
+        : "idle";
+
+  const sidebarProps = {
+    entities,
+    scenarios: entityScenarios,
+    activeScenario,
+    selectedEntityId,
+    selectedScenarioId,
+    serverName,
+    onEntityChange: handleEntityChange,
+    onScenarioChange: handleScenarioChange,
+    onServerNameChange: setServerName,
+  };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Panel izquierdo: configuración de la práctica */}
-      <aside className="space-y-4 lg:col-span-4">
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5">
-          <h1 className="text-lg font-bold text-[#0F172A]">
-            Cabina de Micro-Práctica (2 min)
-          </h1>
-          <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-            Simula una atención real en ventanilla en 3–4 turnos y recibe
-            evaluación calibrada según el Manual de Servicio v3.
-          </p>
-
-          <div className="mt-4 space-y-3.5">
-            <div>
-              <label
-                htmlFor="entity-select"
-                className="block text-xs font-semibold text-[#0F172A]"
-              >
-                Entidad distrital
-              </label>
-              <select
-                id="entity-select"
-                value={selectedEntityId}
-                onChange={(e) => handleEntityChange(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              >
-                {entities.map((ent) => (
-                  <option key={ent.id} value={ent.id}>
-                    {ent.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="scenario-select"
-                className="block text-xs font-semibold text-[#0F172A]"
-              >
-                Escenario de ventanilla
-              </label>
-              <select
-                id="scenario-select"
-                value={selectedScenarioId}
-                onChange={(e) => handleScenarioChange(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              >
-                {entityScenarios.map((sc) => (
-                  <option key={sc.id} value={sc.id}>
-                    {sc.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="server-alias"
-                className="block text-xs font-semibold text-[#0F172A]"
-              >
-                Alias demo del servidor (sin PII real)
-              </label>
-              <input
-                id="server-alias"
-                type="text"
-                value={serverName}
-                onChange={(e) => setServerName(e.target.value)}
-                maxLength={80}
-                autoComplete="off"
-                aria-describedby="server-alias-hint"
-                placeholder="Camila Rojas — Red CADE"
-                className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              />
-              <p id="server-alias-hint" className="mt-1 text-[11px] text-[#475569]">
-                Alias de demostración. No uses nombres reales, correos ni
-                números de documento.
-              </p>
-            </div>
-          </div>
+    <div className="flex w-full flex-col lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
+      {/* Columna izquierda: se esconde con animación suave (escritorio) */}
+      <motion.aside
+        id="booth-sidebar"
+        aria-label="Configuración y contexto del caso"
+        initial={false}
+        animate={{ width: isSidebarOpen ? SIDEBAR_WIDTH : 0 }}
+        transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+        className="hidden shrink-0 overflow-hidden border-r border-line bg-surface lg:block"
+      >
+        <div
+          className="h-full overflow-y-auto p-5"
+          style={{ width: SIDEBAR_WIDTH }}
+          inert={!isSidebarOpen}
+        >
+          <BoothSidebar {...sidebarProps} />
         </div>
+      </motion.aside>
 
-        {activeScenario && (
-          <div className="rounded-lg border border-[#E2E8F0] bg-white p-5">
-            <div className="text-xs font-semibold uppercase tracking-wide text-[#1E3A8A]">
-              Contexto del Caso
-            </div>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#0F172A]">
-              {activeScenario.tramiteContext}
-            </p>
-            <p className="mt-2 text-xs text-[#475569]">
-              <strong className="text-[#0F172A]">Ciudadano:</strong>{" "}
-              {activeScenario.citizenPersona}
-            </p>
-
-            <div className="mt-4 border-t border-[#E2E8F0] pt-3">
-              <div className="text-xs font-semibold text-[#0F172A]">
-                Puntos clave del protocolo
-              </div>
-              <ul className="mt-2 space-y-1.5 text-xs text-[#475569]">
-                {activeScenario.protocolPoints.map((point, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="tabular-nums font-semibold text-[#1E3A8A]">
-                      {idx + 1}.
-                    </span>
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        )}
-      </aside>
-
-      {/* Panel derecho: conversación tú a tú */}
-      <section className="flex flex-col rounded-lg border border-[#E2E8F0] bg-white lg:col-span-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="tabular-nums rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#0F172A]">
-              Turnos servidor: {serverTurnsCount} / 4
-            </span>
-            <span
-              className={`rounded border px-2 py-0.5 text-xs font-medium ${
-                emotionLevel === "high"
-                  ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
-                  : emotionLevel === "medium"
-                  ? "border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]"
-                  : "border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]"
-              }`}
+      {/* Drawer móvil */}
+      <AnimatePresence>
+        {isMobileDrawerOpen ? (
+          <motion.div
+            className="fixed inset-0 z-50 lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+          >
+            <div
+              className="absolute inset-0 bg-ink/40"
+              onClick={() => setIsMobileDrawerOpen(false)}
+              aria-hidden="true"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Configuración y contexto del caso"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+              className="relative h-full w-[min(92vw,400px)] overflow-y-auto bg-surface p-5 shadow-pop"
             >
-              Tensión:{" "}
-              {emotionLevel === "high"
-                ? "Alta"
-                : emotionLevel === "medium"
-                ? "Media"
-                : "Calma"}
-            </span>
-            <span
-              className={`rounded border px-2 py-0.5 text-xs font-medium ${emotionalLoadStatus.badge}`}
-            >
-              Carga emocional: {emotionalLoadStatus.label}
-            </span>
+              <BoothSidebar
+                {...sidebarProps}
+                onClose={() => setIsMobileDrawerOpen(false)}
+              />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Columna derecha: cabina conversacional */}
+      <section
+        aria-label="Cabina conversacional"
+        className="flex min-w-0 flex-1 flex-col bg-canvas"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <IconButton
+              label={
+                isDesktop
+                  ? isSidebarOpen
+                    ? "Ocultar contexto del caso"
+                    : "Mostrar contexto del caso"
+                  : "Abrir configuración y contexto del caso"
+              }
+              aria-expanded={isDesktop ? isSidebarOpen : isMobileDrawerOpen}
+              aria-controls="booth-sidebar"
+              icon={
+                isDesktop ? (
+                  isSidebarOpen ? (
+                    <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+                  )
+                ) : (
+                  <ColumnsIcon className="h-4 w-4" aria-hidden="true" />
+                )
+              }
+              onClick={() => {
+                if (isDesktop) {
+                  setIsSidebarOpen((open) => !open);
+                } else {
+                  setIsMobileDrawerOpen(true);
+                }
+              }}
+            />
+            <LessonProgress
+              current={serverTurnsCount}
+              total={MAX_SERVER_TURNS}
+              label="Turnos del servidor"
+            />
+            <Badge tone={tensionTone}>Tensión: {tensionLabel}</Badge>
+            <Badge tone={emotionalLoad.tone}>
+              Carga emocional: {emotionalLoad.label}
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={handleOpenPausePanel}
               aria-expanded={showPausePanel}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
-                emotionLevel === "high" || highTensionStreak >= 2
-                  ? "border-[#D97706] bg-[#FFFBEB] text-[#D97706] hover:bg-amber-100"
-                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]"
-              }`}
+              leadingIcon={<PauseIcon className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Necesito pausa / Relevo
-            </button>
+            </Button>
 
-            <button
-              type="button"
-              disabled={!speechSupported || serverTurnsCount >= 4}
+            <Button
+              variant={conversationalMode ? "interactive" : "secondary"}
+              size="sm"
+              disabled={!speechSupported || serverTurnsCount >= MAX_SERVER_TURNS}
               onClick={toggleConversationalMode}
               aria-pressed={conversationalMode}
               title={
@@ -839,21 +862,19 @@ export function InterviewBooth() {
                   ? "Alterna voz del ciudadano y micrófono automático sin eco"
                   : "Modo conversacional por voz disponible en Chrome/Edge HTTPS"
               }
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                conversationalMode
-                  ? "border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A]"
-                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]"
-              }`}
+              leadingIcon={
+                <RadiobuttonIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              }
             >
-              <Radio className="h-3.5 w-3.5" aria-hidden="true" />
               {conversationalMode ? "Conversacional activo" : "Modo conversacional"}
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 if (ttsEnabled) cancelSpeech();
-                setTtsEnabled((v) => !v);
+                setTtsEnabled((value) => !value);
               }}
               aria-pressed={ttsEnabled}
               aria-label={
@@ -861,256 +882,231 @@ export function InterviewBooth() {
                   ? "Desactivar lectura en voz alta"
                   : "Activar lectura en voz alta"
               }
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A]"
+              leadingIcon={
+                ttsEnabled ? (
+                  <SpeakerLoudIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <SpeakerOffIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                )
+              }
             >
-              {ttsEnabled ? (
-                <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
               {ttsEnabled ? "Voz activa" : "Silencio"}
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant={readyToHighlightFinish ? "accent" : "primary"}
+              size="sm"
               disabled={serverTurnsCount === 0 || isEvaluating}
               onClick={handleEvaluate}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-                readyToHighlightFinish
-                  ? "bg-[#D97706] text-white hover:bg-[#B45309]"
-                  : "bg-[#1E3A8A] text-white hover:bg-[#1E40AF]"
-              }`}
+              loading={isEvaluating}
+              leadingIcon={
+                <CheckCircledIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              }
             >
-              {isEvaluating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
               Finalizar y Evaluar
-            </button>
+            </Button>
           </div>
         </div>
 
-        {showPausePanel && (
+        {showPausePanel ? (
           <EmotionalPausePanel
             emotionLevel={emotionLevel}
             onClose={() => setShowPausePanel(false)}
             onResumeCalm={handleResumeCalm}
             onRequestHandoff={handleRequestHandoff}
           />
-        )}
+        ) : null}
+
+        {/* Orbe de partículas: estado del agente */}
+        <div className="flex flex-col items-center gap-1 px-4 pt-4">
+          <ParticleOrb state={orbState} size={120} />
+          <p aria-live="polite" className="text-center text-xs font-medium text-muted">
+            {voiceStatusMessage ?? ORB_STATUS[orbState]}
+          </p>
+        </div>
 
         <div
+          ref={chatLogRef}
           role="log"
           aria-live="polite"
           aria-relevant="additions text"
           aria-label="Transcripción de la práctica"
-          className="flex-1 space-y-3 overflow-y-auto p-5"
-          style={{ minHeight: "320px", maxHeight: "440px" }}
+          className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6"
         >
           {transcript.map((turn, index) => {
             const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);
+            const isServer = turn.role === "server";
+
             return (
-              <div
+              <motion.div
                 key={index}
-                className={`flex ${
-                  turn.role === "server" ? "justify-end" : "justify-start"
-                }`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+                className={cn("flex", isServer ? "justify-end" : "justify-start")}
               >
                 <div
-                  className={`max-w-[85%] rounded-lg border px-4 py-3 text-sm leading-relaxed ${
-                    turn.role === "server"
-                      ? "border-[#1E3A8A] bg-[#1E3A8A] text-white"
-                      : "border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]"
-                  }`}
+                  className={cn(
+                    "max-w-[85%] rounded-md px-4 py-3 text-sm leading-relaxed shadow-card",
+                    isServer
+                      ? "bg-interactive text-on-color"
+                      : "border border-line bg-surface text-ink",
+                  )}
                 >
-                  <div
-                    className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${
-                      turn.role === "server" ? "text-blue-100" : "text-[#475569]"
-                    }`}
-                  >
-                    {turn.role === "server" ? "Tú (Servidor)" : "Ciudadano"}
-                  </div>
-                  <p>{turn.text}</p>
-                  {turn.role === "server" &&
-                    (actionMeta || turn.emotionalPauseUsed) && (
-                      <div className="mt-2 flex flex-wrap gap-1.5 border-t border-blue-700/60 pt-1.5 text-[11px]">
-                        {actionMeta && (
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-medium ${
-                              actionMeta.valence === "negative"
-                                ? "bg-[#FEF2F2] text-[#DC2626]"
-                                : "bg-blue-900/60 text-blue-100"
-                            }`}
-                          >
-                            Acción: {actionMeta.shortBadge}
-                          </span>
-                        )}
-                        {turn.emotionalPauseUsed && (
-                          <span className="rounded bg-[#FFFBEB] px-1.5 py-0.5 font-medium text-[#D97706]">
-                            Pausa emocional aplicada
-                          </span>
-                        )}
-                      </div>
+                  <p
+                    className={cn(
+                      "mb-1 text-[11px] font-semibold uppercase tracking-[0.12em]",
+                      isServer ? "text-on-color/75" : "text-muted",
                     )}
+                  >
+                    {isServer ? "Tú (Servidor)" : "Ciudadano"}
+                  </p>
+                  <p>{turn.text}</p>
+                  {isServer && (actionMeta || turn.emotionalPauseUsed) ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-on-color/20 pt-2 text-[11px]">
+                      {actionMeta ? (
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 font-medium",
+                            actionMeta.valence === "negative"
+                              ? "bg-critical-bg text-critical"
+                              : "bg-on-color/15 text-on-color",
+                          )}
+                        >
+                          Acción: {actionMeta.shortBadge}
+                        </span>
+                      ) : null}
+                      {turn.emotionalPauseUsed ? (
+                        <span className="rounded-full bg-warning-bg px-2 py-0.5 font-medium text-warning">
+                          Pausa emocional aplicada
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
+              </motion.div>
             );
           })}
 
-          {isSendingTurn && (
-            <div className="flex items-center gap-2 text-xs text-[#475569]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          {isSendingTurn ? (
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <ReloadIcon className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               El ciudadano está respondiendo...
             </div>
-          )}
+          ) : null}
         </div>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mx-5 mb-3 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]"
-          >
+        {errorMessage ? (
+          <Alert tone="critical" role="alert" className="mx-4 mb-3 sm:mx-6">
             {errorMessage}
-          </div>
-        )}
+          </Alert>
+        ) : null}
 
         <form
           onSubmit={handleSendTurn}
-          className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-4"
+          className="border-t border-line bg-surface p-4 sm:px-6"
         >
-          {/* Selector de lenguaje no verbal / acción física del turno */}
           <div className="mb-3">
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
-                Lenguaje no verbal / acción física del turno (opcional)
-              </span>
-              {(voiceStatusMessage || isSpeaking) && (
-                <span className="text-[11px] font-medium text-[#1E3A8A]">
-                  {voiceStatusMessage ?? "Ciudadano hablando..."}
-                </span>
-              )}
-            </div>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Lenguaje no verbal / acción física del turno (opcional)
+            </span>
             <div
               role="group"
               aria-label="Lenguaje no verbal y acción física del turno"
-              className="flex flex-wrap gap-1.5"
+              className="mt-1.5 flex flex-wrap gap-1.5"
             >
               {TURN_SELECTOR_ACTIONS.map((action) => {
                 const isSelected = selectedNonVerbal === action.id;
                 const isNegative = action.valence === "negative";
+
                 return (
                   <button
                     key={action.id}
                     type="button"
-                    disabled={serverTurnsCount >= 4 || isSendingTurn}
+                    disabled={
+                      serverTurnsCount >= MAX_SERVER_TURNS || isSendingTurn
+                    }
                     aria-pressed={isSelected}
                     onClick={() =>
                       setSelectedNonVerbal((prev) =>
                         prev === action.id ? null : action.id
                       )
                     }
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={cn(
+                      "min-h-9 rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-confia",
+                      "disabled:cursor-not-allowed disabled:opacity-50",
                       isSelected
                         ? isNegative
-                          ? "border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]"
-                          : "border-[#1E3A8A] bg-[#1E3A8A] text-white"
+                          ? "border-critical bg-critical-bg text-critical"
+                          : "border-interactive bg-interactive text-on-color"
                         : isNegative
-                        ? "border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2]"
-                        : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#1E3A8A] hover:text-[#0F172A]"
-                    }`}
+                          ? "border-critical-border bg-surface text-critical hover:bg-critical-bg"
+                          : "border-line bg-surface text-muted hover:border-interactive hover:text-ink",
+                    )}
                   >
                     {action.label}
                   </button>
                 );
               })}
-              {pendingEmotionalPause && (
-                <span className="inline-flex items-center rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-xs font-semibold text-[#D97706]">
+              {pendingEmotionalPause ? (
+                <span className="inline-flex min-h-9 items-center rounded-full border border-warning-border bg-warning-bg px-3 text-xs font-semibold text-warning">
                   Pausa emocional activa para este turno
                 </span>
-              )}
+              ) : null}
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              disabled={!speechSupported || serverTurnsCount >= 4 || isSendingTurn}
+          <div className="flex items-center gap-2">
+            <IconButton
+              label={isListening ? "Detener escucha" : "Hablar"}
               aria-pressed={isListening}
-              aria-label={
-                isListening
-                  ? "Detener dictado por voz"
-                  : "Hablar con dictado por voz en español"
+              disabled={
+                !speechSupported ||
+                serverTurnsCount >= MAX_SERVER_TURNS ||
+                isSendingTurn
               }
-              title={
-                speechSupported
-                  ? "Hablar en español (es-CO)"
-                  : "Dictado por voz disponible en Chrome/Edge HTTPS"
+              onClick={toggleVoiceInput}
+              variant="surface"
+              icon={
+                isListening ? (
+                  <MicOffIcon className="h-4 w-4 text-primary" />
+                ) : (
+                  <MicIcon className="h-4 w-4" />
+                )
               }
-              className={`inline-flex items-center justify-center gap-2 rounded-md border px-3.5 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                isListening
-                  ? "border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]"
-                  : "border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50"
-              }`}
-            >
-              {isListening ? (
-                <>
-                  <span className="voice-pulse-dot h-2.5 w-2.5 rounded-full bg-[#DC2626]" />
-                  <MicOff className="h-4 w-4" aria-hidden="true" />
-                  Detener
-                </>
-              ) : (
-                <>
-                  <Mic className="h-4 w-4" aria-hidden="true" />
-                  Hablar
-                </>
-              )}
-            </button>
-
-            <label htmlFor="server-response" className="sr-only">
-              Tu respuesta como servidor público
+              className={cn(isListening && "border-primary text-primary")}
+            />
+            <label htmlFor="server-turn" className="sr-only">
+              Tu respuesta al ciudadano
             </label>
             <input
-              id="server-response"
+              id="server-turn"
               type="text"
               value={inputText}
-              onChange={(e) => {
-                latestInputRef.current = e.target.value;
-                setInputText(e.target.value);
-              }}
-              maxLength={1500}
-              autoComplete="off"
-              disabled={serverTurnsCount >= 4}
-              aria-describedby={
-                serverTurnsCount >= 4 ? "turn-limit-hint" : undefined
+              onChange={(event) => setInputText(event.target.value)}
+              disabled={serverTurnsCount >= MAX_SERVER_TURNS || isSendingTurn}
+              placeholder={
+                serverTurnsCount >= MAX_SERVER_TURNS
+                  ? "Alcanzaste el máximo de turnos. Finaliza y evalúa."
+                  : "Escribe tu respuesta o usa el micrófono"
               }
-              placeholder="Responde con empatía, lenguaje claro y confirma el siguiente paso..."
-              className="flex-1 rounded-md border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] disabled:cursor-not-allowed disabled:opacity-50"
+              className={controlClasses}
             />
-
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={
-                !inputText.trim() ||
+                serverTurnsCount >= MAX_SERVER_TURNS ||
                 isSendingTurn ||
-                serverTurnsCount >= 4
+                inputText.trim().length === 0
               }
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1E3A8A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-50"
+              leadingIcon={
+                <PaperPlaneIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              }
             >
-              <Send className="h-4 w-4" aria-hidden="true" />
               Enviar
-            </button>
+            </Button>
           </div>
-
-          {serverTurnsCount >= 4 && (
-            <p
-              id="turn-limit-hint"
-              className="mt-2 text-xs font-medium text-[#D97706]"
-            >
-              Alcanzaste el límite de 4 turnos. Finaliza y evalúa tu práctica.
-            </p>
-          )}
         </form>
       </section>
     </div>

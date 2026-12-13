@@ -1,4 +1,5 @@
 import { getNonVerbalActionMeta } from "@/lib/non-verbal";
+import { formatRubricForPrompt } from "@/lib/rubric";
 import type { TranscriptTurn } from "@/lib/schemas";
 
 export function formatTranscriptText(transcript: TranscriptTurn[]): string {
@@ -95,11 +96,9 @@ ${params.protocolPoints.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 TRANSCRIPCIÓN:
 ${formatTranscriptText(params.transcript)}
 
-CALIFICA EN ESCALA ENTERA 0..4 (incluyendo señales no verbales [Lenguaje no verbal: ...] y pausa emocional cuando existan):
-- empathy (0..4): 0 frío/discriminatorio o gesto apresurado evitando contacto visual, 4 excepcional cercanía, postura abierta y enfoque diferencial.
-- clarity (0..4): 0 jerga/legalismos, 4 cristalino en pasos simples (reforzado si señala pasos en guía/papel).
-- deescalation (0..4): 0 discute/escala o gesto impaciente, 4 transforma tensión en colaboración (valora bajar tono/ofrecer asiento o aplicar pausa/relevo respetuoso sin culpar al ciudadano).
-- resolution (0..4): 0 devuelve sin ruta, 4 ruta concreta + confirma comprensión P2.9.
+CALIFICA CADA COMPETENCIA POR SEPARADO EN ESCALA ENTERA 0..4 (incluyendo señales no verbales [Lenguaje no verbal: ...] y pausa emocional cuando existan).
+Usa solo enteros. Si dudas entre dos niveles, asigna el más alto cuya descripción la atención cumpla por completo.
+${formatRubricForPrompt()}
 
 ALERTAS PROBABILÍSTICAS (0.0 a 1.0):
 - defensiveToneProb: probabilidad de tono defensivo, cortante, gesto apresurado/evitativo o culpar al ciudadano/otra área.
