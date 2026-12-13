@@ -1,34 +1,67 @@
 import { NextResponse } from "next/server";
 import { guardApi } from "@/lib/auth/require";
-import { buildDashboardResponse } from "@/lib/dashboard";
+import {
+  WEEK_LABELS,
+  buildDashboardResponse,
+  filterDashboardInput,
+  type DashboardQueryFilters,
+} from "@/lib/dashboard";
 import { isDatabaseConfigured } from "@/lib/db";
 import { getMockDashboardResponse } from "@/lib/mocks";
 import { loadDashboardInputFromDatabase } from "@/lib/repository";
-import { DashboardResponseSchema, type DashboardResponse } from "@/lib/schemas";
+import {
+  DashboardResponseSchema,
+  type DashboardResponse,
+  type EvaluationEngine,
+} from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
+
+function parseFilters(req?: Request): DashboardQueryFilters {
+  if (!req) return {};
+  const url = new URL(req.url);
+  const entityId = url.searchParams.get("entityId")?.trim();
+  const weekParam = url.searchParams.get("week")?.trim();
+  const engineParam = url.searchParams.get("engine")?.trim();
+
+  const week = WEEK_LABELS.includes(weekParam as (typeof WEEK_LABELS)[number])
+    ? weekParam
+    : undefined;
+  const engine: EvaluationEngine | undefined =
+    engineParam === "gemini" || engineParam === "mock" ? engineParam : undefined;
+
+  return {
+    entityId: entityId && entityId !== "all" ? entityId : undefined,
+    week,
+    engine,
+  };
+}
 
 /**
  * PostgreSQL si `DATABASE_URL` está configurada; si no, o si la consulta falla,
  * el store en memoria. El campo `source` de la respuesta dice cuál se usó.
  */
-async function loadDashboard(): Promise<DashboardResponse> {
+async function loadDashboard(filters: DashboardQueryFilters): Promise<DashboardResponse> {
   if (!isDatabaseConfigured()) return getMockDashboardResponse();
 
   try {
-    return buildDashboardResponse(await loadDashboardInputFromDatabase());
+    const raw = await loadDashboardInputFromDatabase();
+    return buildDashboardResponse(filterDashboardInput(raw, filters));
   } catch (err) {
     console.error("[/api/dashboard] Error leyendo PostgreSQL; se usan datos mock:", err);
     return getMockDashboardResponse();
   }
 }
 
-export async function GET() {
+export function GET(): Promise<NextResponse>;
+export function GET(req: Request): Promise<NextResponse>;
+export async function GET(req?: Request) {
   const guard = await guardApi(["admin"]);
   if (!guard.ok) return guard.response;
 
   try {
-    const payload = DashboardResponseSchema.parse(await loadDashboard());
+    const filters = parseFilters(req);
+    const payload = DashboardResponseSchema.parse(await loadDashboard(filters));
     return NextResponse.json(payload, {
       headers: { "Cache-Control": "no-store" },
     });
