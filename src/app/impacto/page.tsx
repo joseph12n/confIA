@@ -2,189 +2,61 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  AlertTriangle,
-  FlaskConical,
-  Info,
-  Loader2,
-  Radio,
-  RefreshCw,
-  ShieldAlert,
-} from "lucide-react";
+  BarChartIcon,
+  ClockIcon,
+  Component1Icon,
+  DashboardIcon,
+  ExclamationTriangleIcon,
+  PersonIcon,
+  RadiobuttonIcon,
+  ReloadIcon,
+  TableIcon,
+  TargetIcon,
+} from "@radix-ui/react-icons";
 import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
+import { CountUp } from "@/components/motion";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  SectionHeader,
+  Skeleton,
+  Stat,
+} from "@/components/ui";
 import {
   BASELINE_2026,
-  getImpactPrivacyPolicy,
   MIN_PARTICIPANTS_FOR_DISTRIBUTION,
+  getImpactPrivacyPolicy,
   showEntityComparisonMetrics,
 } from "@/lib/baseline-2026";
-import type {
-  DashboardResponse,
-  EntityComparison,
-  EvaluationEngine,
-  LatestPractice,
-  PriorityGap,
-} from "@/lib/schemas";
+import type { DashboardResponse, EvaluationEngine } from "@/lib/schemas";
+import { cn } from "@/lib/cn";
 
 const ENGINE_LABELS: Record<EvaluationEngine, string> = {
   gemini: "Gemini",
   mock: "Simulado (sin IA)",
 };
 
-const PRIVACY_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
+const HABIT_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
 
-function LatestPracticeBanner({
-  latest,
-  showDetails,
-}: {
-  latest: LatestPractice;
-  showDetails: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-[#1E3A8A] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-3">
-        <Radio
-          className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A8A]"
-          aria-hidden="true"
-        />
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-[#1E3A8A]">
-            Última práctica registrada
-          </div>
-          <p className="mt-0.5 text-sm font-medium text-[#0F172A]">
-            {showDetails ? (
-              <>
-                {latest.serverName} ·{" "}
-                <span className="text-[#475569]">{latest.entityName}</span> —{" "}
-                {latest.scenarioTitle}
-              </>
-            ) : (
-              <>
-                <span className="text-[#475569]">{latest.entityName}</span> —{" "}
-                {latest.scenarioTitle}
-              </>
-            )}
-          </p>
-        </div>
-      </div>
+const SECTIONS = [
+  { id: "resumen", label: "Resumen", icon: DashboardIcon },
+  { id: "brechas", label: "Brechas", icon: ExclamationTriangleIcon },
+  { id: "entidades", label: "Entidades", icon: TableIcon },
+  { id: "linea-base", label: "Línea base 2026", icon: ClockIcon },
+] as const;
 
-      <div className="flex flex-wrap items-center gap-3">
-        {showDetails ? (
-          <span className="tabular-nums rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-sm font-bold text-[#0F172A]">
-            {latest.overallScore.toFixed(1)} / 10
-          </span>
-        ) : (
-          <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#475569]">
-            Alias y puntaje ocultos (&lt; {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
-            participantes)
-          </span>
-        )}
-        <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#475569]">
-          Motor: {ENGINE_LABELS[latest.evaluationEngine]}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function PriorityGapCard({
-  priorityGap,
-  showAggregates,
-}: {
-  priorityGap: PriorityGap;
-  showAggregates: boolean;
-}) {
-  return (
-    <div className="flex flex-col justify-between rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-5 lg:col-span-4">
-      {showAggregates ? (
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#D97706]">
-            <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-            Brecha prioritaria detectada
-          </div>
-          <h2 className="mt-2 text-lg font-bold text-[#0F172A]">
-            {priorityGap.entityName}
-          </h2>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="rounded border border-[#FDE68A] bg-white px-2 py-0.5 text-xs font-semibold text-[#0F172A]">
-              Eje {priorityGap.axis}: {priorityGap.label}
-            </span>
-            <span className="tabular-nums text-sm font-bold text-[#DC2626]">
-              {priorityGap.averageScore.toFixed(1)} / 10
-            </span>
-          </div>
-          <p className="mt-3 text-sm leading-relaxed text-[#0F172A]">
-            {priorityGap.recommendation}
-          </p>
-        </div>
-      ) : (
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#D97706]">
-            <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-            Brecha prioritaria detectada
-          </div>
-          <h2 className="mt-2 text-lg font-bold text-[#0F172A]">
-            Muestra insuficiente para brecha prioritaria
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-            {PRIVACY_HIDDEN_NOTE}. La identificación de entidad y puntaje de
-            brecha se habilita desde {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
-            participantes distintos.
-          </p>
-        </div>
-      )}
-
-      <div className="mt-4 flex items-start gap-2 rounded-md border border-[#FDE68A] bg-white p-3 text-xs text-[#475569]">
-        <AlertTriangle
-          className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]"
-          aria-hidden="true"
-        />
-        <span>
-          Datos agregados en cumplimiento de la Ley 1581 de 2012 (sin PII
-          ciudadano ni cédulas de servidores).
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function EntityComparisonRow({
-  row,
-  participants,
-}: {
-  row: EntityComparison;
-  participants: number;
-}) {
-  const showRowMetrics = showEntityComparisonMetrics(row.sessions, participants);
-
-  return (
-    <tr>
-      <td className="px-4 py-3 font-medium text-[#0F172A]">
-        {row.entityName}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right text-[#475569]">
-        {showRowMetrics ? row.sessions : "—"}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right">
-        {showRowMetrics ? row.empathy.toFixed(1) : "—"}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right">
-        {showRowMetrics ? row.clarity.toFixed(1) : "—"}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right">
-        {showRowMetrics ? row.deescalation.toFixed(1) : "—"}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right font-semibold">
-        {showRowMetrics ? row.resolution.toFixed(1) : "—"}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right font-bold text-[#1E3A8A]">
-        {showRowMetrics ? row.average.toFixed(1) : "—"}
-      </td>
-      <td className="tabular-nums px-4 py-3 text-right text-[#D97706]">
-        {showRowMetrics ? `${row.alertRatePercent}%` : "—"}
-      </td>
-    </tr>
-  );
+function formatTimestamp(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString("es-CO", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export default function ImpactoPage() {
@@ -192,6 +64,7 @@ export default function ImpactoPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<string>(SECTIONS[0].id);
 
   const loadDashboard = useCallback(async (isManual = false) => {
     if (isManual) setIsRefreshing(true);
@@ -213,263 +86,447 @@ export default function ImpactoPage() {
     loadDashboard(false);
   }, [loadDashboard]);
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white p-8 text-sm text-[#475569]">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        Cargando tablero de impacto de la Alcaldía de Bogotá...
-      </div>
-    );
-  }
+  // Marca la sección visible para el índice lateral del tablero.
+  useEffect(() => {
+    if (!data) return;
+    const elements = SECTIONS.map((section) =>
+      document.getElementById(section.id)
+    ).filter((element): element is HTMLElement => element !== null);
+    if (elements.length === 0) return;
 
-  if (error || !data) {
-    return (
-      <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-6 text-sm text-[#DC2626]">
-        {error ?? "No hay datos disponibles."}
-      </div>
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top
+          );
+        if (visible[0]) setActiveSection(visible[0].target.id);
+      },
+      { rootMargin: "-15% 0px -60% 0px", threshold: 0.1 }
     );
-  }
 
-  // Bandera única de privacidad (Ley 1581, #64): sincroniza las 7 tarjetas con
-  // datos individuales para evitar inferencias cuando hay < 5 participantes.
-  const privacy = getImpactPrivacyPolicy(data.kpis.participants);
-  const showAggregates = privacy.showAggregates;
-  const hasMaskedEntityRow = data.entityComparison.some(
-    (row) => !showEntityComparisonMetrics(row.sessions, data.kpis.participants)
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [data]);
+
+  // Privacidad (Ley 1581): con pocos participantes, el conteo y la tasa de retorno
+  // describen a personas concretas igual que la distribución, así que se ocultan juntos.
+  const showHabitKpis =
+    (data?.kpis.participants ?? 0) >= MIN_PARTICIPANTS_FOR_DISTRIBUTION;
+  const privacy = getImpactPrivacyPolicy(data?.kpis.participants ?? 0);
+
+  const sectionLinks = (
+    <nav
+      aria-label="Secciones del tablero"
+      className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col"
+    >
+      {SECTIONS.map(({ id, label, icon: Icon }) => {
+        const isActive = activeSection === id;
+
+        return (
+          <a
+            key={id}
+            href={`#${id}`}
+            aria-current={isActive ? "true" : undefined}
+            className={cn(
+              "flex min-h-11 shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors duration-150 ease-confia",
+              isActive
+                ? "bg-interactive text-on-color"
+                : "text-muted hover:bg-canvas-subtle hover:text-ink",
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label}
+          </a>
+        );
+      })}
+    </nav>
   );
 
   return (
-    <div className="space-y-6">
-      {/* Encabezado y botón actualizar sin caché */}
-      <div className="flex flex-col gap-3 rounded-lg border border-[#E2E8F0] bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-[#0F172A]">
-            Tablero de Evolución — Cuidadores de la Confianza
-          </h1>
-          <p className="mt-1 text-sm text-[#475569]">
-            Práctica simulada con ciudadanos virtuales, evaluada por competencia
-            y entidad. Complementa la encuesta de satisfacción, que está saturada
-            (97,7 % en 4–5).
-          </p>
-        </div>
+    <div className="flex w-full flex-col lg:min-h-[calc(100dvh-4.0625rem)] lg:flex-row">
+      {/* Índice lateral del tablero (distribución tipo Invo) */}
+      <aside className="border-b border-line bg-surface px-4 py-3 lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0 lg:p-4">
+        <p className="hidden px-3 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted lg:block">
+          Tablero
+        </p>
+        {sectionLinks}
+      </aside>
 
-        <button
-          type="button"
-          onClick={() => loadDashboard(true)}
-          disabled={isRefreshing}
-          className="inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-slate-100"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Actualizar sin caché
-        </button>
-      </div>
-
-      {/* Punto de partida real: el problema que ConfIA ataca */}
-      <Baseline2026Panel />
-
-      {/* Separador: desde aquí, métricas de la práctica simulada en ConfIA */}
-      <div className="flex items-center gap-2 pt-2">
-        <FlaskConical className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
-        <h2 className="text-base font-bold text-[#0F172A]">
-          Lo que mide ConfIA · práctica simulada
-        </h2>
-      </div>
-
-      {/* Aviso de datos de demostración (oculto bajo umbral para no filtrar conteos) */}
-      {privacy.showDemoSessionsNotice && (data.kpis.demoSessions ?? 0) > 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#475569]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#475569]" aria-hidden="true" />
-          <span>
-            <span className="font-semibold text-[#0F172A]">Datos de demostración:</span>{" "}
-            <span className="tabular-nums">{data.kpis.demoSessions}</span> de las{" "}
-            <span className="tabular-nums">{data.kpis.totalSessions}</span> sesiones
-            son datos semilla para ilustrar el tablero, no prácticas reales.
-          </span>
-        </div>
-      )}
-
-      {/* Banner Última práctica registrada (Modo C3 bajo umbral) */}
-      {data.latestPractice && (
-        <LatestPracticeBanner
-          latest={data.latestPractice}
-          showDetails={privacy.showLatestPracticeDetails}
-        />
-      )}
-
-      {/* KPIs con tabular-nums */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-semibold text-[#475569]">
-            Sesiones evaluadas
+      <div className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-interactive">
+              Alcaldía de Bogotá · Lectura en vivo
+            </p>
+            <h1 className="mt-1 font-display text-3xl font-semibold text-ink">
+              Impacto y brechas de confianza
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+              Práctica simulada con ciudadanos virtuales, evaluada por competencia
+              y entidad. Complementa la encuesta de satisfacción, que está
+              saturada (97,7 % en 4–5).
+            </p>
           </div>
-          <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {showAggregates ? data.kpis.totalSessions : "—"}
-          </div>
-          <div className="mt-1 text-[11px] text-[#475569]">
-            {showAggregates ? "Últimas 4 semanas" : PRIVACY_HIDDEN_NOTE}
+
+          <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+            <Badge tone="interactive">
+              <span
+                className="voice-pulse-dot h-1.5 w-1.5 rounded-full bg-current"
+                aria-hidden="true"
+              />
+              En vivo
+            </Badge>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => loadDashboard(true)}
+              disabled={isRefreshing}
+              loading={isRefreshing}
+              leadingIcon={
+                <ReloadIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              }
+            >
+              Actualizar datos
+            </Button>
+            {data ? (
+              <span className="tabular-nums text-xs text-muted">
+                Actualizado {formatTimestamp(data.generatedAt)}
+              </span>
+            ) : null}
           </div>
         </div>
 
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-semibold text-[#475569]">
-            Promedio de las entidades piloto
-          </div>
-          <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {showAggregates ? (
-              <>
-                {data.kpis.overallAverage.toFixed(1)}
-                <span className="text-sm font-normal text-[#475569]"> / 10</span>
-              </>
-            ) : (
-              "—"
-            )}
-          </div>
-          <div className="mt-1 text-[11px] text-[#475569]">
-            {showAggregates ? "4 ejes del Modelo de Servicio" : PRIVACY_HIDDEN_NOTE}
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-semibold text-[#475569]">
-            Entidades piloto (FT-177)
-          </div>
-          <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {data.kpis.activeEntities}
-          </div>
-          <div className="mt-1 text-[11px] text-[#475569]">
-            Red CADE · Alcaldías · Hábitat
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-semibold text-[#475569]">
-            Tasa de alertas (≥ 0.6)
-          </div>
-          <div className="tabular-nums mt-1 text-2xl font-bold text-[#D97706]">
-            {showAggregates ? `${data.kpis.alertRatePercent}%` : "—"}
-          </div>
-          <div className="mt-1 text-[11px] text-[#475569]">
-            {showAggregates ? "Tono defensivo o sin ruta P2.9" : PRIVACY_HIDDEN_NOTE}
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-semibold text-[#475569]">
-            Participantes (identidad anónima)
-          </div>
-          <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {showAggregates ? data.kpis.participants : "—"}
-          </div>
-          <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            {showAggregates ? (
-              <>
-                1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
-                {data.kpis.sessionsDistribution.two} · 3+:{" "}
-                {data.kpis.sessionsDistribution.threePlus}
-              </>
-            ) : (
-              PRIVACY_HIDDEN_NOTE
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-semibold text-[#475569]">
-            Vuelven (3+ prácticas)
-          </div>
-          <div className="tabular-nums mt-1 text-2xl font-bold text-[#059669]">
-            {showAggregates ? `${data.kpis.repeatRatePercent}%` : "—"}
-          </div>
-          <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            {showAggregates
-              ? `Línea base 2026: ${BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones`
-              : PRIVACY_HIDDEN_NOTE}
-          </div>
-        </div>
-      </div>
-
-      {/* Evolución semanal + Brecha prioritaria */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 lg:col-span-8">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#0F172A]">
-              Evolución semanal por competencia
-            </h2>
-            <span className="text-xs text-[#475569]">
-              Fuente: {data.source === "database" ? "PostgreSQL" : "Mock Activo"}
-            </span>
-          </div>
-          {showAggregates ? (
-            <WeeklyEvolutionChart data={data.weeklyEvolution} />
-          ) : (
-            <div className="flex h-[300px] items-center justify-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-6 text-center text-sm text-[#475569]">
-              {PRIVACY_HIDDEN_NOTE}. La serie semanal por competencia se muestra
-              cuando haya al menos {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
-              participantes distintos.
+        {isLoading ? (
+          <div className="flex flex-col gap-6">
+            <Skeleton className="h-36 w-full" />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <Skeleton className="h-96 w-full lg:col-span-8" />
+              <Skeleton className="h-96 w-full lg:col-span-4" />
             </div>
-          )}
-        </div>
+            <Skeleton className="h-72 w-full" />
+          </div>
+        ) : error || !data ? (
+          <Card>
+            <Alert tone="critical" role="alert" title="No hay datos disponibles">
+              {error ?? "No hay datos disponibles."}
+            </Alert>
+          </Card>
+        ) : (
+          <>
+            <section id="resumen" className="flex scroll-mt-24 flex-col gap-4">
+              {(data.kpis.demoSessions ?? 0) > 0 ? (
+                <Alert tone="info" title="Datos de demostración">
+                  <span className="tabular-nums">{data.kpis.demoSessions}</span>{" "}
+                  de las{" "}
+                  <span className="tabular-nums">{data.kpis.totalSessions}</span>{" "}
+                  sesiones son datos semilla para ilustrar el tablero, no prácticas
+                  reales.
+                </Alert>
+              ) : null}
 
-        <PriorityGapCard
-          priorityGap={data.priorityGap}
-          showAggregates={showAggregates}
-        />
-      </div>
+              {/* Tira de KPIs: una sola tarjeta con celdas separadas por líneas */}
+              <Card padding="none" className="overflow-hidden">
+                <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="bg-surface p-5">
+                    <Stat
+                      label="Sesiones evaluadas"
+                      value={<CountUp value={data.kpis.totalSessions} />}
+                      hint="Últimas 4 semanas"
+                      icon={<BarChartIcon className="h-4 w-4" aria-hidden="true" />}
+                    />
+                  </div>
+                  <div className="bg-surface p-5">
+                    <Stat
+                      label="Promedio de las entidades piloto"
+                      value={
+                        <>
+                          <CountUp value={data.kpis.overallAverage} decimals={1} />
+                          <span className="text-base font-normal text-muted"> / 10</span>
+                        </>
+                      }
+                      hint="4 ejes del Modelo de Servicio"
+                      icon={<TargetIcon className="h-4 w-4" aria-hidden="true" />}
+                    />
+                  </div>
+                  <div className="bg-surface p-5">
+                    <Stat
+                      label="Entidades piloto (FT-177)"
+                      value={<CountUp value={data.kpis.activeEntities} />}
+                      hint="Red CADE · Alcaldías · Hábitat"
+                      icon={<Component1Icon className="h-4 w-4" aria-hidden="true" />}
+                    />
+                  </div>
+                  <div className="bg-surface p-5">
+                    <Stat
+                      label="Tasa de alertas (≥ 0.6)"
+                      value={
+                        <CountUp value={data.kpis.alertRatePercent} suffix="%" />
+                      }
+                      hint="Tono defensivo o sin ruta P2.9"
+                      tone="warning"
+                      icon={
+                        <ExclamationTriangleIcon
+                          className="h-4 w-4"
+                          aria-hidden="true"
+                        />
+                      }
+                    />
+                  </div>
+                </div>
+              </Card>
 
-      {/* Comparativa entre entidades */}
-      <div className="rounded-lg border border-[#E2E8F0] bg-white p-5">
-        <h2 className="text-base font-bold text-[#0F172A]">
-          Comparativa entre entidades priorizadas (FT-177)
-        </h2>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs uppercase text-[#475569]">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Entidad</th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Sesiones
-                </th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Empatía
-                </th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Claridad
-                </th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Tensión
-                </th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Resolución P2.9
-                </th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Promedio
-                </th>
-                <th className="px-4 py-2.5 font-semibold text-right">
-                  Alertas
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
-              {data.entityComparison.map((row) => (
-                <EntityComparisonRow
-                  key={row.entityId}
-                  row={row}
-                  participants={data.kpis.participants}
+              <Card padding="none" className="overflow-hidden">
+                <div className="flex flex-col gap-1 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="font-display text-lg font-semibold text-ink">
+                    Hábito de práctica
+                  </h2>
+                  <p className="text-xs text-muted">
+                    Identidad anónima (cookie opaca), sin datos personales.
+                  </p>
+                </div>
+                <div className="grid gap-px bg-line sm:grid-cols-2">
+                  <div className="bg-surface p-5">
+                    <Stat
+                      label="Participantes"
+                      value={
+                        showHabitKpis ? (
+                          <CountUp value={data.kpis.participants} />
+                        ) : (
+                          "—"
+                        )
+                      }
+                      hint={
+                        showHabitKpis ? (
+                          <span className="tabular-nums">
+                            1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
+                            {data.kpis.sessionsDistribution.two} · 3+:{" "}
+                            {data.kpis.sessionsDistribution.threePlus}
+                          </span>
+                        ) : (
+                          HABIT_HIDDEN_NOTE
+                        )
+                      }
+                      icon={<PersonIcon className="h-4 w-4" aria-hidden="true" />}
+                    />
+                  </div>
+                  <div className="bg-surface p-5">
+                    <Stat
+                      label="Vuelven (3+ prácticas)"
+                      value={
+                        showHabitKpis ? (
+                          <CountUp value={data.kpis.repeatRatePercent} suffix="%" />
+                        ) : (
+                          "—"
+                        )
+                      }
+                      hint={
+                        showHabitKpis
+                          ? `Línea base 2026: ${BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones`
+                          : HABIT_HIDDEN_NOTE
+                      }
+                      tone="positive"
+                      icon={<ReloadIcon className="h-4 w-4" aria-hidden="true" />}
+                    />
+                  </div>
+                </div>
+              </Card>
+
+              {data.latestPractice ? (
+                <Card className="relative flex flex-col gap-3 overflow-hidden pl-6 sm:flex-row sm:items-center sm:justify-between">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-1.5 bg-primary"
+                  />
+                  <div className="flex items-start gap-3">
+                    <RadiobuttonIcon
+                      className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                        Última práctica registrada
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-ink">
+                        {privacy.showLatestPracticeDetails
+                          ? `${data.latestPractice.serverName} · `
+                          : null}
+                        <span className="text-muted">
+                          {data.latestPractice.entityName}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {data.latestPractice.scenarioTitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {privacy.showLatestPracticeDetails ? (
+                      <span className="tabular-nums inline-flex items-baseline gap-1 rounded-full bg-canvas-subtle px-3 py-1 text-sm font-bold text-ink">
+                        {data.latestPractice.overallScore.toFixed(1)}
+                        <span className="text-xs font-normal text-muted">
+                          / 10
+                        </span>
+                      </span>
+                    ) : (
+                      <Badge tone="neutral">
+                        Alias y puntaje ocultos (&lt;{" "}
+                        {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes)
+                      </Badge>
+                    )}
+                    <Badge tone="neutral">
+                      Motor:{" "}
+                      {ENGINE_LABELS[data.latestPractice.evaluationEngine]}
+                    </Badge>
+                  </div>
+                </Card>
+              ) : null}
+            </section>
+
+            <section
+              id="brechas"
+              className="grid scroll-mt-24 gap-6 lg:grid-cols-12"
+            >
+              <Card className="min-w-0 lg:col-span-8">
+                <SectionHeader
+                  title="Evolución semanal por competencia"
+                  description="Cuatro semanas de práctica simulada en los 4 ejes del Modelo de Servicio."
+                  actions={
+                    <span className="text-xs text-muted">
+                      Fuente:{" "}
+                      {data.source === "database" ? "PostgreSQL" : "Datos locales"}
+                    </span>
+                  }
                 />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {hasMaskedEntityRow && (
-          <p className="mt-3 text-xs text-[#475569]">
-            Las filas con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} sesiones
-            (o con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes en
-            el tablero) muestran «—» en todas sus columnas numéricas por privacidad
-            (Ley 1581).
-          </p>
+                <div className="mt-4">
+                  <WeeklyEvolutionChart data={data.weeklyEvolution} />
+                </div>
+              </Card>
+
+              {/* Tarjeta de acento: la brecha prioritaria */}
+              <Card
+                surface="interactive"
+                className="flex min-w-0 flex-col justify-between lg:col-span-4"
+              >
+                <div>
+                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] opacity-80">
+                    <ExclamationTriangleIcon
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    />
+                    Brecha prioritaria detectada
+                  </p>
+                  <h2 className="mt-3 font-display text-2xl font-semibold leading-tight">
+                    {data.priorityGap.entityName}
+                  </h2>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-on-color/15 px-2.5 py-0.5 text-xs font-semibold">
+                      Eje {data.priorityGap.axis}: {data.priorityGap.label}
+                    </span>
+                    <span className="tabular-nums text-sm font-bold">
+                      {data.priorityGap.averageScore.toFixed(1)} / 10
+                    </span>
+                  </div>
+                  <p className="mt-4 text-sm leading-relaxed opacity-90">
+                    {data.priorityGap.recommendation}
+                  </p>
+                </div>
+
+                <p className="mt-6 rounded-sm bg-on-color/10 p-3 text-xs leading-relaxed opacity-85">
+                  Datos agregados en cumplimiento de la Ley 1581 de 2012 (sin PII
+                  ciudadano ni cédulas de servidores).
+                </p>
+              </Card>
+            </section>
+
+            <section id="entidades" className="scroll-mt-24">
+              <Card padding="none" className="overflow-hidden">
+                <div className="border-b border-line px-5 py-4">
+                  <SectionHeader
+                    title="Comparativa entre entidades priorizadas (FT-177)"
+                    description="Sesiones, competencias y alertas por entidad piloto."
+                  />
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                    <thead className="border-b border-line bg-surface-muted text-xs uppercase tracking-[0.12em] text-muted">
+                      <tr>
+                        <th scope="col" className="px-5 py-3 font-semibold">
+                          Entidad
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Sesiones
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Empatía
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Claridad
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Tensión
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Resolución P2.9
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Promedio
+                        </th>
+                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                          Alertas
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {data.entityComparison.map((row) => {
+                        const showRowMetrics = showEntityComparisonMetrics(
+                          row.sessions,
+                          data.kpis.participants,
+                        );
+
+                        return (
+                        <tr key={row.entityId} className="hover:bg-surface-muted">
+                          <td className="px-5 py-4 font-medium text-ink">
+                            {row.entityName}
+                          </td>
+                          <td className="tabular-nums px-5 py-4 text-right text-muted">
+                            {showRowMetrics ? row.sessions : "—"}
+                          </td>
+                          <td className="tabular-nums px-5 py-4 text-right">
+                            {showRowMetrics ? row.empathy.toFixed(1) : "—"}
+                          </td>
+                          <td className="tabular-nums px-5 py-4 text-right">
+                            {showRowMetrics ? row.clarity.toFixed(1) : "—"}
+                          </td>
+                          <td className="tabular-nums px-5 py-4 text-right">
+                            {showRowMetrics ? row.deescalation.toFixed(1) : "—"}
+                          </td>
+                          <td className="tabular-nums px-5 py-4 text-right font-semibold">
+                            {showRowMetrics ? row.resolution.toFixed(1) : "—"}
+                          </td>
+                          <td className="tabular-nums px-5 py-4 text-right font-bold text-interactive">
+                            {showRowMetrics ? row.average.toFixed(1) : "—"}
+                          </td>
+                          <td className="px-5 py-4 text-right">
+                            <Badge tone="neutral" className="tabular-nums">
+                              {showRowMetrics ? `${row.alertRatePercent}%` : "—"}
+                            </Badge>
+                          </td>
+                        </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </section>
+
+            <section id="linea-base" className="scroll-mt-24">
+              <Baseline2026Panel />
+            </section>
+          </>
         )}
       </div>
     </div>
