@@ -257,8 +257,9 @@ export function OnboardingIntro({
                   <span>
                     Al final recibes un reporte de <strong>4 competencias</strong> y un
                     micro-hábito (la evaluación es independiente del chat). No uses
-                    datos personales reales: el alias es de demostración y nada de tu
-                    conversación se publica en `/impacto`.
+                    datos personales reales: usa un alias institucional sin datos
+                    personales (Ley 1581) y nada de tu conversación se publica en{" "}
+                    <code>/impacto</code>.
                   </span>
                 </li>
               </ul>

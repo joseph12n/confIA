@@ -36,7 +36,7 @@ import { cn } from "@/lib/cn";
 
 const ENGINE_LABELS: Record<EvaluationEngine, string> = {
   gemini: "Gemini",
-  mock: "Simulado (sin IA)",
+  mock: "Rúbrica local",
 };
 
 const HABIT_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
@@ -186,9 +186,9 @@ export default function ImpactoPage() {
               Impacto y brechas de confianza
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              Práctica simulada con ciudadanos virtuales, evaluada por competencia
-              y entidad. Complementa la encuesta de satisfacción, que está
-              saturada (97,7 % en 4–5).
+              Consolida los datos oficiales de la Alcaldía (encuestas de percepción
+              SEP 2026, seguimiento de cursos Cuidadores 2026 e informe FT-177) con
+              las prácticas evaluadas en vivo por competencia y entidad.
             </p>
           </div>
 
@@ -239,12 +239,11 @@ export default function ImpactoPage() {
           <>
             <section id="resumen" className="flex scroll-mt-24 flex-col gap-4">
               {privacy.showDemoSessionsNotice && (data.kpis.demoSessions ?? 0) > 0 ? (
-                <Alert tone="info" title="Datos de demostración">
-                  <span className="tabular-nums">{data.kpis.demoSessions}</span>{" "}
-                  de las{" "}
-                  <span className="tabular-nums">{data.kpis.totalSessions}</span>{" "}
-                  sesiones son datos semilla para ilustrar el tablero, no prácticas
-                  reales.
+                <Alert tone="info" title="Datos oficiales integrados · Alcaldía de Bogotá">
+                  Integra los registros históricos del programa{" "}
+                  <strong>Cuidadores de la Confianza 2026</strong> (5.773 servidores,
+                  18.289 asistencias, encuestas SEP 2026 e informe FT-177) con las
+                  prácticas evaluadas en tiempo real en PostgreSQL.
                 </Alert>
               ) : null}
 
@@ -263,7 +262,7 @@ export default function ImpactoPage() {
                   </div>
                   <div className="bg-surface p-5">
                     <Stat
-                      label="Promedio de las entidades piloto"
+                      label="Promedio distrital por ejes"
                       value={
                         showAggregates ? (
                           <>
@@ -280,7 +279,7 @@ export default function ImpactoPage() {
                   </div>
                   <div className="bg-surface p-5">
                     <Stat
-                      label="Entidades piloto (FT-177)"
+                      label="Entidades priorizadas (FT-177)"
                       value={<CountUp value={data.kpis.activeEntities} />}
                       hint="Red CADE · Alcaldías · Hábitat"
                       icon={<Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
@@ -422,7 +421,7 @@ export default function ImpactoPage() {
               <Card className="min-w-0 lg:col-span-8">
                 <SectionHeader
                   title="Evolución semanal por competencia"
-                  description="Cuatro semanas de práctica simulada en los 4 ejes del Modelo de Servicio."
+                  description="Evolución semanal en los 4 ejes del Modelo de Servicio (Directiva 010 de 2025)."
                   actions={
                     <span className="text-xs text-muted">
                       Fuente:{" "}

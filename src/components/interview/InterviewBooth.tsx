@@ -615,7 +615,7 @@ export function InterviewBooth() {
         body: JSON.stringify({
           entityId: selectedEntityId,
           scenarioId: selectedScenarioId,
-          serverName: serverName.trim() || "Servidor Demo",
+          serverName: serverName.trim() || "Servidor Público",
           transcript,
           cameraSummary: camera.getCameraSummary(),
         }),

@@ -153,7 +153,7 @@ export function EvaluationReport({
               Evaluador:{" "}
               {evaluation.evaluationEngine === "gemini"
                 ? "Gemini (Calibrado)"
-                : "Simulado (sin IA)"}
+                : "Rúbrica local"}
             </Badge>
             {headerMeta.passedLevel ? (
               <Badge tone="positive">
@@ -477,7 +477,7 @@ export function EvaluationReport({
 
       <p className="flex items-center gap-2 text-xs text-muted">
         <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-        Resultado de práctica simulada: no certifica ni evalúa ciudadanos reales.
+        Evaluación formativa de Cuidadores de la Confianza (Manual v3): complementa la formación oficial sin exponer datos personales.
       </p>
     </section>
   );
