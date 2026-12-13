@@ -1,11 +1,13 @@
 "use client";
 
-import { AlertTriangle, Plus, Sparkles, Video } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Plus, RotateCcw, Sparkles, Trophy, Video } from "lucide-react";
 import { AnimatedBar, CountUp, Stagger, StaggerItem } from "@/components/motion";
 import { Alert, Badge, Button, Card, SectionHeader } from "@/components/ui";
 import type { CompetencyKey, EvaluateResponse } from "@/lib/schemas";
 import {
   COMPETENCY_META,
+  MAX_SCORE,
+  PASSING_SCORE,
   PILLARS,
   PILLAR_KEYS,
   computePillarScores,
@@ -14,8 +16,13 @@ import {
 } from "@/lib/scoring";
 
 interface EvaluationReportProps {
-  evaluation: EvaluateResponse;
-  onReset: () => void;
+  readonly evaluation: EvaluateResponse;
+  readonly onReset: () => void;
+  readonly passingScore?: number;
+  readonly pointsEarned?: number;
+  readonly nextScenarioTitle?: string | null;
+  readonly allEntityLevelsCompleted?: boolean;
+  readonly onContinueNext?: () => void;
 }
 
 const BAND_META: Record<
@@ -38,12 +45,95 @@ const COMPETENCY_KEYS: CompetencyKey[] = [
   "resolution",
 ];
 
+interface ReportHeaderMeta {
+  passedLevel: boolean;
+  missingPoints: number;
+  actionLabel: string;
+  headline: string;
+  iconKind: "next" | "new" | "retry";
+  onAction: () => void;
+}
+
+function resolveReportHeaderMeta(params: {
+  overallScore: number;
+  entityName: string;
+  passingScore: number;
+  nextScenarioTitle?: string | null;
+  allEntityLevelsCompleted: boolean;
+  onContinueNext?: () => void;
+  onReset: () => void;
+}): ReportHeaderMeta {
+  const passedLevel = params.overallScore >= params.passingScore;
+  const missingPoints = Math.max(
+    0,
+    Math.round((params.passingScore - params.overallScore) * 10) / 10
+  );
+
+  if (!passedLevel) {
+    return {
+      passedLevel: false,
+      missingPoints,
+      actionLabel: "Reintentar nivel",
+      headline: `Necesitas entre ${params.passingScore.toFixed(1)} y ${MAX_SCORE.toFixed(1)} puntos para cerrar este nivel y avanzar al siguiente.`,
+      iconKind: "retry",
+      onAction: params.onReset,
+    };
+  }
+
+  let headline = "Nivel cerrado en tu ruta de aprendizaje.";
+  if (params.nextScenarioTitle) {
+    headline = `Nivel cerrado. Desbloqueaste: "${params.nextScenarioTitle}".`;
+  } else if (params.allEntityLevelsCompleted) {
+    headline = `¡Completaste todos los niveles de ${params.entityName}!`;
+  }
+
+  let actionLabel = "Nueva práctica";
+  if (params.onContinueNext && params.nextScenarioTitle) {
+    actionLabel = "Continuar al siguiente nivel";
+  } else if (params.onContinueNext && params.allEntityLevelsCompleted) {
+    actionLabel = "Explorar otra entidad";
+  }
+
+  return {
+    passedLevel: true,
+    missingPoints: 0,
+    actionLabel,
+    headline,
+    iconKind: params.onContinueNext ? "next" : "new",
+    onAction: params.onContinueNext ?? params.onReset,
+  };
+}
+
+function ReportActionIcon({ iconKind }: Readonly<{ iconKind: ReportHeaderMeta["iconKind"] }>) {
+  if (iconKind === "next") {
+    return <ArrowRight className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
+  }
+  if (iconKind === "new") {
+    return <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />;
+  }
+  return <RotateCcw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
+}
+
 export function EvaluationReport({
   evaluation,
   onReset,
+  passingScore = PASSING_SCORE,
+  pointsEarned,
+  nextScenarioTitle,
+  allEntityLevelsCompleted = false,
+  onContinueNext,
 }: EvaluationReportProps) {
   const overallBand = getScoreBand(evaluation.overallScore);
   const pillarScores = computePillarScores(evaluation.scores);
+  const headerMeta = resolveReportHeaderMeta({
+    overallScore: evaluation.overallScore,
+    entityName: evaluation.entityName,
+    passingScore,
+    nextScenarioTitle,
+    allEntityLevelsCompleted,
+    onContinueNext,
+    onReset,
+  });
 
   return (
     <section
@@ -65,6 +155,24 @@ export function EvaluationReport({
                 ? "Gemini (Calibrado)"
                 : "Simulado (sin IA)"}
             </Badge>
+            {headerMeta.passedLevel ? (
+              <Badge tone="positive">
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                  Nivel superado (≥ {passingScore.toFixed(1)})
+                </span>
+              </Badge>
+            ) : (
+              <Badge tone="warning">
+                Faltan {headerMeta.missingPoints.toFixed(1)} pts (mín. {passingScore.toFixed(1)})
+              </Badge>
+            )}
+            {typeof pointsEarned === "number" ? (
+              <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-warning">
+                <Trophy className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                +{pointsEarned} pts
+              </span>
+            ) : null}
             <span className="text-xs font-medium text-muted">
               {evaluation.entityName} · {evaluation.serverName}
             </span>
@@ -74,6 +182,15 @@ export function EvaluationReport({
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             {evaluation.feedback.summary}
+          </p>
+          <p
+            className={
+              headerMeta.passedLevel
+                ? "mt-2 text-xs font-semibold text-positive"
+                : "mt-2 text-xs font-medium text-warning"
+            }
+          >
+            {headerMeta.headline}
           </p>
         </div>
 
@@ -92,10 +209,10 @@ export function EvaluationReport({
           </div>
           <Button
             variant="primary"
-            onClick={onReset}
-            trailingIcon={<Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+            onClick={headerMeta.onAction}
+            trailingIcon={<ReportActionIcon iconKind={headerMeta.iconKind} />}
           >
-            Nueva práctica
+            {headerMeta.actionLabel}
           </Button>
         </div>
       </Card>

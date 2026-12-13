@@ -1,5 +1,6 @@
 import { buildDashboardResponse } from "@/lib/dashboard";
 import { getNonVerbalActionMeta } from "@/lib/non-verbal";
+import { aggregateRoadmapFromRows } from "@/lib/roadmap";
 import type {
   ChatRequest,
   ChatResponse,
@@ -12,10 +13,12 @@ import type {
   Entity,
   EvaluationEngine,
   GenerateScenarioRequest,
+  RoadmapSummary,
   Scenario,
   ScenarioDraft,
   TranscriptTurn,
 } from "@/lib/schemas";
+import { computeOverallScore } from "@/lib/scoring";
 import { buildSeedSessions, SEED_ENTITIES, SEED_SCENARIOS } from "@/lib/seed-data";
 
 interface StoredSession {
@@ -781,4 +784,25 @@ export function getMockDashboardResponse(now = new Date()): DashboardResponse {
     sessions: store.sessions,
     now,
   });
+}
+
+export function getMockRoadmapProgress(participantKey: string | null): RoadmapSummary {
+  if (!participantKey) {
+    return aggregateRoadmapFromRows([]);
+  }
+
+  const sessions = [...getMockStore().sessions]
+    .filter(
+      (s) =>
+        s.participantKey === participantKey &&
+        !(s.participantKey ?? "").startsWith("seed:")
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+  return aggregateRoadmapFromRows(
+    sessions.map((session) => ({
+      scenarioId: session.scenarioId,
+      overallScore: computeOverallScore(session.scores),
+    }))
+  );
 }

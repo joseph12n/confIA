@@ -292,3 +292,22 @@ export const DashboardResponseSchema = z.object({
   priorityGap: PriorityGapSchema,
 });
 export type DashboardResponse = z.infer<typeof DashboardResponseSchema>;
+
+export const ScenarioProgressEntrySchema = z.object({
+  scenarioId: z.string().min(1),
+  bestScore: z.number().min(0).max(10),
+  lastScore: z.number().min(0).max(10),
+  attempts: z.number().int().nonnegative(),
+  passed: z.boolean(),
+});
+export type ScenarioProgressEntry = z.infer<typeof ScenarioProgressEntrySchema>;
+
+export const RoadmapSummarySchema = z.object({
+  entries: z.array(ScenarioProgressEntrySchema),
+  totalPoints: z.number().int().nonnegative(),
+  totalSessions: z.number().int().nonnegative(),
+  passedCount: z.number().int().nonnegative(),
+  passingScore: z.number().min(1).max(10),
+  maxScore: z.number().min(1).max(10),
+});
+export type RoadmapSummary = z.infer<typeof RoadmapSummarySchema>;
