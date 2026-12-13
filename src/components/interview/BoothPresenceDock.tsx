@@ -201,7 +201,7 @@ export function DesktopOrbPanel({
     <aside
       aria-label="Indicador de voz y asertividad"
       className={cn(
-        "glass-surface hidden shrink-0 flex-col items-center justify-between gap-4 rounded-2xl shadow-raised lg:flex",
+        "glass-surface hidden min-h-0 shrink-0 flex-col items-center justify-between gap-4 overflow-y-auto rounded-2xl shadow-raised lg:flex",
         compact ? "w-48 p-4 xl:w-56" : "w-64 p-5 xl:w-72"
       )}
     >
@@ -253,8 +253,8 @@ export function DesktopCameraPanel({
     <aside
       aria-label="Cámara en vivo y presencia no verbal"
       className={cn(
-        "glass-surface hidden shrink-0 flex-col justify-between gap-4 rounded-2xl shadow-raised lg:flex",
-        compact ? "w-56 p-4 xl:w-64" : "w-72 p-5 xl:w-80"
+        "glass-surface hidden min-h-0 shrink-0 flex-col justify-between gap-3 overflow-y-auto rounded-2xl shadow-raised lg:flex",
+        compact ? "w-56 p-3.5 xl:w-64" : "w-72 p-4 xl:w-80"
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -274,16 +274,16 @@ export function DesktopCameraPanel({
       </div>
 
       {camera.isCameraOn ? (
-        <div className="flex flex-1 flex-col justify-between gap-3">
-          <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col justify-between gap-2.5">
+          <div className="flex min-h-0 flex-col gap-2.5">
             <video
               ref={camera.setVideoRef}
               muted
               playsInline
               autoPlay
-              className="aspect-[4/3] w-full -scale-x-100 rounded-md bg-ink object-cover shadow-card"
+              className="aspect-video max-h-[180px] w-full -scale-x-100 rounded-md bg-ink object-cover shadow-card 2xl:aspect-[4/3] 2xl:max-h-[210px]"
             />
-            <div className="rounded-sm bg-surface/80 p-3">
+            <div className="rounded-sm bg-surface/80 p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-ink">{gestureTitle}</p>
                 <span className="tabular-nums text-[11px] text-muted">
@@ -291,18 +291,18 @@ export function DesktopCameraPanel({
                 </span>
               </div>
               {camera.lastGesture?.observation ? (
-                <p className="mt-1 text-xs leading-relaxed text-muted">
+                <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                   {camera.lastGesture.observation}
                 </p>
               ) : (
-                <p className="mt-1 text-xs leading-relaxed text-muted">
+                <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                   Mantén contacto visual frontal mientras atiendes al ciudadano.
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex shrink-0 flex-col gap-1.5 pb-0.5">
             <Button
               type="button"
               variant="secondary"

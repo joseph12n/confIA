@@ -1261,7 +1261,7 @@ export function InterviewBooth() {
                     ? "Alcanzaste el máximo de turnos. Finaliza y evalúa."
                     : "Escribe tu respuesta o toca Conversar…"
                 }
-                className="min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-interactive focus:outline-none disabled:bg-canvas-subtle sm:order-2 sm:w-auto sm:flex-1"
+                className="min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 ease-confia focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/15 focus-visible:outline-none disabled:bg-canvas-subtle sm:order-2 sm:w-auto sm:flex-1"
               />
 
               <div className="flex w-full items-center gap-2 sm:contents">

@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, ListChecks, Lock, Sparkles, Trophy, UserRound, X } from "lucide-react";
-import { Button, Card, Field, IconButton, controlClasses } from "@/components/ui";
+import { Button, Card, Field, IconButton, Select, controlClasses } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { EntityRoadmap, RoadmapLevelItem } from "@/lib/roadmap";
 import type { Entity, Scenario } from "@/lib/schemas";
@@ -139,18 +139,16 @@ export function BoothSidebar({
         </div>
 
         <Field id="entity-select" label="Entidad distrital">
-          <select
+          <Select
             id="entity-select"
             value={selectedEntityId}
-            onChange={(event) => onEntityChange(event.target.value)}
-            className={controlClasses}
-          >
-            {entities.map((entity) => (
-              <option key={entity.id} value={entity.id}>
-                {entity.name}
-              </option>
-            ))}
-          </select>
+            onChange={onEntityChange}
+            placeholder="Selecciona una entidad"
+            options={entities.map((entity) => ({
+              value: entity.id,
+              label: entity.name,
+            }))}
+          />
         </Field>
 
         <Field
