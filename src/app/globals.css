@@ -170,14 +170,14 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Fondo Niebla Bogotá v2 (claro, sin rojo sólido de página). */
+/* Fondo Niebla Bogotá v2 (claro, sin rojo sólido de página; tinte rojo reducido 25 %). */
 .niebla-roja {
   background: linear-gradient(
     180deg,
     #ffffff 0%,
-    #fff7f8 40%,
-    #fdedf0 78%,
-    #f8c7cd 100%
+    #fff9fa 40%,
+    #fef2f4 78%,
+    #fad5da 100%
   );
 }
 
@@ -215,11 +215,10 @@
   color: var(--confia-on-color);
 }
 
-/* Burbuja Niebla Roja para el ciudadano simulado en cabina (sin azul fuerte). */
+/* Burbuja del ciudadano simulado en cabina: fondo blanco plano y borde fino uniforme. */
 .citizen-mist-card {
-  background: linear-gradient(155deg, #ffffff 0%, #fff4f6 55%, #fdedf0 100%);
+  background: var(--confia-surface);
   border: 1px solid rgba(228, 3, 46, 0.2);
-  border-left: 3px solid var(--confia-brand-red);
   color: var(--confia-text);
 }
 
