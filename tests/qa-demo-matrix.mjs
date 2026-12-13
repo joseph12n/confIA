@@ -648,16 +648,19 @@ async function main() {
           const button = page.getByRole("button", { name: /Actualizar/i }).first();
           await button.waitFor({ timeout: 15_000 });
           const label = (await button.innerText()).replace(/\s+/g, " ").trim();
-          assert.equal(
-            label,
-            "Actualizar datos",
-            `la etiqueta real del botón cambió: "${label}"`
+          // Antes del PR #114 el botón decía "Actualizar datos" (H-02). Acepta
+          // ambas etiquetas para poder correr el script antes y después del merge.
+          assert.ok(
+            ["Actualizar sin caché", "Actualizar datos"].includes(label),
+            `la etiqueta real del botón cambió a algo inesperado: "${label}"`
           );
+          const etiquetaPedida = label === "Actualizar sin caché";
           return {
             url: page.url(),
-            nota:
-              `Etiqueta real del botón: "${label}" (no *Actualizar sin caché* como pide la issue #13; ` +
-              "H-02 sigue vigente y es cosmético: el criterio funcional de C-01 se cumple).",
+            nota: etiquetaPedida
+              ? `Etiqueta real del botón: "${label}" (H-02 resuelto: coincide con la issue #13).`
+              : `Etiqueta real del botón: "${label}" (no *Actualizar sin caché* como pide la issue #13; ` +
+                "H-02 vigente y cosmético: el criterio funcional de C-01 se cumple. El PR #114 lo corrige).",
             evidencia: results.find((entry) => entry.check === "C-01")?.evidencia ?? null,
           };
         },
