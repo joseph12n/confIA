@@ -232,9 +232,10 @@ describe("rutas de sesión", () => {
       assert.equal((await readJson(res)).error, "No hay sesión activa.");
     });
 
-    it("responde 401 con token inválido sin distinguirlo de 'sin sesión'", async () => {
-      // Comportamiento actual: `readSessionClaims` devuelve null tanto si falta la cookie
-      // como si el token no verifica, así que ambos casos comparten mensaje.
+    it("responde 401 con token inválido compartiendo mensaje con 'sin sesión'", async () => {
+      // Contrato de #82: `readSessionClaims` devuelve null tanto si falta la cookie como si el
+      // token no verifica, así que ambos casos comparten mensaje. Es deliberado: distinguir
+      // "token corrupto" de "sin sesión" no le aporta nada al cliente y filtraría información.
       seedSessionCookie("token-que-no-verifica");
 
       const res = await meGet();
