@@ -17,6 +17,7 @@ import {
 import { BoothSidebar } from "@/components/interview/BoothSidebar";
 import { MicIcon, MicOffIcon } from "@/components/interview/BoothIcons";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
+import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
 import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
@@ -668,6 +669,7 @@ export function InterviewBooth() {
 
       const result = (await res.json()) as EvaluateResponse;
       setEvaluation(result);
+      announcePracticeCompleted();
     } catch (err) {
       setErrorMessage(
         err instanceof Error

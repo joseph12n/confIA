@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { BarChartIcon, ChatBubbleIcon, Component1Icon } from "@radix-ui/react-icons";
 import { BrandMark } from "@/components/BrandMark";
 import { cn } from "@/lib/cn";
+import { SessionControls } from "@/components/auth/SessionControls";
 
 const ROLE_LINKS = [
   {
@@ -111,6 +112,10 @@ export function RoleHeader() {
             );
           })}
         </nav>
+      </div>
+
+      <div className="w-full px-4 pb-3 sm:px-6 lg:px-8">
+        <SessionControls onBeforeNavigate={cancelSpeechOnRouteChange} />
       </div>
     </header>
   );
