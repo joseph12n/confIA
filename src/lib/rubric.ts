@@ -25,11 +25,12 @@ export interface CompetencyRubric {
 export const RUBRIC: Record<CompetencyKey, CompetencyRubric> = {
   empathy: {
     label: "Empatía y trato digno (Contener)",
-    sources: "Manual v3 §1.3 Empatía; FT-177 P2.2, P2.3, P2.7, P2.11",
+    sources:
+      "Manual v3 §1.3 Empatía; FT-177 P2.2, P2.3, P2.7, P2.11; capacitaciones de accesibilidad y Lengua de Señas Colombiana",
     levels: [
-      "Trato irrespetuoso, burlón o discriminatorio: descalifica o culpa al ciudadano, ignora una necesidad diferencial que el ciudadano expresa, o hace un gesto apresurado evitando el contacto visual.",
+      "Trato irrespetuoso, burlón o discriminatorio: descalifica o culpa al ciudadano, usa términos discriminatorios para referirse a personas (\"sordomudo\", \"invidente\", \"minusválido\", \"cieguito\"), ignora una necesidad diferencial que el ciudadano expresa, o hace un gesto apresurado evitando el contacto visual.",
       "Trato mecánico y frío: sin saludo ni reconocimiento de la persona, respuestas cortantes o despacha al ciudadano (\"Siguiente\"), aunque sin irrespeto explícito.",
-      "Trato correcto pero neutro: no hay irrespeto y puede usar fórmulas de cortesía, pero no reconoce la emoción ni la situación particular del ciudadano.",
+      "Trato correcto pero neutro: no hay irrespeto y puede usar fórmulas de cortesía, pero no reconoce la emoción ni la situación particular del ciudadano. También es el máximo si usa diminutivos o apelativos que incomodan (\"abuelito\", \"mi reina\", P2.7), aunque sea con buena intención.",
       "Trato cálido: reconoce la emoción o la situación del ciudadano (\"entiendo que ya es la segunda vez\") y lo trata con respeto, idealmente por su nombre o como señor/señora (P2.11).",
       "Trato cálido y adaptado: además de reconocer la emoción, adapta la atención a la persona: enfoque diferencial cuando aplica (persona mayor, discapacidad, migrante, étnica, campesina), ajuste razonable, trato preferencial o postura abierta.",
     ],
