@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeftIcon,
@@ -30,6 +30,7 @@ import type {
   Entity,
   ScenarioDraft,
 } from "@/lib/schemas";
+import { useSession } from "@/components/auth/use-session";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 
 const GENERATE_ERROR_FALLBACK = "No se pudo generar el borrador.";
@@ -74,6 +75,7 @@ async function readGenerateErrorMessage(res: Response): Promise<string> {
 }
 
 export default function EntidadesPage() {
+  const { user, isLoading: isSessionLoading } = useSession();
   const [entities, setEntities] = useState<Entity[]>([]);
   const [isLoadingEntities, setIsLoadingEntities] = useState<boolean>(true);
   const [selectedEntityId, setSelectedEntityId] = useState<string>("");
@@ -96,17 +98,32 @@ export default function EntidadesPage() {
   const [isPanelOpen, setIsPanelOpen] = useState<boolean>(true);
   const [isMobilePanelOpen, setIsMobilePanelOpen] = useState<boolean>(false);
 
-  const catalogEmpty = !isLoadingEntities && entities.length === 0 && !errorMessage;
-  const canGenerate = !isGenerating && !isLoadingEntities && entities.length > 0;
+  /**
+   * Un líder de entidad solo publica en la suya (el backend responde 403 si no).
+   * La lista se recorta para que el formulario no ofrezca una opción que fallará.
+   */
+  const scopedEntities = useMemo(() => {
+    if (user?.role === "entity_lead" && user.entityId) {
+      return entities.filter((entity) => entity.id === user.entityId);
+    }
+    return entities;
+  }, [entities, user?.role, user?.entityId]);
+
+  const isEntityLocked = user?.role === "entity_lead" && Boolean(user.entityId);
+  const catalogEmpty = !isLoadingEntities && scopedEntities.length === 0 && !errorMessage;
+  // Mientras la sesión carga no se conoce el rol: no se ofrece generar para no
+  // arriesgar un 403 por publicar en una entidad que no es la propia.
+  const canGenerate =
+    !isGenerating &&
+    !isLoadingEntities &&
+    !isSessionLoading &&
+    scopedEntities.length > 0;
 
   useEffect(() => {
     fetch("/api/entities", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: { entities: Entity[] }) => {
         setEntities(data.entities);
-        if (data.entities[0]) {
-          setSelectedEntityId(data.entities[0].id);
-        }
       })
       .catch(() => {
         setErrorMessage("No fue posible cargar la lista de entidades.");
@@ -115,6 +132,17 @@ export default function EntidadesPage() {
         setIsLoadingEntities(false);
       });
   }, []);
+
+  useEffect(() => {
+    if (scopedEntities.length === 0) {
+      return;
+    }
+    setSelectedEntityId((current) =>
+      scopedEntities.some((entity) => entity.id === current)
+        ? current
+        : scopedEntities[0].id
+    );
+  }, [scopedEntities]);
 
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
@@ -223,22 +251,35 @@ export default function EntidadesPage() {
         </div>
 
         <form onSubmit={handleGenerate} className="flex flex-col gap-4">
-          <Field id="factory-entity" label="Entidad responsable">
+          <Field
+            id="factory-entity"
+            label="Entidad responsable"
+            hint={
+              isEntityLocked
+                ? "Solo puedes publicar escenarios de tu entidad."
+                : undefined
+            }
+          >
             <select
               id="factory-entity"
               value={selectedEntityId}
               onChange={(event) => setSelectedEntityId(event.target.value)}
-              disabled={isLoadingEntities || entities.length === 0}
+              disabled={
+                isLoadingEntities ||
+                isSessionLoading ||
+                scopedEntities.length === 0 ||
+                isEntityLocked
+              }
               className={controlClasses}
             >
-              {entities.length === 0 ? (
+              {scopedEntities.length === 0 ? (
                 <option value="">
                   {isLoadingEntities
                     ? "Cargando entidades..."
                     : "Sin entidades registradas"}
                 </option>
               ) : null}
-              {entities.map((entity) => (
+              {scopedEntities.map((entity) => (
                 <option key={entity.id} value={entity.id}>
                   {entity.name}
                 </option>

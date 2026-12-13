@@ -7,6 +7,8 @@ import { BarChartIcon, ChatBubbleIcon, Component1Icon } from "@radix-ui/react-ic
 import { BrandMark } from "@/components/BrandMark";
 import { cn } from "@/lib/cn";
 import { SessionControls } from "@/components/auth/SessionControls";
+import { useSession } from "@/components/auth/use-session";
+import { canAccess } from "@/lib/auth/roles";
 
 const ROLE_LINKS = [
   {
@@ -34,6 +36,14 @@ const ROLE_LINKS = [
 
 export function RoleHeader() {
   const pathname = usePathname();
+  const { user } = useSession();
+  const visibleLinks = ROLE_LINKS.filter(({ href }) => {
+    if (canAccess(user?.role ?? null, href)) {
+      return true;
+    }
+    // Mientras llega la sesión, la vista actual no desaparece de la nav.
+    return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  });
 
   /** Invariante anti-eco: al cambiar de vista se cancela cualquier locución en curso. */
   function cancelSpeechOnRouteChange() {
@@ -67,7 +77,7 @@ export function RoleHeader() {
           aria-label="Navegación por rol"
           className="no-scrollbar ml-auto flex min-w-0 max-w-full items-center gap-1 overflow-x-auto"
         >
-          {ROLE_LINKS.map(({ href, role, short, hint, icon: Icon }) => {
+          {visibleLinks.map(({ href, role, short, hint, icon: Icon }) => {
             const isActive =
               href === "/" ? pathname === "/" : pathname.startsWith(href);
 

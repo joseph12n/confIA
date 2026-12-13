@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { SessionUser } from "@/lib/auth/contracts";
 
 export interface UseSessionResult {
@@ -20,6 +29,7 @@ function isSessionUser(value: unknown): value is SessionUser {
     typeof candidate.id === "string" &&
     typeof candidate.displayAlias === "string" &&
     (candidate.entityId === null || typeof candidate.entityId === "string") &&
+    (candidate.entityName === null || typeof candidate.entityName === "string") &&
     (candidate.role === "server" ||
       candidate.role === "entity_lead" ||
       candidate.role === "admin") &&
@@ -47,7 +57,13 @@ export async function readApiError(response: Response): Promise<string | null> {
   }
 }
 
-export function useSession(): UseSessionResult {
+const SessionContext = createContext<UseSessionResult | null>(null);
+
+/**
+ * Una sola lectura de `/api/auth/me` para todo el árbol: el header, el panel
+ * personal y cualquier vista comparten la misma sesión y se refrescan juntos.
+ */
+export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const isActiveRef = useRef<boolean>(true);
@@ -88,5 +104,20 @@ export function useSession(): UseSessionResult {
     void refresh();
   }, [refresh]);
 
-  return { user, isLoading, refresh };
+  const value = useMemo<UseSessionResult>(
+    () => ({ user, isLoading, refresh }),
+    [user, isLoading, refresh]
+  );
+
+  return (
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  );
+}
+
+export function useSession(): UseSessionResult {
+  const value = useContext(SessionContext);
+  if (!value) {
+    throw new Error("useSession debe usarse dentro de <SessionProvider>.");
+  }
+  return value;
 }
