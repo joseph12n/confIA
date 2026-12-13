@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { CHART_COLORS } from "@/lib/chart-theme";
+import { toWeeklyChartPoints } from "@/lib/dashboard";
 import type { WeeklyPoint } from "@/lib/schemas";
 
 interface WeeklyEvolutionChartProps {
@@ -37,7 +38,8 @@ export function WeeklyEvolutionChart({ data }: WeeklyEvolutionChartProps) {
     <div className="h-[320px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
-          data={data}
+          // Semanas sin prácticas → hueco en la línea, no puntaje 0.
+          data={toWeeklyChartPoints(data)}
           margin={{ top: 8, right: 16, left: -16, bottom: 4 }}
         >
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />

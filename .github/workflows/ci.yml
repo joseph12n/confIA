@@ -37,5 +37,8 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: AI evaluator tests
+        run: pnpm test:ai
+
       - name: Build
         run: pnpm build
