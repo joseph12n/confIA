@@ -67,7 +67,7 @@ import { PASSING_SCORE } from "@/lib/scoring";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 
 const MAX_SERVER_TURNS = 4;
-const SIDEBAR_WIDTH = 380;
+const SIDEBAR_WIDTH = 340;
 
 const ORB_STATUS: Record<OrbState, string> = {
   idle: "Toca Conversar y responde como en ventanilla",
@@ -478,7 +478,7 @@ export function InterviewBooth() {
         target instanceof HTMLSelectElement ||
         target instanceof HTMLButtonElement ||
         target?.isContentEditable;
-      if (isEditable || evaluation || isOnboardingOpen) return;
+      if (isEditable || evaluation || isOnboardingOpen || showPausePanel) return;
 
       event.preventDefault();
       if (voice.isListening) {
@@ -494,7 +494,7 @@ export function InterviewBooth() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [evaluation, isOnboardingOpen, isSendingTurn, serverTurnsCount, voice]);
+  }, [evaluation, isOnboardingOpen, isSendingTurn, serverTurnsCount, showPausePanel, voice]);
 
   function resetInterviewWithScenario(scenario: Scenario | null) {
     stopHandsFree();
@@ -781,7 +781,6 @@ export function InterviewBooth() {
         isMobileOpen={isMobileDrawerOpen}
         onMobileClose={() => setIsMobileDrawerOpen(false)}
         width={SIDEBAR_WIDTH}
-        overlayDesktop
         mobileChildren={
           <BoothSidebar
             {...sidebarProps}
@@ -789,7 +788,10 @@ export function InterviewBooth() {
           />
         }
       >
-        <BoothSidebar {...sidebarProps} />
+        <BoothSidebar
+          {...sidebarProps}
+          onClose={() => setIsSidebarOpen(false)}
+        />
       </CollapsiblePanel>
 
       <section
@@ -941,27 +943,21 @@ export function InterviewBooth() {
           </div>
         </div>
 
-        {showPausePanel ? (
-          <div className="px-4 sm:px-6">
-            <EmotionalPausePanel
-              emotionLevel={emotionLevel}
-              onClose={() => setShowPausePanel(false)}
-              onResumeCalm={handleResumeCalm}
-              onRequestHandoff={handleRequestHandoff}
-            />
-          </div>
-        ) : null}
-
         {/* Escenario de 3 columnas en escritorio (Orbe | Chat | Cámara) o columna única fija en móvil */}
         <div
           className={cn(
             "mx-auto flex min-h-0 w-full flex-1",
             isDesktop
-              ? "max-w-[1400px] items-stretch gap-5 px-6 py-3"
+              ? cn(
+                  "max-w-[1400px] items-stretch px-6 py-3",
+                  isSidebarOpen ? "gap-3" : "gap-5"
+                )
               : "max-w-4xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3"
           )}
         >
-          {isDesktop ? <DesktopOrbPanel {...presenceProps} /> : null}
+          {isDesktop ? (
+            <DesktopOrbPanel {...presenceProps} compact={isSidebarOpen} />
+          ) : null}
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-3">
             {isDesktop ? null : (
@@ -1163,9 +1159,20 @@ export function InterviewBooth() {
             </form>
           </div>
 
-          {isDesktop ? <DesktopCameraPanel camera={camera} /> : null}
+          {isDesktop ? (
+            <DesktopCameraPanel camera={camera} compact={isSidebarOpen} />
+          ) : null}
         </div>
       </section>
+
+      {showPausePanel ? (
+        <EmotionalPausePanel
+          emotionLevel={emotionLevel}
+          onClose={() => setShowPausePanel(false)}
+          onResumeCalm={handleResumeCalm}
+          onRequestHandoff={handleRequestHandoff}
+        />
+      ) : null}
 
       <OnboardingIntro
         open={isOnboardingOpen}

@@ -41,6 +41,7 @@ export interface PresencePanelBaseProps {
   readonly isListening: boolean;
   readonly micLevel: number;
   readonly statusText: string;
+  readonly compact?: boolean;
 }
 
 interface BoothPresenceDockProps extends PresencePanelBaseProps {
@@ -183,6 +184,7 @@ export function DesktopOrbPanel({
   isListening,
   micLevel,
   statusText,
+  compact = false,
 }: PresencePanelBaseProps) {
   const displayStatus = resolveDisplayStatus(
     statusText,
@@ -194,7 +196,10 @@ export function DesktopOrbPanel({
   return (
     <aside
       aria-label="Indicador de voz y asertividad"
-      className="glass-surface hidden w-64 shrink-0 flex-col items-center justify-between gap-4 rounded-2xl p-5 shadow-raised lg:flex xl:w-72"
+      className={cn(
+        "glass-surface hidden shrink-0 flex-col items-center justify-between gap-4 rounded-2xl shadow-raised lg:flex",
+        compact ? "w-48 p-4 xl:w-56" : "w-64 p-5 xl:w-72"
+      )}
     >
       <div className="flex w-full items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-interactive">
@@ -207,7 +212,7 @@ export function DesktopOrbPanel({
         <ParticleOrb
           state={orbState}
           feedbackTone={feedbackTone}
-          size={164}
+          size={compact ? 128 : 164}
         />
         <PresenceStatusBlock
           isListening={isListening}
@@ -234,7 +239,8 @@ export function DesktopOrbPanel({
  */
 export function DesktopCameraPanel({
   camera,
-}: Readonly<{ camera: UseLiveCameraResult }>) {
+  compact = false,
+}: Readonly<{ camera: UseLiveCameraResult; compact?: boolean }>) {
   const gestureTitle = camera.isAnalyzingGesture
     ? "Leyendo postura…"
     : camera.lastGesture?.expressionLabel ?? "Observando postura y mirada";
@@ -242,7 +248,10 @@ export function DesktopCameraPanel({
   return (
     <aside
       aria-label="Cámara en vivo y presencia no verbal"
-      className="glass-surface hidden w-72 shrink-0 flex-col justify-between gap-4 rounded-2xl p-5 shadow-raised lg:flex xl:w-80"
+      className={cn(
+        "glass-surface hidden shrink-0 flex-col justify-between gap-4 rounded-2xl shadow-raised lg:flex",
+        compact ? "w-56 p-4 xl:w-64" : "w-72 p-5 xl:w-80"
+      )}
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-interactive">
