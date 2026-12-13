@@ -12,6 +12,7 @@
     "db:demo-users": "tsx db/seed-demo-users.ts",
     "db:schema": "tsx db/seed.ts --schema-only",
     "db:seed": "tsx db/seed.ts",
+    "db:seed-cohort": "tsx db/seed-cohort.ts",
     "db:reset": "tsx db/seed.ts --reset",
     "test:smoke": "node tests/smoke-api.mjs",
     "test": "tsx --test src/lib/*.test.ts src/lib/auth/*.test.ts tests/*.test.ts",
