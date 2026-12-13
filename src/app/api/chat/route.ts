@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { guardApi } from "@/lib/auth/require";
 import { generateCitizenTurn } from "@/lib/ai/citizen";
 import { resolvePracticeContext } from "@/lib/catalog";
 import { getMockChatResponse } from "@/lib/mocks";
 import { ChatRequestSchema, ChatResponseSchema } from "@/lib/schemas";
 
 export async function POST(req: Request) {
+  const guard = await guardApi();
+  if (!guard.ok) return guard.response;
+
   try {
     const body: unknown = await req.json();
     const parsed = ChatRequestSchema.safeParse(body);

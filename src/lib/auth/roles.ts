@@ -25,7 +25,7 @@ export const ROLE_HOME: Record<UserRole, PagePath> = {
  * privadas encima, nunca las quita.
  */
 export const PAGE_ROLES: Record<PagePath, readonly UserRole[] | null> = {
-  "/": null,
+  "/": ["server", "entity_lead", "admin"],
   "/login": null,
   "/entidades": ["entity_lead"],
   "/impacto": ["admin"],
@@ -71,9 +71,9 @@ export function canAccess(
   return role !== null && allowed.includes(role);
 }
 
-/** Vista inicial del rol; sin sesión, la cabina pública. */
+/** Vista inicial del rol; sin sesión, la pantalla de inicio de sesión. */
 export function homePathForRole(role: UserRole | null): PagePath {
-  return role ? ROLE_HOME[role] : "/";
+  return role ? ROLE_HOME[role] : "/login";
 }
 
 export function isUserRole(value: unknown): value is UserRole {

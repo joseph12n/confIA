@@ -112,7 +112,7 @@ export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
       method: "POST",
       cache: "no-store",
     }).catch(() => undefined);
-    window.location.replace("/");
+    window.location.replace("/login");
   }
 
   if (isLoading) {

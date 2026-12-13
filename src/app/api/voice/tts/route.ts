@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { guardApi } from "@/lib/auth/require";
 import { synthesizeCitizenSpeech } from "@/lib/ai/tts";
 import { EmotionLevelSchema } from "@/lib/schemas";
 
@@ -20,6 +21,9 @@ const TtsRequestSchema = z.object({
  * key o falla el modelo para que el cliente use Web Speech API como respaldo.
  */
 export async function POST(req: Request) {
+  const guard = await guardApi();
+  if (!guard.ok) return guard.response;
+
   let body: unknown;
   try {
     body = await req.json();
