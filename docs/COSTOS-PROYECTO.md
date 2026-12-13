@@ -1,5 +1,15 @@
 # Costos de ConfIA: infraestructura, API de IA y mantenimiento
 
+**Dueño:** Joseph (@joseph12n). Asignación explícita sobre el valor por defecto de `docs/**` → supervisor, por tratarse de un artefacto de presupuesto y coordinación.
+
+**Issue:** #150
+
+**Rama:** `docs/costos-proyecto`
+
+**Fecha:** 2026-12-13
+
+**Documentos base:** [AGENTS.md](../AGENTS.md) §2 (stack y base de datos), [CONTEXTO-MAESTRO.md](CONTEXTO-MAESTRO.md) (volumen del seguimiento 2026), [`docker-compose.yml`](../docker-compose.yml), [`Dockerfile`](../Dockerfile).
+
 > Documento de trabajo. **Cifras en USD como moneda principal, con COP al lado.**
 > **Tasa de cambio: 3.536,96 COP/USD** (tasa indicada por el usuario).
 > **Precios verificados (a dic-2026):**
@@ -48,6 +58,7 @@ En el piloto la API de IA es despreciable (~0,1 % del gasto), pero en producció
 | VM del piloto | `Standard_B2s` (2 vCPU, 4 GB) | Indicada por el usuario |
 | VM de producción | `Standard_B4ms` (4 vCPU, 16 GB) | Recomendación para 15.000 sesiones/mes |
 | Despliegue | Dockerfile + docker-compose en una VM de Azure | Indicado por el usuario. El repo ya tiene `Dockerfile` y `docker-compose.yml`. |
+| Base de datos | **PostgreSQL 16** (`postgres:16-alpine`) como contenedor en la misma VM, volumen `confia_pgdata`, esquema en `db/schema.sql` | `docker-compose.yml`, `db/schema.sql` |
 | Migración de dependencias mayores | Diferida, fuera del año 1 | Indicado por el usuario |
 
 ## 1. Modelos de Gemini y precios vigentes
@@ -120,6 +131,8 @@ Hobby de Vercel no sirve para uso institucional (prohíbe uso comercial). Neon F
 | Mantenimiento (14 h/mes) | | 70,00 | 247.587 |
 | **Total piloto** | | **145,87** | **515.926** |
 
+**Base de datos incluida en la VM:** la aplicación usa **PostgreSQL 16** (`postgres:16-alpine`), que corre como contenedor dentro del mismo `docker-compose` sobre la VM, con volumen `confia_pgdata` y esquema en `db/schema.sql`. Al ser software libre no paga licencia, y al no ser un servicio gestionado no genera factura propia: su costo ya está dentro de la VM y del disco `P10`. Por eso el piloto y la producción no llevan una línea de "base de datos", a diferencia de la demo, que usa Neon como servicio gestionado.
+
 **Alternativa holgada:** la misma configuración con `Standard_B2ms` (2 vCPU, 8 GB) sube la VM de USD 30,37 a USD 60,74, es decir **+USD 364 al año (+COP 1,29 M)**. Vale la pena si la `B2s` se queda corta de memoria con Next.js, PostgreSQL y Docker en la misma máquina.
 
 **C. Producción a 15.000 sesiones/mes:**
@@ -185,12 +198,16 @@ Inversión inicial incluida (Docker 24–40 h + puesta en marcha 8–16 h = USD 
 
 ## 6. Costo unitario por sesión
 
-| Fase | USD por sesión | COP por sesión |
-|---|---:|---:|
-| Piloto `B2s` (116 sesiones/año) | **15,09** | **53.362** |
-| Producción (180.000 sesiones/año) | **0,0822** | **291** |
+Las dos bases de cálculo se separan a propósito: la **operación** aísla el costo recurrente, y el **año 1 completo** reparte también la inversión inicial (Docker y puesta en marcha), que se paga una sola vez.
 
-Hay una diferencia de ~184 veces. En el piloto casi todo es costo fijo: la VM y las horas de mantenimiento se pagan igual con 10 o con 1.500 sesiones al mes. Es el número que un cliente institucional va a cuestionar, y la respuesta es que el piloto es una inversión de validación, no una operación de volumen.
+| Fase y base de cálculo | Cálculo | USD por sesión | COP por sesión |
+|---|---|---:|---:|
+| Piloto `B2s`, solo operación (sin inversión inicial) | 1.750 / 116 | **15,09** | **53.372** |
+| Piloto `B2s`, año 1 completo (con inversión inicial) | 1.910–2.030 / 116 | **16,47–17,50** | **58.254–61.897** |
+| Producción, solo operación | 14.801 / 180.000 | **0,0822** | **291** |
+| Producción, año 1 completo (con inversión inicial) | 14.961–15.081 / 180.000 | **0,0831–0,0838** | **294–296** |
+
+Comparando solo operación, la diferencia es de ~184 veces (15,09 frente a 0,0822). En el piloto casi todo es costo fijo: la VM y las horas de mantenimiento se pagan igual con 10 o con 1.500 sesiones al mes. Es el número que un cliente institucional va a cuestionar, y la respuesta es que el piloto es una inversión de validación, no una operación de volumen.
 
 ## 7. Hallazgos que afectan el costo
 
