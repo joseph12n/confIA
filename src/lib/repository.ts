@@ -353,14 +353,41 @@ export interface UserProgressRecord {
   points: number;
 }
 
-export function computeStreakDays(days: string[], now: Date): number {
+/**
+ * Zona horaria del programa. La racha cuenta días calendario de Bogotá (UTC−5):
+ * en UTC, una práctica después de las 7 p. m. caía en el día siguiente.
+ */
+export const PROGRAM_TIME_ZONE = "America/Bogota";
+
+/** Fecha calendario ("YYYY-MM-DD") de un instante en la zona indicada. */
+export function calendarDay(instant: Date, timeZone: string = PROGRAM_TIME_ZONE): string {
+  // en-CA da el formato ISO YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+}
+
+/**
+ * Días seguidos con práctica, terminando hoy o ayer (si hoy aún no practicó, la
+ * racha sigue viva). `days` son fechas "YYYY-MM-DD" en `PROGRAM_TIME_ZONE`, sin
+ * repetir y de la más reciente a la más antigua.
+ */
+export function computeStreakDays(
+  days: string[],
+  now: Date,
+  timeZone: string = PROGRAM_TIME_ZONE
+): number {
   if (days.length === 0) return 0;
 
   const dayMs = 86_400_000;
-  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // Aritmética de fechas calendario: ambas se anclan a medianoche UTC del mismo día.
+  const today = Date.parse(`${calendarDay(now, timeZone)}T00:00:00Z`);
   const lastDay = Date.parse(`${days[0]}T00:00:00Z`);
 
-  if (Math.round((todayUtc - lastDay) / dayMs) > 1) return 0;
+  if (Math.round((today - lastDay) / dayMs) > 1) return 0;
 
   let streak = 1;
   for (let index = 1; index < days.length; index += 1) {
@@ -397,12 +424,12 @@ export async function loadUserProgress(
   );
 
   const dayRows = await query<UserDayRow>(
-    `SELECT DISTINCT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+    `SELECT DISTINCT to_char(created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS day
        FROM practice_sessions
       WHERE user_id = $1
       ORDER BY day DESC
       LIMIT 90`,
-    [userId]
+    [userId, PROGRAM_TIME_ZONE]
   );
 
   return {
