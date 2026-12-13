@@ -24,6 +24,8 @@ export interface CollapsiblePanelProps {
   onMobileClose: () => void;
   /** Ancho en px de la columna de escritorio. */
   width?: number;
+  /** En escritorio, superpone el panel como drawer izquierdo en vez de comprimir columnas. */
+  overlayDesktop?: boolean;
   children: ReactNode;
   /** Contenido alternativo del drawer móvil; por defecto reutiliza `children`. */
   mobileChildren?: ReactNode;
@@ -44,9 +46,10 @@ export function CollapsiblePanel({
   isMobileOpen,
   onMobileClose,
   width = 400,
+  overlayDesktop = false,
   children,
   mobileChildren,
-}: CollapsiblePanelProps) {
+}: Readonly<CollapsiblePanelProps>) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const onMobileCloseRef = useRef(onMobileClose);
@@ -112,6 +115,10 @@ export function CollapsiblePanel({
     };
   }, [isMobileOpen]);
 
+  const desktopPanelClasses = overlayDesktop
+    ? "hidden shrink-0 overflow-hidden border-y-0 border-l-0 border-r border-primary-border/60 bg-surface/95 shadow-pop backdrop-blur-md lg:absolute lg:inset-y-0 lg:left-0 lg:z-30 lg:block"
+    : "glass-surface hidden shrink-0 overflow-hidden border-y-0 border-l-0 border-r border-primary-border/60 lg:block";
+
   return (
     <>
       <motion.aside
@@ -120,7 +127,7 @@ export function CollapsiblePanel({
         initial={false}
         animate={{ width: isOpen ? width : 0 }}
         transition={TRANSITION}
-        className="glass-surface hidden shrink-0 overflow-hidden border-y-0 border-l-0 border-r border-primary-border/60 lg:block"
+        className={desktopPanelClasses}
       >
         <div
           className="h-full overflow-y-auto p-5"

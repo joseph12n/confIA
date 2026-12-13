@@ -10,6 +10,8 @@ import { cn } from "@/lib/cn";
  */
 export type OrbState = "idle" | "listening" | "thinking" | "speaking";
 
+export type OrbFeedbackTone = "neutral" | "assertive" | "partial" | "friction";
+
 interface OrbParams {
   /** Token de color en `globals.css` (no se usan hex sueltos en componentes). */
   token: string;
@@ -17,6 +19,7 @@ interface OrbParams {
   speed: number;
   orbit: number;
   jitter: number;
+  coreAlpha: number;
 }
 
 const STATE_PARAMS: Record<OrbState, OrbParams> = {
@@ -26,6 +29,7 @@ const STATE_PARAMS: Record<OrbState, OrbParams> = {
     speed: 0.28,
     orbit: 0.6,
     jitter: 0.08,
+    coreAlpha: 0.12,
   },
   listening: {
     token: "--confia-brand-red-hover",
@@ -33,6 +37,7 @@ const STATE_PARAMS: Record<OrbState, OrbParams> = {
     speed: 0.95,
     orbit: 0.7,
     jitter: 0.14,
+    coreAlpha: 0.16,
   },
   thinking: {
     token: "--confia-accent-hover",
@@ -40,6 +45,7 @@ const STATE_PARAMS: Record<OrbState, OrbParams> = {
     speed: 1.5,
     orbit: 0.52,
     jitter: 0.24,
+    coreAlpha: 0.18,
   },
   speaking: {
     token: "--confia-brand-red",
@@ -47,7 +53,42 @@ const STATE_PARAMS: Record<OrbState, OrbParams> = {
     speed: 1.25,
     orbit: 0.78,
     jitter: 0.26,
+    coreAlpha: 0.16,
   },
+};
+
+const FEEDBACK_OVERRIDES: Record<
+  Exclude<OrbFeedbackTone, "neutral">,
+  { token: string; fallback: string; jitterBoost: number; orbitBoost: number; coreAlpha: number }
+> = {
+  assertive: {
+    token: "--confia-orb-assertive",
+    fallback: "#16a34a",
+    jitterBoost: 0,
+    orbitBoost: 0.04,
+    coreAlpha: 0.24,
+  },
+  partial: {
+    token: "--confia-orb-partial",
+    fallback: "#eab308",
+    jitterBoost: 0.04,
+    orbitBoost: 0.02,
+    coreAlpha: 0.24,
+  },
+  friction: {
+    token: "--confia-orb-friction",
+    fallback: "#dc0028",
+    jitterBoost: 0.14,
+    orbitBoost: 0.08,
+    coreAlpha: 0.3,
+  },
+};
+
+const HALO_CLASS_MAP: Record<OrbFeedbackTone, string> = {
+  neutral: "orb-halo-neutral",
+  assertive: "orb-halo-assertive",
+  partial: "orb-halo-partial",
+  friction: "orb-halo-friction",
 };
 
 const PARTICLE_COUNT = 96;
@@ -93,16 +134,41 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(numeric >> 16) & 255, (numeric >> 8) & 255, numeric & 255];
 }
 
-export interface ParticleOrbProps {
-  state: OrbState;
-  /** Diámetro en px. */
-  size?: number;
-  className?: string;
+function resolveOrbParams(state: OrbState, feedbackTone: OrbFeedbackTone): OrbParams {
+  const base = STATE_PARAMS[state];
+  if (state === "thinking" || feedbackTone === "neutral") {
+    return base;
+  }
+
+  const tone = FEEDBACK_OVERRIDES[feedbackTone];
+  return {
+    token: tone.token,
+    fallback: tone.fallback,
+    speed: base.speed,
+    orbit: Math.min(0.9, base.orbit + tone.orbitBoost),
+    jitter: base.jitter + tone.jitterBoost,
+    coreAlpha: tone.coreAlpha,
+  };
 }
 
-export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) {
+export interface ParticleOrbProps {
+  readonly state: OrbState;
+  readonly feedbackTone?: OrbFeedbackTone;
+  /** Diámetro en px. */
+  readonly size?: number;
+  readonly className?: string;
+}
+
+export function ParticleOrb({
+  state,
+  feedbackTone = "neutral",
+  size = 132,
+  className,
+}: ParticleOrbProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
+  const targetParamsRef = useRef<OrbParams>(resolveOrbParams(state, feedbackTone));
+  targetParamsRef.current = resolveOrbParams(state, feedbackTone);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -116,12 +182,13 @@ export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) 
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     const particles = createParticles();
-    const target = STATE_PARAMS[state];
+    const initial = targetParamsRef.current;
     const current = {
-      speed: target.speed,
-      orbit: target.orbit,
-      jitter: target.jitter,
-      rgb: hexToRgb(readToken(target.token, target.fallback)),
+      speed: initial.speed,
+      orbit: initial.orbit,
+      jitter: initial.jitter,
+      coreAlpha: initial.coreAlpha,
+      rgb: hexToRgb(readToken(initial.token, initial.fallback)),
     };
     const center = size / 2;
     const radius = size / 2;
@@ -132,11 +199,11 @@ export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) 
       const [r, g, b] = current.rgb;
       const color = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 
-      // Núcleo suave: da masa al orbe sin usar gradientes.
-      context.globalAlpha = 0.12;
+      // Núcleo suave: da masa al orbe y refuerza el color del semáforo sin usar gradientes complejos.
+      context.globalAlpha = current.coreAlpha;
       context.fillStyle = color;
       context.beginPath();
-      context.arc(center, center, radius * current.orbit * 0.6, 0, Math.PI * 2);
+      context.arc(center, center, radius * current.orbit * 0.64, 0, Math.PI * 2);
       context.fill();
 
       for (const particle of particles) {
@@ -144,7 +211,7 @@ export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) 
         const orbitRadius = radius * (current.orbit + wobble) * particle.distance;
         const x = center + Math.cos(particle.angle) * orbitRadius;
         const y = center + Math.sin(particle.angle) * orbitRadius;
-        const alpha = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(time * 2 + particle.phase));
+        const alpha = 0.34 + 0.5 * (0.5 + 0.5 * Math.sin(time * 2 + particle.phase));
 
         context.globalAlpha = alpha;
         context.beginPath();
@@ -156,7 +223,6 @@ export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) 
     };
 
     if (prefersReducedMotion) {
-      // Versión estática: misma composición, sin animación.
       draw();
       return;
     }
@@ -169,10 +235,12 @@ export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) 
       previous = now;
       time += delta;
 
-      // Interpolación suave entre estados: el orbe no salta al cambiar.
+      const target = targetParamsRef.current;
+      // Interpolación suave entre estados y semáforo: el orbe nunca salta.
       current.speed += (target.speed - current.speed) * EASE;
       current.orbit += (target.orbit - current.orbit) * EASE;
       current.jitter += (target.jitter - current.jitter) * EASE;
+      current.coreAlpha += (target.coreAlpha - current.coreAlpha) * EASE;
       const targetRgb = hexToRgb(readToken(target.token, target.fallback));
       current.rgb = [
         current.rgb[0] + (targetRgb[0] - current.rgb[0]) * EASE,
@@ -191,14 +259,23 @@ export function ParticleOrb({ state, size = 132, className }: ParticleOrbProps) 
     frameId = window.requestAnimationFrame(tick);
 
     return () => window.cancelAnimationFrame(frameId);
-  }, [state, size, prefersReducedMotion]);
+  }, [size, prefersReducedMotion, state, feedbackTone]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
+    <div
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full",
+        HALO_CLASS_MAP[feedbackTone],
+        className
+      )}
       style={{ width: size, height: size }}
-      className={cn("block", className)}
-    />
+    >
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        style={{ width: size, height: size }}
+        className="block rounded-full"
+      />
+    </div>
   );
 }

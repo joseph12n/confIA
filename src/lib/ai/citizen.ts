@@ -3,8 +3,37 @@ import { buildCitizenPrompt, formatTranscriptText } from "@/lib/prompts";
 import {
   ChatResponseSchema,
   type ChatResponse,
+  type EmotionLevel,
   type TranscriptTurn,
+  type TurnQuality,
 } from "@/lib/schemas";
+
+const EMOTION_TO_TURN_QUALITY: Record<EmotionLevel, TurnQuality> = {
+  low: "assertive",
+  medium: "partial",
+  high: "friction",
+};
+
+const DEFAULT_TURN_CUES: Record<TurnQuality, string> = {
+  assertive: "Respuesta clara y empática",
+  partial: "Faltó concretar el siguiente paso",
+  friction: "Tono tenso: el ciudadano se incomodó",
+};
+
+export function resolveTurnQuality(
+  explicit: TurnQuality | undefined,
+  emotionLevel: EmotionLevel
+): TurnQuality {
+  return explicit ?? EMOTION_TO_TURN_QUALITY[emotionLevel];
+}
+
+export function sanitizeTurnCue(
+  rawCue: string | undefined,
+  turnQuality: TurnQuality
+): string {
+  const cleaned = rawCue ? sanitizeCitizenReply(rawCue).slice(0, 100).trim() : "";
+  return cleaned.length > 0 ? cleaned : DEFAULT_TURN_CUES[turnQuality];
+}
 
 export const MAX_CITIZEN_REPLY_WORDS = 55;
 export const MIN_SERVER_TURNS_FOR_WRAP_UP = 3;
@@ -130,10 +159,18 @@ export async function generateCitizenTurn(params: {
     return null;
   }
 
+  const turnQuality = resolveTurnQuality(
+    response.turnQuality,
+    response.emotionLevel
+  );
+  const turnCue = sanitizeTurnCue(response.turnCue, turnQuality);
+
   return {
     reply,
     emotionLevel: response.emotionLevel,
     shouldWrapUp:
       serverTurnsCount >= MIN_SERVER_TURNS_FOR_WRAP_UP && response.shouldWrapUp,
+    turnQuality,
+    turnCue,
   };
 }

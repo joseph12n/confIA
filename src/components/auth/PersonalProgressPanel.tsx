@@ -115,24 +115,28 @@ export function PersonalProgressPanel() {
   const figures = [
     {
       label: "Prácticas completadas",
+      shortLabel: "Prácticas",
       value: state.progress.sessions.toFixed(0),
       unit: null,
       icon: Activity,
     },
     {
       label: "Promedio personal",
+      shortLabel: "Prom.",
       value: state.progress.averageScore.toFixed(1),
       unit: "/ 10",
       icon: Star,
     },
     {
       label: "Racha",
+      shortLabel: "Racha",
       value: state.progress.streakDays.toFixed(0),
       unit: "días",
       icon: Flame,
     },
     {
       label: "Puntos personales",
+      shortLabel: "Puntos",
       value: state.progress.points.toFixed(0),
       unit: "pts",
       icon: Trophy,
@@ -142,32 +146,35 @@ export function PersonalProgressPanel() {
   return (
     <section
       aria-labelledby="personal-progress-title"
-      className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8"
+      className="mx-auto w-full max-w-[1440px] px-3 pt-1.5 sm:px-6 sm:pt-3 lg:px-8"
     >
-      <div className="glass-surface flex flex-col gap-2.5 rounded-md px-4 py-3 shadow-card lg:flex-row lg:items-center lg:justify-between">
-        <div>
+      <div className="glass-surface flex flex-col gap-1 rounded-md px-3 py-1.5 shadow-card sm:gap-2.5 sm:px-4 sm:py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center justify-between gap-2 sm:block">
           <h2
             id="personal-progress-title"
-            className="font-display text-sm font-bold text-ink"
+            className="font-display text-xs font-bold text-ink sm:text-sm"
           >
             Mi avance
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
-          {figures.map(({ label, value, unit, icon: Icon }) => (
-            <div key={label} className="flex items-center gap-2">
+        <div className="grid grid-cols-4 gap-2 sm:gap-5">
+          {figures.map(({ label, shortLabel, value, unit, icon: Icon }) => (
+            <div key={label} className="flex items-center gap-1.5 sm:gap-2">
               <Icon
-                className="h-4 w-4 shrink-0 text-primary"
+                className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4"
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <div>
-                <p className="text-[11px] font-medium text-muted">{label}</p>
-                <p className="tabular-nums font-display text-base font-black leading-tight text-ink">
+              <div className="min-w-0">
+                <p className="truncate text-[10px] font-medium text-muted sm:text-[11px]">
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{label}</span>
+                </p>
+                <p className="tabular-nums font-display text-xs font-black leading-tight text-ink sm:text-base">
                   {value}
                   {unit ? (
-                    <span className="ml-1 text-xs font-medium text-muted">
+                    <span className="ml-0.5 text-[10px] font-medium text-muted sm:ml-1 sm:text-xs">
                       {unit}
                     </span>
                   ) : null}

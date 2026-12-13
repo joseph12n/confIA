@@ -49,7 +49,7 @@ export function RoleHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur-md shadow-[0_1px_2px_rgba(187,2,38,0.06),0_4px_12px_rgba(187,2,38,0.05)]">
-      <div className="mx-auto flex min-h-16 w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:flex-nowrap lg:px-8">
+      <div className="mx-auto flex min-h-14 w-full max-w-[1440px] flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:min-h-16 sm:gap-3 sm:px-6 sm:py-2 lg:px-8">
         <Link
           href="/"
           onClick={cancelSpeechOnRouteChange}

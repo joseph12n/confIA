@@ -36,6 +36,11 @@
   --confia-accent-soft: #feedcd;
   --confia-on-color: #ffffff;
 
+  /* Semáforo de asertividad del orbe en tiempo real */
+  --confia-orb-assertive: #16a34a;
+  --confia-orb-partial: #eab308;
+  --confia-orb-friction: #dc0028;
+
   /* Semántica de puntaje (escala 1.0–10.0, contraste >= 4.5:1) */
   --confia-positive: #156e43;
   --confia-positive-bg: #e6f4ec;
@@ -270,6 +275,30 @@
 
 .voice-pulse-dot {
   animation: voicePulse 1.2s ease-in-out infinite;
+}
+
+/* Halo luminoso semántico del orbe en cabina (#111) */
+.orb-halo-neutral {
+  box-shadow: 0 0 0 0 rgba(228, 3, 46, 0);
+  transition: box-shadow 280ms var(--confia-ease);
+}
+
+.orb-halo-assertive {
+  box-shadow: 0 0 22px 4px rgba(22, 163, 74, 0.28),
+    inset 0 0 12px rgba(22, 163, 74, 0.14);
+  transition: box-shadow 280ms var(--confia-ease);
+}
+
+.orb-halo-partial {
+  box-shadow: 0 0 22px 4px rgba(234, 179, 8, 0.28),
+    inset 0 0 12px rgba(234, 179, 8, 0.14);
+  transition: box-shadow 280ms var(--confia-ease);
+}
+
+.orb-halo-friction {
+  box-shadow: 0 0 28px 6px rgba(220, 0, 40, 0.36),
+    inset 0 0 14px rgba(220, 0, 40, 0.18);
+  transition: box-shadow 280ms var(--confia-ease);
 }
 
 @keyframes skeletonShimmer {

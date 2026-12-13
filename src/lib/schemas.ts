@@ -18,6 +18,9 @@ export type CompetencyKey = z.infer<typeof CompetencyKeySchema>;
 export const EmotionLevelSchema = z.enum(["low", "medium", "high"]);
 export type EmotionLevel = z.infer<typeof EmotionLevelSchema>;
 
+export const TurnQualitySchema = z.enum(["assertive", "partial", "friction"]);
+export type TurnQuality = z.infer<typeof TurnQualitySchema>;
+
 export const EvaluationEngineSchema = z.enum(["gemini", "mock"]);
 export type EvaluationEngine = z.infer<typeof EvaluationEngineSchema>;
 
@@ -73,6 +76,8 @@ export const ChatResponseSchema = z.object({
   reply: z.string().min(1),
   emotionLevel: EmotionLevelSchema,
   shouldWrapUp: z.boolean(),
+  turnQuality: TurnQualitySchema.optional(),
+  turnCue: z.string().max(100).optional(),
 });
 export type ChatResponse = z.infer<typeof ChatResponseSchema>;
 
@@ -292,3 +297,22 @@ export const DashboardResponseSchema = z.object({
   priorityGap: PriorityGapSchema,
 });
 export type DashboardResponse = z.infer<typeof DashboardResponseSchema>;
+
+export const ScenarioProgressEntrySchema = z.object({
+  scenarioId: z.string().min(1),
+  bestScore: z.number().min(0).max(10),
+  lastScore: z.number().min(0).max(10),
+  attempts: z.number().int().nonnegative(),
+  passed: z.boolean(),
+});
+export type ScenarioProgressEntry = z.infer<typeof ScenarioProgressEntrySchema>;
+
+export const RoadmapSummarySchema = z.object({
+  entries: z.array(ScenarioProgressEntrySchema),
+  totalPoints: z.number().int().nonnegative(),
+  totalSessions: z.number().int().nonnegative(),
+  passedCount: z.number().int().nonnegative(),
+  passingScore: z.number().min(1).max(10),
+  maxScore: z.number().min(1).max(10),
+});
+export type RoadmapSummary = z.infer<typeof RoadmapSummarySchema>;

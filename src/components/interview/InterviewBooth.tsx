@@ -18,13 +18,20 @@ import {
 } from "lucide-react";
 import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { useSession } from "@/components/auth/use-session";
-import { BoothPresenceDock } from "@/components/interview/BoothPresenceDock";
+import {
+  BoothPresenceDock,
+  DesktopCameraPanel,
+  DesktopOrbPanel,
+} from "@/components/interview/BoothPresenceDock";
 import { BoothSidebar } from "@/components/interview/BoothSidebar";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
 import { OnboardingIntro } from "@/components/interview/OnboardingIntro";
-import type { OrbState } from "@/components/interview/ParticleOrb";
+import type {
+  OrbFeedbackTone,
+  OrbState,
+} from "@/components/interview/ParticleOrb";
 import { useLiveCamera } from "@/components/interview/useLiveCamera";
 import { useVoiceBooth } from "@/components/interview/useVoiceBooth";
 import {
@@ -40,14 +47,23 @@ import {
   getNonVerbalActionMeta,
   RESPECTFUL_HANDOFF_SCRIPT,
 } from "@/lib/non-verbal";
+import {
+  buildEntityRoadmap,
+  computeSessionPoints,
+  findNextScenarioInRoadmap,
+  mergeScenarioProgressEntry,
+} from "@/lib/roadmap";
 import type {
   ChatResponse,
   Entity,
   EvaluateResponse,
   NonVerbalAction,
+  RoadmapSummary,
   Scenario,
+  ScenarioProgressEntry,
   TranscriptTurn,
 } from "@/lib/schemas";
+import { PASSING_SCORE } from "@/lib/scoring";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 
 const MAX_SERVER_TURNS = 4;
@@ -103,6 +119,12 @@ export function InterviewBooth() {
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
   const [handsFreeActive, setHandsFreeActive] = useState<boolean>(false);
+  const [roadmapEntries, setRoadmapEntries] = useState<ScenarioProgressEntry[]>([]);
+  const [roadmapPoints, setRoadmapPoints] = useState<number>(0);
+  const [turnFeedback, setTurnFeedback] = useState<{
+    tone: OrbFeedbackTone;
+    cue: string | null;
+  }>({ tone: "neutral", cue: null });
 
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
@@ -141,6 +163,8 @@ export function InterviewBooth() {
 
   const speakRef = useRef<(text: string, onDone?: () => void) => void>(() => {});
   const startListeningRef = useRef<() => Promise<void>>(async () => {});
+  // AGENTS §4.7: el envío de un turno (formulario o dictado) corta la locución.
+  const cancelSpeechRef = useRef<() => void>(() => {});
 
   const clearHandsFreeTimer = useCallback(() => {
     if (handsFreeTimerRef.current !== null && typeof window !== "undefined") {
@@ -177,6 +201,7 @@ export function InterviewBooth() {
     setErrorMessage(null);
     setIsSendingTurn(true);
     setInputText("");
+    cancelSpeechRef.current();
 
     let resolvedAction = pendingNonVerbalRef.current;
     let resolvedVisualCue: string | undefined;
@@ -242,6 +267,19 @@ export function InterviewBooth() {
       );
       setShouldWrapUp(data.shouldWrapUp);
 
+      let nextTone: OrbFeedbackTone = "partial";
+      if (data.turnQuality) {
+        nextTone = data.turnQuality;
+      } else if (data.emotionLevel === "low") {
+        nextTone = "assertive";
+      } else if (data.emotionLevel === "high") {
+        nextTone = "friction";
+      }
+      setTurnFeedback({
+        tone: nextTone,
+        cue: data.turnCue ?? null,
+      });
+
       const canContinueHandsFree =
         handsFreeActiveRef.current &&
         updatedServerTurns < MAX_SERVER_TURNS &&
@@ -292,23 +330,51 @@ export function InterviewBooth() {
   speakRef.current = (text: string, onDone?: () => void) =>
     voice.speakText(text, onDone);
   startListeningRef.current = voice.startListening;
+  cancelSpeechRef.current = voice.cancelSpeech;
 
   useEffect(() => () => clearHandsFreeTimer(), [clearHandsFreeTimer]);
+
+  const refreshRoadmap = useCallback(async () => {
+    try {
+      const res = await fetch("/api/roadmap", { cache: "no-store" });
+      if (!res.ok) return null;
+      const summary = (await res.json()) as RoadmapSummary;
+      setRoadmapEntries(summary.entries);
+      setRoadmapPoints(summary.totalPoints);
+      return summary;
+    } catch {
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
     async function loadCatalog() {
       try {
-        const res = await fetch("/api/entities", { cache: "no-store" });
-        if (!res.ok) throw new Error("No se pudieron cargar las entidades.");
-        const data = (await res.json()) as {
+        const [entitiesRes, roadmapRes] = await Promise.all([
+          fetch("/api/entities", { cache: "no-store" }),
+          fetch("/api/roadmap", { cache: "no-store" }).catch(() => null),
+        ]);
+        if (!entitiesRes.ok) throw new Error("No se pudieron cargar las entidades.");
+        const data = (await entitiesRes.json()) as {
           entities: Entity[];
           scenarios: Scenario[];
         };
+        const roadmapSummary = roadmapRes?.ok
+          ? ((await roadmapRes.json()) as RoadmapSummary)
+          : null;
         if (!active) return;
 
         setEntities(data.entities);
         setScenarios(data.scenarios);
+        if (roadmapSummary) {
+          setRoadmapEntries(roadmapSummary.entries);
+          setRoadmapPoints(roadmapSummary.totalPoints);
+        }
+
+        const entryMap = new Map(
+          (roadmapSummary?.entries ?? []).map((entry) => [entry.scenarioId, entry])
+        );
 
         const requestedScenarioId = new URLSearchParams(
           window.location.search
@@ -320,10 +386,16 @@ export function InterviewBooth() {
 
         if (initialEntityId) {
           setSelectedEntityId(initialEntityId);
+          const initialEntityScenarios = data.scenarios.filter(
+            (s) => s.entityId === initialEntityId
+          );
+          const initialRoadmap = buildEntityRoadmap(initialEntityScenarios, entryMap);
+          const activeFromRoadmap =
+            initialEntityScenarios.find(
+              (s) => s.id === initialRoadmap.activeScenarioId
+            ) ?? null;
           const initialScenario =
-            requestedScenario ??
-            data.scenarios.find((s) => s.entityId === initialEntityId) ??
-            null;
+            requestedScenario ?? activeFromRoadmap ?? initialEntityScenarios[0] ?? null;
           if (initialScenario) {
             setSelectedScenarioId(initialScenario.id);
             setTranscript([
@@ -347,9 +419,23 @@ export function InterviewBooth() {
     };
   }, []);
 
+  useEffect(() => {
+    void refreshRoadmap();
+  }, [refreshRoadmap, user?.id]);
+
   const entityScenarios = useMemo(
     () => scenarios.filter((s) => s.entityId === selectedEntityId),
     [scenarios, selectedEntityId]
+  );
+
+  const entriesByScenario = useMemo(
+    () => new Map(roadmapEntries.map((entry) => [entry.scenarioId, entry])),
+    [roadmapEntries]
+  );
+
+  const entityRoadmap = useMemo(
+    () => buildEntityRoadmap(entityScenarios, entriesByScenario),
+    [entityScenarios, entriesByScenario]
   );
 
   const activeScenario = useMemo(
@@ -360,6 +446,13 @@ export function InterviewBooth() {
   const activeEntityName = useMemo(
     () => entities.find((e) => e.id === selectedEntityId)?.name ?? null,
     [entities, selectedEntityId]
+  );
+
+  const activeLevelItem = useMemo(
+    () =>
+      entityRoadmap.levels.find((item) => item.scenario.id === selectedScenarioId) ??
+      null,
+    [entityRoadmap.levels, selectedScenarioId]
   );
 
   useEffect(() => {
@@ -417,6 +510,7 @@ export function InterviewBooth() {
     setPendingNonVerbal(null);
     setPendingEmotionalPause(false);
     setShowPausePanel(false);
+    setTurnFeedback({ tone: "neutral", cue: null });
     setInputText("");
     setTranscript(
       scenario ? [{ role: "citizen", text: scenario.initialMessage }] : []
@@ -425,13 +519,23 @@ export function InterviewBooth() {
 
   function handleEntityChange(newEntityId: string) {
     setSelectedEntityId(newEntityId);
-    const firstScenario =
-      scenarios.find((s) => s.entityId === newEntityId) ?? null;
-    setSelectedScenarioId(firstScenario?.id ?? "");
-    resetInterviewWithScenario(firstScenario);
+    const nextEntityScenarios = scenarios.filter((s) => s.entityId === newEntityId);
+    const nextRoadmap = buildEntityRoadmap(nextEntityScenarios, entriesByScenario);
+    const activeScenarioForEntity =
+      nextEntityScenarios.find((s) => s.id === nextRoadmap.activeScenarioId) ??
+      nextEntityScenarios[0] ??
+      null;
+    setSelectedScenarioId(activeScenarioForEntity?.id ?? "");
+    resetInterviewWithScenario(activeScenarioForEntity);
   }
 
   function handleScenarioChange(newScenarioId: string) {
+    const level = entityRoadmap.levels.find(
+      (item) => item.scenario.id === newScenarioId
+    );
+    if (level && level.status !== "active") {
+      return;
+    }
     setSelectedScenarioId(newScenarioId);
     const found =
       entityScenarios.find((s) => s.id === newScenarioId) ?? null;
@@ -515,7 +619,7 @@ export function InterviewBooth() {
         body: JSON.stringify({
           entityId: selectedEntityId,
           scenarioId: selectedScenarioId,
-          serverName: serverName.trim() || "Servidor Demo",
+          serverName: serverName.trim() || "Servidor Público",
           transcript,
           cameraSummary: camera.getCameraSummary(),
         }),
@@ -537,8 +641,13 @@ export function InterviewBooth() {
       }
 
       const result = (await res.json()) as EvaluateResponse;
+      setRoadmapEntries((prev) =>
+        mergeScenarioProgressEntry(prev, result.scenarioId, result.overallScore)
+      );
+      setRoadmapPoints((prev) => prev + computeSessionPoints(result.overallScore));
       setEvaluation(result);
       announcePracticeCompleted();
+      void refreshRoadmap();
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -561,10 +670,41 @@ export function InterviewBooth() {
   }
 
   if (evaluation) {
+    const nextScenario = findNextScenarioInRoadmap(
+      entityRoadmap,
+      evaluation.scenarioId
+    );
+    const earnedPts = computeSessionPoints(evaluation.overallScore);
+    const currentEntityIndex = entities.findIndex(
+      (entity) => entity.id === selectedEntityId
+    );
+    const fallbackNextEntity =
+      entities.length > 1
+        ? entities[(currentEntityIndex + 1) % entities.length]
+        : null;
+
+    const handleContinueNext = () => {
+      if (nextScenario) {
+        setSelectedScenarioId(nextScenario.id);
+        resetInterviewWithScenario(nextScenario);
+        return;
+      }
+      if (entityRoadmap.allCompleted && fallbackNextEntity) {
+        handleEntityChange(fallbackNextEntity.id);
+        return;
+      }
+      resetInterviewWithScenario(activeScenario);
+    };
+
     return (
       <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8">
         <EvaluationReport
           evaluation={evaluation}
+          passingScore={PASSING_SCORE}
+          pointsEarned={earnedPts}
+          nextScenarioTitle={nextScenario?.title ?? null}
+          allEntityLevelsCompleted={entityRoadmap.allCompleted}
+          onContinueNext={handleContinueNext}
           onReset={() => resetInterviewWithScenario(activeScenario)}
         />
       </div>
@@ -601,24 +741,36 @@ export function InterviewBooth() {
 
   const sidebarProps = {
     entities,
-    scenarios: entityScenarios,
+    activeEntityName,
+    roadmap: entityRoadmap,
     activeScenario,
     selectedEntityId,
     selectedScenarioId,
     serverName,
+    totalPoints: roadmapPoints,
     onEntityChange: handleEntityChange,
     onScenarioChange: handleScenarioChange,
     onServerNameChange: setServerName,
   };
 
   const viewportHeightClasses = user
-    ? "h-[calc(100dvh-14rem)] max-h-[calc(100dvh-14rem)] lg:h-[calc(100dvh-9.5rem)] lg:max-h-[calc(100dvh-9.5rem)]"
-    : "h-[calc(100dvh-8rem)] max-h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-4.75rem)] lg:max-h-[calc(100dvh-4.75rem)]";
+    ? "h-[calc(100dvh-6.75rem)] max-h-[calc(100dvh-6.75rem)] lg:h-[calc(100dvh-9.25rem)] lg:max-h-[calc(100dvh-9.25rem)]"
+    : "h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] lg:h-[calc(100dvh-4.5rem)] lg:max-h-[calc(100dvh-4.5rem)]";
+
+  const presenceProps = {
+    orbState,
+    feedbackTone: turnFeedback.tone,
+    feedbackCue: turnFeedback.cue,
+    handsFreeActive,
+    isListening: voice.isListening,
+    micLevel: voice.micLevel,
+    statusText: voice.voiceStatusMessage ?? ORB_STATUS[orbState],
+  };
 
   return (
     <div
       className={cn(
-        "flex min-h-0 w-full flex-1 flex-col overflow-hidden lg:flex-row",
+        "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden lg:flex-row",
         viewportHeightClasses
       )}
     >
@@ -629,6 +781,7 @@ export function InterviewBooth() {
         isMobileOpen={isMobileDrawerOpen}
         onMobileClose={() => setIsMobileDrawerOpen(false)}
         width={SIDEBAR_WIDTH}
+        overlayDesktop
         mobileChildren={
           <BoothSidebar
             {...sidebarProps}
@@ -644,8 +797,8 @@ export function InterviewBooth() {
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
         {/* Barra superior de cabina sobre vidrio */}
-        <div className="glass-surface mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-full px-4 py-2 shadow-card sm:mx-6">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="glass-surface mx-3 mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl px-2.5 py-1.5 shadow-card sm:mx-6 sm:mt-3 sm:gap-2 sm:rounded-full sm:px-4 sm:py-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             <Button
               variant="secondary"
               size="sm"
@@ -665,7 +818,7 @@ export function InterviewBooth() {
                 />
               }
             >
-              <span className="max-w-[160px] truncate">
+              <span className="max-w-[110px] truncate sm:max-w-[160px]">
                 {activeEntityName ?? "Configurar caso"}
               </span>
             </Button>
@@ -675,13 +828,18 @@ export function InterviewBooth() {
               total={MAX_SERVER_TURNS}
               label="Turnos del servidor"
             />
+            {activeLevelItem ? (
+              <Badge tone="interactive" className="hidden md:inline-flex">
+                Nivel {activeLevelItem.levelNumber}/{entityRoadmap.totalCount}
+              </Badge>
+            ) : null}
             <Badge tone={tensionTone}>Tensión: {tensionLabel}</Badge>
             <Badge tone={emotionalLoad.tone} className="hidden sm:inline-flex">
               Carga: {emotionalLoad.label}
             </Badge>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <IconButton
               label="¿Cómo funciona?"
               size="sm"
@@ -699,6 +857,9 @@ export function InterviewBooth() {
             <Button
               variant="secondary"
               size="sm"
+              aria-label={
+                camera.isCameraOn ? "Desactivar cámara" : "Activar cámara"
+              }
               disabled={!camera.cameraSupported}
               aria-pressed={camera.isCameraOn}
               onClick={() => void camera.toggleCamera()}
@@ -718,28 +879,30 @@ export function InterviewBooth() {
                     aria-hidden="true"
                     className="voice-pulse-dot h-2 w-2 rounded-full bg-positive"
                   />
-                  Cámara activa
+                  <span className="hidden sm:inline">Cámara activa</span>
                 </span>
               ) : (
-                "Cámara"
+                <span className="hidden sm:inline">Cámara</span>
               )}
             </Button>
 
             <Button
               variant="secondary"
               size="sm"
+              aria-label="Pausa emocional"
               onClick={handleOpenPausePanel}
               aria-expanded={showPausePanel}
               leadingIcon={
                 <Pause className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               }
             >
-              Pausa
+              <span className="hidden sm:inline">Pausa</span>
             </Button>
 
             <Button
               variant="secondary"
               size="sm"
+              aria-label={ttsEnabled ? "Silenciar voz" : "Activar voz"}
               aria-pressed={ttsEnabled}
               onClick={() => {
                 if (ttsEnabled) voice.cancelSpeech();
@@ -753,7 +916,9 @@ export function InterviewBooth() {
                 )
               }
             >
-              {ttsEnabled ? "Voz" : "Silencio"}
+              <span className="hidden sm:inline">
+                {ttsEnabled ? "Voz" : "Silencio"}
+              </span>
             </Button>
 
             <Button
@@ -770,7 +935,8 @@ export function InterviewBooth() {
                 />
               }
             >
-              Finalizar y Evaluar
+              <span className="sm:hidden">Evaluar</span>
+              <span className="hidden sm:inline">Finalizar y Evaluar</span>
             </Button>
           </div>
         </div>
@@ -786,28 +952,42 @@ export function InterviewBooth() {
           </div>
         ) : null}
 
-        {/* Columna central de conversación (máx 760 px) + cámara en vivo opcional */}
-        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-4 py-3 sm:px-6">
-          <BoothPresenceDock
-            orbState={orbState}
-            isCompact={transcript.length >= 2}
-            isDesktop={isDesktop}
-            handsFreeActive={handsFreeActive}
-            isListening={voice.isListening}
-            micLevel={voice.micLevel}
-            statusText={voice.voiceStatusMessage ?? ORB_STATUS[orbState]}
-            camera={camera}
-          />
+        {/* Escenario de 3 columnas en escritorio (Orbe | Chat | Cámara) o columna única fija en móvil */}
+        <div
+          className={cn(
+            "mx-auto flex min-h-0 w-full flex-1",
+            isDesktop
+              ? "max-w-[1400px] items-stretch gap-5 px-6 py-3"
+              : "max-w-4xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3"
+          )}
+        >
+          {isDesktop ? <DesktopOrbPanel {...presenceProps} /> : null}
 
-          {/* Subtítulos del ciudadano y respuestas del servidor */}
-          <div
-            ref={chatLogRef}
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions text"
-            aria-label="Transcripción de la práctica"
-            className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-4 shadow-card backdrop-blur-sm sm:p-5"
-          >
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-3">
+            {isDesktop ? null : (
+              <BoothPresenceDock
+                {...presenceProps}
+                isDesktop={isDesktop}
+                camera={camera}
+              />
+            )}
+
+            {entityRoadmap.allCompleted ? (
+              <Alert tone="positive" className="shrink-0">
+                Completaste los {entityRoadmap.totalCount} niveles de{" "}
+                {activeEntityName ?? "esta entidad"} con ≥ {PASSING_SCORE.toFixed(1)}/10. Abre el panel izquierdo para cambiar de entidad o practicar un caso nuevo.
+              </Alert>
+            ) : null}
+
+            {/* Subtítulos del ciudadano y respuestas del servidor */}
+            <div
+              ref={chatLogRef}
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions text"
+              aria-label="Transcripción de la práctica"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-3.5 shadow-card backdrop-blur-sm sm:p-5"
+            >
             {transcript.map((turn, index) => {
               const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);
               const isServer = turn.role === "server";
@@ -887,7 +1067,7 @@ export function InterviewBooth() {
           {/* Compositor voz-primero + teclado opcional */}
           <form
             onSubmit={handleSendTurn}
-            className="glass-surface flex shrink-0 flex-col gap-2 rounded-xl p-3 shadow-raised"
+            className="glass-surface flex shrink-0 flex-col gap-2 rounded-xl p-2.5 shadow-raised sm:p-3"
           >
             {pendingEmotionalPause ? (
               <span className="self-start rounded-full bg-accent-soft px-3 py-0.5 text-[11px] font-semibold text-warning">
@@ -962,25 +1142,28 @@ export function InterviewBooth() {
                 className="order-first min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-interactive focus:outline-none disabled:bg-canvas-subtle sm:order-none sm:w-auto sm:flex-1"
               />
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                disabled={
-                  serverTurnsCount >= MAX_SERVER_TURNS ||
-                  isSendingTurn ||
-                  voice.isListening ||
-                  voice.isTranscribing ||
-                  inputText.trim().length === 0
-                }
-                leadingIcon={
-                  <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                }
-              >
-                Enviar
-              </Button>
-            </div>
-          </form>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={
+                    serverTurnsCount >= MAX_SERVER_TURNS ||
+                    isSendingTurn ||
+                    voice.isListening ||
+                    voice.isTranscribing ||
+                    inputText.trim().length === 0
+                  }
+                  leadingIcon={
+                    <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  }
+                >
+                  Enviar
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          {isDesktop ? <DesktopCameraPanel camera={camera} /> : null}
         </div>
       </section>
 

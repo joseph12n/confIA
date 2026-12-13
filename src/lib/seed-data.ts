@@ -7,6 +7,7 @@ import type {
   TranscriptTurn,
 } from "@/lib/schemas";
 import { scaleRawScore } from "@/lib/scoring";
+import extraScenarios from "@/lib/seed-scenarios-extra.json";
 
 export interface SeedSessionRecord {
   id: string;
@@ -170,6 +171,7 @@ export const SEED_SCENARIOS: Scenario[] = [
     ],
     sourceUrl: "https://www.gobiernobogota.gov.co/",
   },
+  ...(extraScenarios as Scenario[]),
 ];
 
 /**
