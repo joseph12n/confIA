@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, Building2, MessageSquareText, ShieldCheck } from "lucide-react";
+import { SessionControls } from "@/components/auth/SessionControls";
 
 const ROLE_LINKS = [
   {
@@ -89,6 +90,10 @@ export function RoleHeader() {
             );
           })}
         </nav>
+      </div>
+
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 pb-3 sm:px-6 lg:px-8">
+        <SessionControls onBeforeNavigate={cancelSpeechOnRouteChange} />
       </div>
     </header>
   );
