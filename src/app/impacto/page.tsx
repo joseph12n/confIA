@@ -70,6 +70,16 @@ export default function ImpactoPage() {
     if (isManual) setIsRefreshing(true);
     try {
       const res = await fetch("/api/dashboard", { cache: "no-store" });
+      if (res.status === 401) {
+        setData(null);
+        window.location.replace("/login?next=/impacto");
+        return;
+      }
+      if (res.status === 403) {
+        setData(null);
+        window.location.replace("/");
+        return;
+      }
       if (!res.ok) throw new Error("No se pudo consultar el tablero.");
       const json = (await res.json()) as DashboardResponse;
       setData(json);
@@ -84,6 +94,17 @@ export default function ImpactoPage() {
 
   useEffect(() => {
     loadDashboard(false);
+
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setData(null);
+        setIsLoading(true);
+        void loadDashboard(false);
+      }
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
   }, [loadDashboard]);
 
   // Marca la sección visible para el índice lateral del tablero.

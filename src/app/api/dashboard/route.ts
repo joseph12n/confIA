@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardApi } from "@/lib/auth/require";
 import { buildDashboardResponse } from "@/lib/dashboard";
 import { isDatabaseConfigured } from "@/lib/db";
 import { getMockDashboardResponse } from "@/lib/mocks";
@@ -23,6 +24,9 @@ async function loadDashboard(): Promise<DashboardResponse> {
 }
 
 export async function GET() {
+  const guard = await guardApi(["admin"]);
+  if (!guard.ok) return guard.response;
+
   try {
     const payload = DashboardResponseSchema.parse(await loadDashboard());
     return NextResponse.json(payload, {

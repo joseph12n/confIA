@@ -17,11 +17,13 @@ import { insertPracticeSession } from "@/lib/repository";
 import {
   EvaluateRequestSchema,
   EvaluateResponseSchema,
+  type CameraSummaryInput,
   type CoachFeedback,
   type CompetencyScores,
   type EvaluateRequest,
   type EvaluateResponse,
   type EvaluationEngine,
+  type NonVerbalAssessment,
   type TranscriptTurn,
 } from "@/lib/schemas";
 import {
@@ -198,10 +200,51 @@ async function persistSession(
   return { ...recordMockSession(session), persistedIn: "mock" };
 }
 
+function buildNonVerbalAssessment(
+  cameraSummary: CameraSummaryInput | undefined,
+  transcript: TranscriptTurn[]
+): NonVerbalAssessment {
+  const visualCues = transcript
+    .map((turn) => turn.visualCue?.trim() ?? "")
+    .filter((cue) => cue.length > 0);
+  const signals = Array.from(
+    new Set([...(cameraSummary?.highlights ?? []), ...visualCues])
+  ).slice(0, 4);
+
+  if (!cameraSummary?.enabled) {
+    return {
+      cameraUsed: false,
+      score: null,
+      expressionLabel: "No activada",
+      summary:
+        "Activa la cámara en vivo en la próxima práctica para calificar también contacto visual, postura y gesticulación (sin grabación, Ley 1581).",
+      signals: [],
+    };
+  }
+
+  const rawScore = cameraSummary.averagePresenceRaw;
+  const score = rawScore !== null ? scaleRawScore(rawScore) : null;
+  const expressionLabel =
+    cameraSummary.dominantExpression?.trim() || "Cámara en vivo activa";
+  const summary =
+    score !== null
+      ? `Durante ${cameraSummary.samplesCount} lectura(s) en directo predominó una presencia "${expressionLabel.toLowerCase()}" frente al ciudadano.`
+      : "La cámara estuvo encendida durante la práctica, pero no capturó suficientes cuadros claros con iluminación.";
+
+  return {
+    cameraUsed: true,
+    score,
+    expressionLabel,
+    summary,
+    signals,
+  };
+}
+
 export async function POST(req: Request) {
   const request = await parseRequest(req);
   if ("response" in request) return request.response;
-  const { entityId, scenarioId, serverName, transcript } = request.data;
+  const { entityId, scenarioId, serverName, transcript, cameraSummary } =
+    request.data;
   const participant = resolveParticipant(req);
   let userId: string | null = null;
   try {
@@ -259,6 +302,7 @@ export async function POST(req: Request) {
       },
       evaluationEngine: evalResult.engine,
       feedback,
+      nonVerbalAssessment: buildNonVerbalAssessment(cameraSummary, transcript),
       createdAt: saved.createdAt,
       persistedIn: saved.persistedIn,
     });

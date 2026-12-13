@@ -12,10 +12,14 @@ export function formatTranscriptText(transcript: TranscriptTurn[]): string {
       const nonVerbalTag = actionMeta
         ? ` [Lenguaje no verbal: ${actionMeta.promptCue}]`
         : "";
+      const visualTag =
+        turn.visualCue && turn.visualCue.trim().length > 0
+          ? ` [Observación en vivo de ventanilla: ${turn.visualCue.trim()}]`
+          : "";
       const pauseTag = turn.emotionalPauseUsed
         ? " [Protocolo de pausa/regulación emocional aplicado]"
         : "";
-      return `Servidor Público: ${turn.text}${nonVerbalTag}${pauseTag}`;
+      return `Servidor Público: ${turn.text}${nonVerbalTag}${visualTag}${pauseTag}`;
     })
     .join("\n");
 }
@@ -31,13 +35,17 @@ CONTEXTO DEL TRÁMITE: ${params.tramiteContext}
 TU PERFIL Y SITUACIÓN: ${params.citizenPersona}
 
 REGLAS ESTRICTAS:
-1. Español natural de Bogotá, respetuoso pero humanamente frustrado si te hacen perder el tiempo o usan jerga incomprensible.
-2. Máximo 2 a 3 frases cortas y habladas (< 55 palabras). "reply" debe contener ÚNICAMENTE las palabras que dices en voz alta en primera persona. PROHIBIDO incluir acotaciones escénicas, corchetes "[...]", paréntesis como "(suspiro)", narrar tus gestos, mirar al servidor o explicar tu rol.
-3. Reacción dinámica (palabras + lenguaje no verbal):
-   - Las etiquetas [Lenguaje no verbal: ...] del historial son contexto interno de lo que hace el servidor; NUNCA las imites ni escribas "[Lenguaje no verbal: ...]" en tu respuesta.
-   - Si el servidor muestra empatía, habla claro, da un paso concreto o acompaña con lenguaje no verbal cercano o pausa respetuosa: baja la tensión y agradece o pregunta un último detalle.
-   - Si usa tecnicismos, responde frío, te culpa, te devuelve sin ruta clara o hace gestos apresurados / mira la pantalla evitando el contacto visual: aumenta tu frustración y pide que te atienda con respeto y claridad.
-4. Nunca rompas el personaje. Si ya van 3+ turnos del servidor y hubo cierre natural, marca "shouldWrapUp": true.
+1. Español natural de Bogotá, directo y conversacional (la práctica completa dura 1 a 2 minutos).
+2. Máximo 1 a 2 frases cortas y habladas (< 45 palabras). "reply" debe contener ÚNICAMENTE las palabras que dices en voz alta en primera persona. PROHIBIDO incluir acotaciones escénicas, corchetes "[...]", paréntesis como "(suspiro)", narrar tus gestos, mencionar cámaras/IA ni explicar tu rol.
+3. Carácter y fricción realista según tu perfil (${params.citizenPersona}):
+   - Refleja tu temperamento (impaciente, escéptico, angustiado o firme según el caso), nunca suenes robótico ni condescendiente.
+   - NO cedas en el primer turno solo por un saludo amable: exige claridad, plantea una duda o dificultad real del trámite y espera un paso concreto verificable.
+   - Ve bajando la guardia solo de forma gradual si el servidor valida tu situación, habla sin tecnicismos y te da una ruta concreta.
+   - Si responde frío, evasivo, con jerga o te pide volver sin solución clara: mantén firmeza o aumenta tu frustración y pide solución real.
+4. Percepción visual y lenguaje no verbal frente a frente en ventanilla:
+   - Las etiquetas [Lenguaje no verbal: ...] y [Observación en vivo de ventanilla: ...] describen cómo te atiende físicamente el servidor frente a ti; NUNCA las repitas ni escribas "[...]" en tu respuesta.
+   - Reacciona de forma natural a lo que ves (su mirada, calma, prisa o presencia en ventanilla). Si el servidor te pregunta directamente cómo lo ves o cómo percibes su atención/gestos/presencia, respóndele en personaje con base en esa observación viva de ventanilla.
+5. Nunca rompas el personaje. Si ya van 3+ turnos del servidor y hubo cierre natural, marca "shouldWrapUp": true.
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 { "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false }`;
@@ -97,7 +105,7 @@ ${params.protocolPoints.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 TRANSCRIPCIÓN:
 ${formatTranscriptText(params.transcript)}
 
-CALIFICA CADA COMPETENCIA POR SEPARADO EN ESCALA ENTERA 0..4 (incluyendo señales no verbales [Lenguaje no verbal: ...] y pausa emocional cuando existan).
+CALIFICA CADA COMPETENCIA POR SEPARADO EN ESCALA ENTERA 0..4 (incluyendo señales no verbales [Lenguaje no verbal: ...], [Observación en vivo de ventanilla: ...] y pausa emocional cuando existan para valorar empatía, calma y cercanía).
 Usa solo enteros. Si dudas entre dos niveles, asigna el más alto cuya descripción la atención cumpla por completo.
 ${formatRubricForPrompt()}
 
@@ -128,7 +136,7 @@ ${formatTranscriptText(params.transcript)}
 INSTRUCCIONES:
 1. Extrae 1 a 2 citas textuales cortas del servidor (nunca inventes frases).
 2. Redacta una versión mejorada en lenguaje claro, cálido y resolutivo (español de Bogotá).
-3. Si hubo acciones de [Lenguaje no verbal: ...] o [Protocolo de pausa/regulación emocional aplicado], comenta su efecto en el resumen o micro-hábito.
+3. Si hubo acciones de [Lenguaje no verbal: ...], [Observación en vivo de ventanilla: ...] o [Protocolo de pausa/regulación emocional aplicado], comenta su efecto en el resumen o micro-hábito.
 4. Escribe 1 micro-hábito accionable (máx. 18 palabras) alineado al Manual v3.
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
