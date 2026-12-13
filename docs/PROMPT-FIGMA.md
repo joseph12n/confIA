@@ -1,6 +1,6 @@
 # Prompt Maestro para Figma — ConfIA (GovTech Hackathon 2026)
 
-> **Para qué sirve:** Copia y pega el **Prompt Maestro** de abajo directamente en **Figma AI / Figma Make** (o en tu asistente de diseño) para generar las **4 pantallas/estados** (sin `/login`: el acceso es anónimo y el rol se elige en el header) de **ConfIA** con estética cívica sobria (**GOV.UK + Linear**) y alineación exacta con los contratos de la API (`src/lib/schemas.ts`).
+> **Para qué sirve:** Copia y pega el **Prompt Maestro** de abajo directamente en **Figma AI / Figma Make** (o en tu asistente de diseño) para generar las **4 pantallas/estados** (sin pantalla de acceso: el acceso es anónimo y el rol se elige en el header) de **ConfIA** con estética cívica sobria (**GOV.UK + Linear**) y alineación exacta con los contratos de la API (`src/lib/schemas.ts`).
 
 ---
 
@@ -31,20 +31,20 @@ ESTÉTICA Y REGLAS ESTRICTAS:
 - Paleta exacta: fondo #F8FAFC, superficies #FFFFFF con borde 1px #E2E8F0, texto #0F172A y #475569, acento primario #1E3A8A, énfasis cívico #D97706, estados semánticos #059669/#ECFDF5 (sólido >= 7.5), #D97706/#FFFBEB (intermedio 5.0-7.4) y #DC2626/#FEF2F2 (crítico < 5.0 o alerta >= 0.6).
 - Privacidad por diseño (Ley 1581 de 2012): **no se piden datos personales**. No hay login ni documento; el navegador recibe una cookie anónima (`confia_pid`, UUID opaco) que solo agrupa prácticas para medir hábito. No diseñar campos de documento, correo, teléfono ni contraseña.
 
-ESTRUCTURA GLOBAL EN VISTAS AUTENTICADAS (Frames 1–4):
+ESTRUCTURA GLOBAL DE LAS VISTAS (Frames 1–4):
 - Header blanco con borde inferior #E2E8F0:
   - Izquierda: ícono institucional de escudo en #1E3A8A, título "ConfIA", pill "Cuidadores de la Confianza" y subtítulo "Secretaría General · Alcaldía Mayor de Bogotá".
-  - Derecha (sin selector libre de rol): badge/pill con el rol y entidad autenticados (ej. "Servidor Público · Red CADE", "Líder de Entidad · Hábitat" o "Alcaldía de Bogotá"), nombre visible del usuario y botón discreto "Cerrar sesión".
-- Footer discreto recordando Manual de Servicio v3 (Directiva 010 de 2025) y "Privacidad por diseño (Ley 1581 de 2012): documento protegido por hash; tablero 100 % agregado".
+  - Derecha (sin selector libre de rol): badge/pill con el rol y la entidad elegidos (ej. "Servidor Público · Red CADE", "Líder de Entidad · Hábitat" o "Alcaldía de Bogotá"). Sin nombre de usuario ni "Cerrar sesión": no hay cuenta.
+- Footer discreto recordando Manual de Servicio v3 (Directiva 010 de 2025) y "Privacidad por diseño (Ley 1581 de 2012): sin datos personales; tablero 100 % agregado".
 
 DISEÑA 4 PANTALLAS / ESTADOS EN FRAMES SEPARADOS:
 
-*(No hay Frame 0 `/login`: fuera del MVP por vigencia #34. El acceso es anónimo con `participant_key` y el rol se elige en el header de la aplicación.)*
+*(No hay pantalla de acceso: fuera del MVP por vigencia #34. El acceso es anónimo con `participant_key` y el rol se elige en el header de la aplicación.)*
 
 1) FRAME 1 — "/" (Rol: Servidor Público · Cabina de Micro-Práctica):
 Layout de 12 columnas (4 izquierda / 8 derecha):
 - Columna izquierda (2 bloques limpios con borde 1px #E2E8F0):
-  a) Configuración: título "Cabina de Micro-Práctica (2 min)", select "Entidad distrital" (ej. Red CADE (SuperCADE), Alcaldías Locales, Secretaría Distrital del Hábitat), select "Escenario de ventanilla" (ej. "Persona mayor con devolución de documentos en SuperCADE"), input "Alias de práctica (sin cédula ni correo)" prellenado con el alias del usuario autenticado (ej. "Camila Rojas — Red CADE").
+  a) Configuración: título "Cabina de Micro-Práctica (2 min)", select "Entidad distrital" (ej. Red CADE (SuperCADE), Alcaldías Locales, Secretaría Distrital del Hábitat), select "Escenario de ventanilla" (ej. "Persona mayor con devolución de documentos en SuperCADE"), input "Alias de práctica (sin cédula ni correo)" prellenado con un alias de práctica (ej. "Camila Rojas — Red CADE").
   b) Contexto del Caso: resumen del trámite, perfil del ciudadano ("Don Álvaro Restrepo, 72 años, pensionado...") y lista numerada 1-2-3 con "Puntos clave del protocolo".
 - Columna derecha (Cabina conversacional):
   - Barra superior: badge "Turnos servidor: 2 / 4" (tabular-nums), badge de tensión ("Tensión: Alta / Media / Calma"), botón toggle "Voz activa / Silencio" y botón "Finalizar y Evaluar" (resaltado en #D97706 a partir del turno 3).
