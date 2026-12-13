@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { evaluateWithGemini, generateCoachFeedback } from "@/lib/ai/evaluator";
 import { isGeminiConfigured } from "@/lib/ai/gemini-client";
+import { readSessionClaims } from "@/lib/auth/session";
 import { resolvePracticeContext, type PracticeContext } from "@/lib/catalog";
 import {
   buildHeuristicCoach,
@@ -183,11 +184,12 @@ async function persistSession(
   source: StorageSource,
   session: SessionToSave,
   transcript: TranscriptTurn[],
-  feedback: CoachFeedback
+  feedback: CoachFeedback,
+  userId: string | null
 ): Promise<{ id: string; createdAt: string; persistedIn: StorageSource }> {
   if (source === "database") {
     try {
-      const saved = await insertPracticeSession({ ...session, transcript, feedback });
+      const saved = await insertPracticeSession({ ...session, transcript, feedback, userId });
       return { ...saved, persistedIn: "database" };
     } catch (err) {
       console.error("[/api/evaluate] No se pudo guardar la sesión en PostgreSQL:", err);
@@ -202,6 +204,12 @@ export async function POST(req: Request) {
   const { entityId, scenarioId, serverName, transcript } = request.data;
   const existingParticipantKey = readParticipantKey(req);
   const participantKey = existingParticipantKey ?? crypto.randomUUID();
+  let userId: string | null = null;
+  try {
+    userId = (await readSessionClaims())?.userId ?? null;
+  } catch {
+    userId = null;
+  }
 
   try {
     // Sin fallback silencioso: escenario inexistente o de otra entidad → 404.
@@ -231,7 +239,8 @@ export async function POST(req: Request) {
         participantKey,
       },
       transcript,
-      feedback
+      feedback,
+      userId
     );
 
     const payload: EvaluateResponse = EvaluateResponseSchema.parse({
