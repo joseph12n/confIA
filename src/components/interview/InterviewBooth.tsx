@@ -401,7 +401,7 @@ export function InterviewBooth() {
         if (active) setIsLoadingInitial(false);
       }
     }
-    loadCatalog();
+    void loadCatalog();
     return () => {
       active = false;
     };

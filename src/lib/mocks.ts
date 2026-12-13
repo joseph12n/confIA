@@ -513,6 +513,161 @@ export function recordMockSession(
   return { id, createdAt };
 }
 
+/*
+ * Generador de escenarios de respaldo (sin IA). Se usa cuando falta GEMINI_API_KEY o
+ * Gemini falla. Antes devolvía siempre el mismo borrador; ahora lee el protocolo
+ * pegado: la población (enfoque diferencial del Manual v3), el trámite y las
+ * acciones del protocolo. Todos los perfiles son ficticios (Ley 1581 de 2012).
+ */
+
+interface PopulationProfile {
+  pattern: RegExp;
+  /** Para el título: "Atención a {label}". */
+  label: string;
+  persona: string;
+  /** Frase inicial; `{tema}` se reemplaza por el trámite detectado. */
+  opener: string;
+}
+
+const POPULATION_PROFILES: PopulationProfile[] = [
+  {
+    pattern: /campesin|rural|vereda/,
+    label: "persona campesina",
+    persona:
+      "Don Arnulfo Quevedo, 63 años, campesino de una vereda de la localidad; salió de madrugada para llegar y no maneja trámites en línea.",
+    opener:
+      "Buenos días, vengo desde la vereda y me dijeron que aquí me ayudaban con {tema}, pero no entiendo bien qué papeles necesito.",
+  },
+  {
+    pattern: /indigena|etnic|afro|raizal|palenquer|rrom|gitan/,
+    label: "persona de comunidad étnica",
+    persona:
+      "Rosa Ojeda, 45 años, mujer de una comunidad indígena; prefiere que le expliquen despacio y sin términos técnicos.",
+    opener:
+      "Buenas, quería preguntar por {tema}. Ya me han mandado de un lado a otro y no sé si aquí sí me pueden atender.",
+  },
+  {
+    pattern: /persona mayor|adulto mayor|adultos mayores|pensionad|tercera edad/,
+    label: "persona mayor",
+    persona:
+      "Doña Gloria Patiño, 74 años, pensionada; oye con dificultad y ya vino una vez sin lograr el trámite.",
+    opener:
+      "Buenos días, mijo. Es la segunda vez que vengo por {tema} y la otra vez me devolvieron. ¿Me explica despacito?",
+  },
+  {
+    pattern: /discapacidad|silla de ruedas|sord|ciego|baja vision|auditiv|lengua de senas/,
+    label: "persona con discapacidad",
+    persona:
+      "Andrés Molina, 38 años, persona con discapacidad visual; necesita que le expliquen los pasos en voz alta y que le den la información en un formato que pueda usar.",
+    opener:
+      "Buenas tardes, tengo discapacidad visual y vengo por {tema}. En la página no pude leer los requisitos. ¿Me ayuda?",
+  },
+  {
+    pattern: /migrante|venezolan|extranjer|permiso por proteccion|\bppt\b/,
+    label: "persona migrante",
+    persona:
+      "Yorman Pérez, 29 años, migrante venezolano con Permiso por Protección Temporal; teme que lo rechacen por no tener cédula colombiana.",
+    opener:
+      "Buenos días, soy venezolano y tengo el PPT. Vengo por {tema}, pero en otra oficina me dijeron que sin cédula no se podía.",
+  },
+  {
+    pattern: /victima|conflicto armado|desplaz/,
+    label: "persona víctima del conflicto",
+    persona:
+      "Luz Marina Ortiz, 51 años, víctima del conflicto armado; desconfía de las instituciones después de muchas vueltas sin respuesta.",
+    opener:
+      "Vengo otra vez por {tema}. Ya he contado mi caso muchas veces y nadie me resuelve.",
+  },
+];
+
+const DEFAULT_PERSONA =
+  "Claudia Marcela Díaz, 54 años, trabajadora independiente, preocupada por perder el turno si le piden un requisito que no comprende.";
+const DEFAULT_OPENER =
+  "Buenos días, leí la información sobre {tema} pero no entiendo qué documento tengo que radicar primero. ¿Me puede explicar sin enredos?";
+
+const DEFAULT_PROTOCOL_POINTS = [
+  "Saludar con calidez y validar la inquietud sin usar jerga institucional.",
+  "Explicar en máximo 3 pasos concretos qué documento presentar y dónde radicar.",
+  "Confirmar comprensión ciudadana antes de cerrar la atención (criterio P2.9).",
+];
+
+/** Trámite nombrado en el texto: "registro de predios rurales", "subsidio de vivienda"… */
+const TRAMITE_RE =
+  /\b(registro|certificado|certificacion|licencia|subsidio|permiso|inscripcion|impuesto|solicitud|pago|afiliacion)\s+(?:de|del|para)\s+((?:la\s+|el\s+|los\s+|las\s+)?[a-z]+(?:\s+(?!(?:y|o|en|con|que|al|a|por|para|se|es|son|debe|deben|puede|pueden|ante|sin)\b)[a-z]+){0,2})/;
+
+/** Artículo de cada trámite, para frases como "vengo por el registro de…". */
+const TRAMITE_ARTICLE: Record<string, "el" | "la"> = {
+  registro: "el",
+  certificado: "el",
+  certificacion: "la",
+  licencia: "la",
+  subsidio: "el",
+  permiso: "el",
+  inscripcion: "la",
+  impuesto: "el",
+  solicitud: "la",
+  pago: "el",
+  afiliacion: "la",
+};
+
+/** Primera palabra de una acción de protocolo: un verbo en infinitivo. */
+const ACTION_START_RE = /^(?:y\s+)?([a-záéíóúñ]+(?:ar|er|ir))\b/;
+
+/** Una acción que ya cubre la confirmación P2.9. */
+const CONFIRMS_RE = /confirm|comprend|entend|qued[oó] clar|verificar que/;
+
+function stripAccents(text: string): string {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+function detectPopulation(normalizedText: string): PopulationProfile | null {
+  return POPULATION_PROFILES.find((p) => p.pattern.test(normalizedText)) ?? null;
+}
+
+/**
+ * Busca el trámite en el texto original (con tildes) usando la posición hallada sin
+ * tildes. Devuelve el nombre ("registro de predios rurales") y su artículo.
+ */
+function detectTramite(
+  text: string,
+  normalizedText: string
+): { name: string; article: "el" | "la" } | null {
+  const match = TRAMITE_RE.exec(normalizedText);
+  if (!match) return null;
+  // stripAccents conserva la longitud (texto en NFC), así que el índice sirve en el original.
+  const name = text.slice(match.index, match.index + match[0].length).toLowerCase();
+  return { name, article: TRAMITE_ARTICLE[match[1]] ?? "el" };
+}
+
+function capitalizeSentence(clause: string): string {
+  const trimmed = clause.trim().replace(/^y\s+/i, "").replace(/[.,;:]+$/, "");
+  return `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}.`;
+}
+
+/** Acciones del protocolo: cláusulas que empiezan con un verbo en infinitivo. */
+function extractProtocolActions(text: string): string[] {
+  const clauses = text
+    .split(/[.;:\n]+/)
+    .flatMap((sentence) => sentence.split(/,\s*|\s+y\s+(?=[a-záéíóúñ]+(?:ar|er|ir)\b)/i))
+    .map((clause) => clause.trim())
+    .filter((clause) => ACTION_START_RE.test(clause.toLowerCase()) && clause.split(/\s+/).length >= 3);
+  const unique = [...new Set(clauses.map(capitalizeSentence))];
+  return unique.map((clause) => (clause.length > 180 ? `${clause.slice(0, 177).trimEnd()}….` : clause));
+}
+
+/**
+ * Tres puntos del protocolo tomados del texto, garantizando que uno sea la
+ * confirmación P2.9 (la brecha principal del FT-177). Si el texto no trae
+ * acciones, se usan los puntos genéricos.
+ */
+function pickProtocolPoints(actions: string[]): string[] {
+  const confirmation = actions.find((a) => CONFIRMS_RE.test(stripAccents(a.toLowerCase())));
+  const others = actions.filter((a) => a !== confirmation);
+  const p29 = confirmation ?? DEFAULT_PROTOCOL_POINTS[2];
+  const firstTwo = [...others, ...DEFAULT_PROTOCOL_POINTS.slice(0, 2)].slice(0, 2);
+  return [...firstTwo, p29];
+}
+
 export function generateMockScenarioDraft(
   input: GenerateScenarioRequest
 ): ScenarioDraft {
@@ -520,22 +675,30 @@ export function generateMockScenarioDraft(
   const entity =
     store.entities.find((e) => e.id === input.entityId) ?? store.entities[0];
 
-  const snippet = input.rawText
-    ? input.rawText.slice(0, 140).trim()
-    : `Lineamiento oficial consultado para ${entity.name}`;
+  // NFC: así quitar tildes no cambia la longitud y detectTramite puede recortar el original.
+  const text = input.rawText?.trim().normalize("NFC") ?? "";
+  const normalized = stripAccents(text.toLowerCase());
+  const population = detectPopulation(normalized);
+  const detected = detectTramite(text, normalized);
+  const tramite = detected?.name ?? null;
+  const tema = detected ? `${detected.article} ${detected.name}` : "este trámite";
+  const snippet = text
+    ? `${text.slice(0, 160).trim()}${text.length > 160 ? "…" : ""}`
+    : `lineamiento oficial consultado en ${input.sourceUrl ?? entity.name}`;
+
+  const focus = population ? `Atención a ${population.label}` : "Orientación clara y ruta P2.9";
+  const title = `${focus}${tramite ? `: ${tramite}` : ""} en ${entity.name}`.slice(0, 120);
+
+  const populationNote = population
+    ? ` Exige enfoque diferencial: el ciudadano es una ${population.label}.`
+    : "";
 
   return {
-    title: `Orientación clara y ruta P2.9 en ${entity.name.split(" ")[0]}`,
-    tramiteContext: `Escenario generado automáticamente para ${entity.name} a partir de: "${snippet}...". Un ciudadano requiere guía sin tecnicismos ni devoluciones innecesarias.`,
-    citizenPersona:
-      "Claudia Marcela Díaz, 54 años, trabajadora independiente, preocupada por perder el turno si le piden un requisito que no comprende.",
-    initialMessage:
-      "Buenos días, leí la información en la página pero no entiendo qué documento tengo que radicar primero. ¿Me puede explicar sin enredos?",
-    protocolPoints: [
-      "Saludar con calidez y validar la inquietud sin usar jerga institucional.",
-      "Explicar en máximo 3 pasos concretos qué documento presentar y dónde radicar.",
-      "Confirmar comprensión ciudadana antes de cerrar la atención (criterio P2.9).",
-    ],
+    title,
+    tramiteContext: `Escenario generado sin IA para ${entity.name} a partir de: "${snippet}". Un ciudadano necesita orientación sobre ${tema} sin tecnicismos ni devoluciones innecesarias.${populationNote}`,
+    citizenPersona: population?.persona ?? DEFAULT_PERSONA,
+    initialMessage: (population?.opener ?? DEFAULT_OPENER).replace("{tema}", tema),
+    protocolPoints: pickProtocolPoints(extractProtocolActions(text)),
     sourceUrl: input.sourceUrl ?? null,
     sourceMode: "mock",
   };
