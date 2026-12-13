@@ -375,7 +375,9 @@ export default function EntidadesPage() {
                   : "Abrir el origen del protocolo"
               }
               aria-expanded={isDesktop ? isPanelOpen : isMobilePanelOpen}
-              aria-controls="factory-panel"
+              aria-controls={
+                isDesktop ? "factory-panel" : "factory-panel-dialog"
+              }
               icon={
                 isDesktop ? (
                   isPanelOpen ? (
