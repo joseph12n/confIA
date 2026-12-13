@@ -8,6 +8,7 @@ import {
   buildDashboardResponse,
   isSeedSession,
   relativeWeekLabel,
+  toWeeklyChartPoints,
   type DashboardInput,
   type DashboardSessionInput,
 } from "@/lib/dashboard";
@@ -160,5 +161,35 @@ describe("buildDashboardResponse", () => {
     assert.equal(r.priorityGap.entityName, "Alcaldías Locales");
     assert.equal(r.priorityGap.averageScore, 3.3);
     assert.equal(r.priorityGap.competency, "deescalation");
+  });
+});
+
+describe("toWeeklyChartPoints", () => {
+  it("convierte en null los puntajes de las semanas sin prácticas", () => {
+    const points = toWeeklyChartPoints([
+      { week: "Semana 1", sessions: 0, empathy: 0, clarity: 0, deescalation: 0, resolution: 0, average: 0 },
+      { week: "Semana 2", sessions: 3, empathy: 7.5, clarity: 6, deescalation: 8, resolution: 5.5, average: 6.8 },
+    ]);
+    assert.deepEqual(points[0], {
+      week: "Semana 1",
+      sessions: 0,
+      empathy: null,
+      clarity: null,
+      deescalation: null,
+      resolution: null,
+      average: null,
+    });
+    // Una semana con prácticas no cambia, aunque algún puntaje sea bajo.
+    assert.equal(points[1].empathy, 7.5);
+    assert.equal(points[1].resolution, 5.5);
+  });
+
+  it("deja en null las semanas vacías del tablero real", () => {
+    const sessions = [session({ id: "dddddddd-0000-4000-8000-000000000001", createdAt: daysAgo(1) })];
+    const points = toWeeklyChartPoints(buildDashboardResponse(input(sessions)).weeklyEvolution);
+    assert.deepEqual(
+      points.map((p) => p.average === null),
+      [true, true, true, false] // solo la Semana 4 tiene una práctica
+    );
   });
 });
