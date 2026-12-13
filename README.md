@@ -174,6 +174,8 @@ flowchart LR
 | `DATABASE_URL` | Cadena PostgreSQL compartida (Neon/Supabase con SSL auto o Docker local) | Para persistencia real |
 | `GEMINI_API_KEY` | Ciudadano simulado, Evaluador calibrado, Coach y generador de escenarios | Para IA real |
 | `GEMINI_MODEL` | Modelo Gemini (por defecto `gemini-3.5-flash-lite`) | Opcional |
+| `GEMINI_MAX_OUTPUT_TOKENS` | Tope de tokens de salida por llamada (por defecto `800`) | Opcional |
+| `GEMINI_TOKEN_BUDGET` | Presupuesto de tokens por proceso; al agotarse la app usa el respaldo sin IA (por defecto `50000`) | Opcional |
 | `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales (créditos activos) | Para `/entidades` por URL |
 | `AUTH_PEPPER` | Secreto del hash `HMAC-SHA256` del documento (nunca en claro) | Para `/login` y registro |
 | `JWT_SECRET` | Firma `HS256` de la cookie de sesión `HttpOnly` (mínimo 32 caracteres) | Para `/login` y registro |
