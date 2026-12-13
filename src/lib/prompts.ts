@@ -1,6 +1,6 @@
 import { getNonVerbalActionMeta } from "@/lib/non-verbal";
 import { formatRubricForPrompt } from "@/lib/rubric";
-import type { TranscriptTurn } from "@/lib/schemas";
+import { MAX_SERVER_TURNS, type CitizenReview, type TranscriptTurn } from "@/lib/schemas";
 
 export function formatTranscriptText(transcript: TranscriptTurn[]): string {
   return transcript
@@ -48,10 +48,20 @@ REGLAS ESTRICTAS:
 5. Semáforo de asertividad del último turno del servidor:
    - "turnQuality": "assertive" si el servidor fue empático, claro y dio un paso útil; "partial" si fue respetuoso pero ambiguo, con tecnicismos o sin ruta concreta; "friction" si fue cortante, defensivo, evasivo o te incomodó/frustró.
    - "turnCue": micro-señal objetiva de 3 a 6 palabras sobre ese turno (ej. "Respuesta clara y empática", "Faltó concretar el siguiente paso", "Tono tenso: el ciudadano se incomodó").
-6. Nunca rompas el personaje. Si ya van 3+ turnos del servidor y hubo cierre natural, marca "shouldWrapUp": true.
+6. Cierre dinámico inteligente (máximo ${MAX_SERVER_TURNS} turnos del servidor):
+   - DESISTIMIENTO / ABANDONO ("closureReason": "abandoned", "shouldWrapUp": true):
+     * Desde el turno 1 si el servidor usa insultos, groserías, agresión verbal directa, discriminación o trato humillante/expulsivo grave (verbal o no verbal/visual severamente hostil).
+     * Desde el turno 2+ si persiste el mal trato, tono agresivo/cortante o actitud despectiva sin corregirse.
+     * Despídete de forma natural diciendo que desistes y te retiras de la ventanilla, marca "emotionLevel": "high", "turnQuality": "friction", y escribe en "citizenReview" 1 frase corta en primera persona resumiendo tu mala experiencia (máx. 160 caracteres).
+   - SOLUCIÓN SATISFACTORIA ("closureReason": "resolved", "shouldWrapUp": true):
+     * Desde el turno 2+ únicamente si el servidor ya validó tu situación con empatía, habló en lenguaje claro sin tecnicismos, te dio una ruta concreta y confirmó que entendiste (criterio P2.9).
+     * Despídete agradecido y tranquilo, marca "emotionLevel": "low", "turnQuality": "assertive", y escribe en "citizenReview" 1 frase corta en primera persona (máx. 160 caracteres).
+   - TOPE DE ${MAX_SERVER_TURNS} TURNOS: en el turno ${MAX_SERVER_TURNS} del servidor cierra SIEMPRE con "shouldWrapUp": true, "closureReason" acorde ("resolved", "abandoned" o "max_turns") y "citizenReview".
+   - CONTINUAR: si no aplica cierre anticipado y el turno es < ${MAX_SERVER_TURNS}, marca "shouldWrapUp": false y omite "closureReason" y "citizenReview".
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
-{ "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false, "turnQuality": "assertive | partial | friction", "turnCue": "..." }`;
+{ "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false, "turnQuality": "assertive | partial | friction", "turnCue": "..." }
+(Solo cuando "shouldWrapUp" sea true incluye además: "closureReason": "resolved | abandoned | max_turns", "citizenReview": "...")`;
 }
 
 export const EVALUATION_RUBRIC = {
@@ -95,10 +105,26 @@ export const EVALUATION_RUBRIC = {
   ],
 };
 
+function formatCitizenReviewBlock(citizenReview?: CitizenReview): string {
+  if (!citizenReview) {
+    return "";
+  }
+  const labelByOutcome: Record<CitizenReview["outcome"], string> = {
+    abandoned:
+      "EL CIUDADANO DESISTIÓ Y ABANDONÓ LA ATENCIÓN por mal trato, tono agresivo o falta de respeto. Refleja este impacto negativamente en Empatía, Desescalamiento y Resolución, y eleva defensiveToneProb/noClearRouteProb según corresponda.",
+    resolved:
+      "El ciudadano quedó satisfecho y cerró la atención anticipadamente con solución clara.",
+    max_turns:
+      "La conversación alcanzó el tope máximo de iteraciones antes del cierre.",
+  };
+  return `\nDESENLACE Y RESEÑA DEL CIUDADANO:\n- Resultado: ${labelByOutcome[citizenReview.outcome]}\n- Reseña ciudadana: "${citizenReview.comment}"\n`;
+}
+
 export function buildEvaluatorPrompt(params: {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];
+  citizenReview?: CitizenReview;
 }): string {
   return `Evalúa la atención del servidor público en "${params.entityName}" según el Manual de Servicio a la Ciudadanía v3 (Directiva 010 de 2025).
 
@@ -107,7 +133,7 @@ ${params.protocolPoints.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 
 TRANSCRIPCIÓN:
 ${formatTranscriptText(params.transcript)}
-
+${formatCitizenReviewBlock(params.citizenReview)}
 CALIFICA CADA COMPETENCIA POR SEPARADO EN ESCALA ENTERA 0..4 (incluyendo señales no verbales [Lenguaje no verbal: ...], [Observación en vivo de ventanilla: ...] y pausa emocional cuando existan para valorar empatía, calma y cercanía).
 Usa solo enteros. Si dudas entre dos niveles, asigna el más alto cuya descripción la atención cumpla por completo.
 ${formatRubricForPrompt()}
@@ -128,6 +154,7 @@ export function buildCoachPrompt(params: {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];
+  citizenReview?: CitizenReview;
 }): string {
   return `Eres coach del programa "Cuidadores de la Confianza" (Alcaldía de Bogotá, Manual de Servicio v3).
 Analiza esta transcripción de "${params.entityName}".
@@ -135,6 +162,7 @@ Analiza esta transcripción de "${params.entityName}".
 PUNTOS CLAVE DEL PROTOCOLO: ${params.protocolPoints.join(" | ")}
 TRANSCRIPCIÓN:
 ${formatTranscriptText(params.transcript)}
+${formatCitizenReviewBlock(params.citizenReview)}
 
 INSTRUCCIONES:
 1. Extrae 1 a 2 citas textuales cortas del servidor (nunca inventes frases).

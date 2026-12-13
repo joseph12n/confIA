@@ -21,6 +21,8 @@ export function LessonProgress({
   label,
   className,
 }: LessonProgressProps) {
+  const isCompactTrack = total > 5;
+
   return (
     <div
       role="progressbar"
@@ -30,14 +32,22 @@ export function LessonProgress({
       aria-valuemax={total}
       className={cn("flex shrink-0 items-center gap-2 sm:gap-2.5", className)}
     >
-      <div aria-hidden="true" className="hidden items-center gap-1.5 sm:flex">
+      <div
+        aria-hidden="true"
+        className={cn("hidden items-center sm:flex", isCompactTrack ? "gap-1" : "gap-1.5")}
+      >
         {Array.from({ length: total }, (_, index) => {
           const isFilled = index < current;
 
           return (
             <span
               key={index}
-              className="h-2.5 w-5 overflow-hidden rounded-full bg-primary-soft md:w-7 lg:w-8"
+              className={cn(
+                "overflow-hidden rounded-full bg-primary-soft",
+                isCompactTrack
+                  ? "h-2 w-2.5 md:w-3 lg:w-3.5"
+                  : "h-2.5 w-5 md:w-7 lg:w-8"
+              )}
             >
               <motion.span
                 className="block h-full rounded-full bg-primary"

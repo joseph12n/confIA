@@ -59,20 +59,21 @@ import {
   findNextScenarioInRoadmap,
   mergeScenarioProgressEntry,
 } from "@/lib/roadmap";
-import type {
-  ChatResponse,
-  Entity,
-  EvaluateResponse,
-  NonVerbalAction,
-  RoadmapSummary,
-  Scenario,
-  ScenarioProgressEntry,
-  TranscriptTurn,
+import {
+  MAX_SERVER_TURNS,
+  type ChatResponse,
+  type CitizenReview,
+  type Entity,
+  type EvaluateResponse,
+  type NonVerbalAction,
+  type RoadmapSummary,
+  type Scenario,
+  type ScenarioProgressEntry,
+  type TranscriptTurn,
 } from "@/lib/schemas";
 import { PASSING_SCORE } from "@/lib/scoring";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 
-const MAX_SERVER_TURNS = 4;
 const SIDEBAR_WIDTH = 340;
 
 const ORB_STATUS: Record<OrbState, string> = {
@@ -107,6 +108,7 @@ export function InterviewBooth() {
   );
   const [highTensionStreak, setHighTensionStreak] = useState<number>(0);
   const [shouldWrapUp, setShouldWrapUp] = useState<boolean>(false);
+  const [closureState, setClosureState] = useState<CitizenReview | null>(null);
 
   const [pendingNonVerbal, setPendingNonVerbal] =
     useState<NonVerbalAction | null>(null);
@@ -144,6 +146,9 @@ export function InterviewBooth() {
   const showPausePanelRef = useRef<boolean>(false);
   const handsFreeActiveRef = useRef<boolean>(false);
   const handsFreeTimerRef = useRef<number | null>(null);
+  const autoEvalTimerRef = useRef<number | null>(null);
+  const closureStateRef = useRef<CitizenReview | null>(null);
+  const ttsEnabledRef = useRef<boolean>(true);
   const pendingNonVerbalRef = useRef<NonVerbalAction | null>(null);
   const pendingPauseRef = useRef<boolean>(false);
   const activeScenarioPersonaRef = useRef<string | undefined>(undefined);
@@ -155,6 +160,8 @@ export function InterviewBooth() {
   isEvaluatingRef.current = isEvaluating;
   showPausePanelRef.current = showPausePanel;
   handsFreeActiveRef.current = handsFreeActive;
+  closureStateRef.current = closureState;
+  ttsEnabledRef.current = ttsEnabled;
   pendingNonVerbalRef.current = pendingNonVerbal;
   pendingPauseRef.current = pendingEmotionalPause;
 
@@ -181,6 +188,19 @@ export function InterviewBooth() {
   const startListeningRef = useRef<() => Promise<void>>(async () => {});
   // AGENTS §4.7: el envío de un turno (formulario o dictado) corta la locución.
   const cancelSpeechRef = useRef<() => void>(() => {});
+  const handleEvaluateRef = useRef<
+    (override?: {
+      transcript?: TranscriptTurn[];
+      citizenReview?: CitizenReview | null;
+    }) => Promise<void>
+  >(async () => {});
+
+  const clearAutoEvalTimer = useCallback(() => {
+    if (autoEvalTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(autoEvalTimerRef.current);
+      autoEvalTimerRef.current = null;
+    }
+  }, []);
 
   const clearHandsFreeTimer = useCallback(() => {
     if (handsFreeTimerRef.current !== null && typeof window !== "undefined") {
@@ -209,7 +229,8 @@ export function InterviewBooth() {
       !currentEntityId ||
       !currentScenarioId ||
       isSendingTurnRef.current ||
-      currentServerTurns >= MAX_SERVER_TURNS
+      currentServerTurns >= MAX_SERVER_TURNS ||
+      closureStateRef.current !== null
     ) {
       return;
     }
@@ -273,10 +294,11 @@ export function InterviewBooth() {
       }
 
       const data = (await res.json()) as ChatResponse;
-      setTranscript((prev) => [
-        ...prev,
+      const nextTranscript: TranscriptTurn[] = [
+        ...updatedTranscript,
         { role: "citizen", text: data.reply },
-      ]);
+      ];
+      setTranscript(nextTranscript);
       setEmotionLevel(data.emotionLevel);
       setHighTensionStreak((prev) =>
         data.emotionLevel === "high" ? prev + 1 : 0
@@ -295,6 +317,63 @@ export function InterviewBooth() {
         tone: nextTone,
         cue: data.turnCue ?? null,
       });
+
+      const isClosedByAgent =
+        data.shouldWrapUp || updatedServerTurns >= MAX_SERVER_TURNS;
+
+      if (isClosedByAgent) {
+        stopHandsFree();
+        const outcome: CitizenReview["outcome"] =
+          data.closureReason ??
+          (updatedServerTurns >= MAX_SERVER_TURNS
+            ? "max_turns"
+            : data.emotionLevel === "high"
+              ? "abandoned"
+              : "resolved");
+        const fallbackComments: Record<CitizenReview["outcome"], string> = {
+          abandoned:
+            "El ciudadano desistió de la atención por el trato recibido en ventanilla.",
+          resolved:
+            "El ciudadano quedó satisfecho con la solución clara y respetuosa.",
+          max_turns:
+            "La conversación alcanzó el tope máximo de 10 iteraciones.",
+        };
+        const resolvedClosure: CitizenReview = {
+          outcome,
+          comment:
+            data.citizenReview && data.citizenReview.trim().length >= 5
+              ? data.citizenReview.trim()
+              : fallbackComments[outcome],
+        };
+        closureStateRef.current = resolvedClosure;
+        setClosureState(resolvedClosure);
+
+        let triggeredAutoEval = false;
+        const triggerAutoEval = () => {
+          if (triggeredAutoEval || isEvaluatingRef.current) return;
+          triggeredAutoEval = true;
+          clearAutoEvalTimer();
+          void handleEvaluateRef.current({
+            transcript: nextTranscript,
+            citizenReview: resolvedClosure,
+          });
+        };
+
+        if (ttsEnabledRef.current) {
+          if (typeof window !== "undefined") {
+            clearAutoEvalTimer();
+            autoEvalTimerRef.current = window.setTimeout(triggerAutoEval, 12_000);
+          }
+          speakRef.current(data.reply, triggerAutoEval, {
+            citizenPersona: activeScenarioPersonaRef.current,
+            emotionLevel: data.emotionLevel,
+          });
+        } else if (typeof window !== "undefined") {
+          clearAutoEvalTimer();
+          autoEvalTimerRef.current = window.setTimeout(triggerAutoEval, 1_400);
+        }
+        return;
+      }
 
       const canContinueHandsFree =
         handsFreeActiveRef.current &&
@@ -336,7 +415,7 @@ export function InterviewBooth() {
     } finally {
       setIsSendingTurn(false);
     }
-  }, [clearHandsFreeTimer, stopHandsFree]);
+  }, [clearAutoEvalTimer, clearHandsFreeTimer, stopHandsFree]);
 
   const voice = useVoiceBooth({
     ttsEnabled,
@@ -358,7 +437,12 @@ export function InterviewBooth() {
   startListeningRef.current = voice.startListening;
   cancelSpeechRef.current = voice.cancelSpeech;
 
-  useEffect(() => () => clearHandsFreeTimer(), [clearHandsFreeTimer]);
+  useEffect(() => {
+    return () => {
+      clearHandsFreeTimer();
+      clearAutoEvalTimer();
+    };
+  }, [clearAutoEvalTimer, clearHandsFreeTimer]);
 
   useEffect(() => {
     if (!isToolsMenuOpen) return;
@@ -539,6 +623,7 @@ export function InterviewBooth() {
       } else if (
         voice.voiceSupported &&
         serverTurnsCount < MAX_SERVER_TURNS &&
+        closureState === null &&
         !isSendingTurn
       ) {
         void voice.startListening();
@@ -547,9 +632,10 @@ export function InterviewBooth() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [evaluation, isLeaderboardOpen, isOnboardingOpen, isSendingTurn, serverTurnsCount, showPausePanel, voice]);
+  }, [closureState, evaluation, isLeaderboardOpen, isOnboardingOpen, isSendingTurn, serverTurnsCount, showPausePanel, voice]);
 
   function resetInterviewWithScenario(scenario: Scenario | null) {
+    clearAutoEvalTimer();
     stopHandsFree();
     voice.cancelSpeech();
     voice.cancelListening();
@@ -558,6 +644,8 @@ export function InterviewBooth() {
     setEvaluation(null);
     setErrorMessage(null);
     setShouldWrapUp(false);
+    closureStateRef.current = null;
+    setClosureState(null);
     setEmotionLevel("medium");
     setHighTensionStreak(0);
     setPendingNonVerbal(null);
@@ -641,20 +729,34 @@ export function InterviewBooth() {
     );
   }
 
-  async function handleEvaluate() {
+  async function handleEvaluate(override?: {
+    transcript?: TranscriptTurn[];
+    citizenReview?: CitizenReview | null;
+  }) {
+    const effectiveTranscript = override?.transcript ?? transcript;
+    const effectiveServerTurns = effectiveTranscript.filter(
+      (t) => t.role === "server"
+    ).length;
+    const effectiveReview =
+      override?.citizenReview !== undefined
+        ? override.citizenReview
+        : closureState;
+
     if (
-      serverTurnsCount === 0 ||
+      effectiveServerTurns === 0 ||
       !selectedEntityId ||
       !selectedScenarioId ||
-      isEvaluating
+      isEvaluatingRef.current
     ) {
       return;
     }
 
+    clearAutoEvalTimer();
     stopHandsFree();
     voice.cancelSpeech();
     voice.cancelListening();
     setShowPausePanel(false);
+    isEvaluatingRef.current = true;
     setIsEvaluating(true);
     setErrorMessage(null);
 
@@ -673,8 +775,9 @@ export function InterviewBooth() {
           entityId: selectedEntityId,
           scenarioId: selectedScenarioId,
           serverName: serverName.trim() || "Servidor Público",
-          transcript,
+          transcript: effectiveTranscript,
           cameraSummary: camera.getCameraSummary(),
+          ...(effectiveReview ? { citizenReview: effectiveReview } : {}),
         }),
       });
 
@@ -708,9 +811,11 @@ export function InterviewBooth() {
           : "Ocurrió un error al ejecutar el Evaluador de Confianza."
       );
     } finally {
+      isEvaluatingRef.current = false;
       setIsEvaluating(false);
     }
   }
+  handleEvaluateRef.current = handleEvaluate;
 
   if (isLoadingInitial) {
     return (
@@ -767,7 +872,10 @@ export function InterviewBooth() {
     );
   }
 
-  const readyToHighlightFinish = serverTurnsCount >= 3 || shouldWrapUp;
+  const isConversationClosed =
+    serverTurnsCount >= MAX_SERVER_TURNS || closureState !== null;
+  const readyToHighlightFinish =
+    serverTurnsCount >= 3 || shouldWrapUp || isConversationClosed;
   const tensionTone =
     emotionLevel === "high"
       ? "critical"
@@ -978,7 +1086,7 @@ export function InterviewBooth() {
               className="px-3 sm:px-4"
               aria-label="Finalizar y Evaluar"
               disabled={serverTurnsCount === 0 || isEvaluating}
-              onClick={handleEvaluate}
+              onClick={() => void handleEvaluate()}
               loading={isEvaluating}
               leadingIcon={
                 <CheckCircle2
@@ -1235,6 +1343,47 @@ export function InterviewBooth() {
             </Alert>
           ) : null}
 
+          {closureState ? (
+            <Alert
+              tone={
+                closureState.outcome === "abandoned"
+                  ? "critical"
+                  : closureState.outcome === "resolved"
+                    ? "positive"
+                    : "info"
+              }
+              title={
+                closureState.outcome === "abandoned"
+                  ? "El ciudadano desistió de la atención"
+                  : closureState.outcome === "resolved"
+                    ? "El ciudadano quedó satisfecho y cerró la atención"
+                    : "Se completaron las 10 iteraciones de la práctica"
+              }
+            >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p>
+                  “{closureState.comment}”{" "}
+                  <span className="font-semibold">
+                    {isEvaluating
+                      ? "Generando calificación final…"
+                      : "Evaluando tu atención automáticamente…"}
+                  </span>
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="shrink-0 self-start sm:self-center"
+                  disabled={isEvaluating}
+                  loading={isEvaluating}
+                  onClick={() => void handleEvaluate()}
+                >
+                  Ver evaluación ahora
+                </Button>
+              </div>
+            </Alert>
+          ) : null}
+
           {/* Compositor voz-primero + teclado opcional */}
           <form
             onSubmit={handleSendTurn}
@@ -1259,14 +1408,18 @@ export function InterviewBooth() {
                   setInputText(event.target.value);
                 }}
                 disabled={
-                  serverTurnsCount >= MAX_SERVER_TURNS ||
+                  isConversationClosed ||
                   isSendingTurn ||
                   voice.isTranscribing
                 }
                 placeholder={
-                  serverTurnsCount >= MAX_SERVER_TURNS
-                    ? "Alcanzaste el máximo de turnos. Finaliza y evalúa."
-                    : "Escribe tu respuesta o toca Conversar…"
+                  closureState?.outcome === "abandoned"
+                    ? "El ciudadano se retiró de la ventanilla. Evaluando…"
+                    : closureState?.outcome === "resolved"
+                      ? "El ciudadano quedó tranquilo. Evaluando…"
+                      : isConversationClosed
+                        ? "Alcanzaste el máximo de 10 turnos. Evaluando…"
+                        : "Escribe tu respuesta o toca Conversar…"
                 }
                 className="min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 ease-confia focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/15 focus-visible:outline-none disabled:bg-canvas-subtle sm:order-2 sm:w-auto sm:flex-1"
               />
@@ -1280,7 +1433,7 @@ export function InterviewBooth() {
                   aria-pressed={handsFreeActive || voice.isListening}
                   disabled={
                     !voice.voiceSupported ||
-                    serverTurnsCount >= MAX_SERVER_TURNS ||
+                    isConversationClosed ||
                     (isSendingTurn && !handsFreeActive) ||
                     voice.isTranscribing
                   }
@@ -1325,7 +1478,7 @@ export function InterviewBooth() {
                   size="md"
                   className="flex-1 sm:order-4 sm:flex-none"
                   disabled={
-                    serverTurnsCount >= MAX_SERVER_TURNS ||
+                    isConversationClosed ||
                     isSendingTurn ||
                     voice.isListening ||
                     voice.isTranscribing ||

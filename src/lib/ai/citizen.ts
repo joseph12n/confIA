@@ -3,7 +3,9 @@ import { stripParentheticalStageCues } from "@/lib/ai/tts";
 import { buildCitizenPrompt, formatTranscriptText } from "@/lib/prompts";
 import {
   ChatResponseSchema,
+  MAX_SERVER_TURNS,
   type ChatResponse,
+  type ConversationClosureReason,
   type EmotionLevel,
   type TranscriptTurn,
   type TurnQuality,
@@ -37,7 +39,28 @@ export function sanitizeTurnCue(
 }
 
 export const MAX_CITIZEN_REPLY_WORDS = 55;
-export const MIN_SERVER_TURNS_FOR_WRAP_UP = 3;
+export const MIN_SERVER_TURNS_FOR_ABANDONED = 1;
+export const MIN_SERVER_TURNS_FOR_RESOLVED = 2;
+export const MIN_SERVER_TURNS_FOR_WRAP_UP = MIN_SERVER_TURNS_FOR_RESOLVED;
+
+const DEFAULT_CITIZEN_REVIEWS: Record<ConversationClosureReason, string> = {
+  abandoned:
+    "Decidí retirarme de la ventanilla porque el trato fue hostil y no recibí atención respetuosa.",
+  resolved:
+    "Me atendieron con respeto, en lenguaje claro y confirmando el paso a seguir.",
+  max_turns:
+    "Se completó el tiempo máximo de la conversación en ventanilla.",
+};
+
+function sanitizeCitizenReview(
+  rawReview: string | undefined,
+  reason: ConversationClosureReason
+): string {
+  const cleaned = rawReview
+    ? sanitizeCitizenReply(rawReview).slice(0, 220).trim()
+    : "";
+  return cleaned.length >= 5 ? cleaned : DEFAULT_CITIZEN_REVIEWS[reason];
+}
 
 const MARKDOWN_PATTERN = /[`*_~#>]+/g;
 const BRACKET_STAGE_PATTERN = /\[[^\]]*\]/g;
@@ -145,7 +168,7 @@ export async function generateCitizenTurn(params: {
       tramiteContext: params.tramiteContext,
       citizenPersona: params.citizenPersona,
     }),
-    userPrompt: `Turnos previos del servidor: ${serverTurnsCount}.\nHISTORIAL DE CONVERSACIÓN:\n${formatTranscriptText(
+    userPrompt: `Turno actual del servidor: ${serverTurnsCount} de ${MAX_SERVER_TURNS}.\nHISTORIAL DE CONVERSACIÓN:\n${formatTranscriptText(
       params.transcript
     )}\n\nResponde ahora como el ciudadano en máximo 1-2 frases directas y habladas (< 45 palabras) en JSON válido.`,
     schema: ChatResponseSchema,
@@ -167,12 +190,42 @@ export async function generateCitizenTurn(params: {
   );
   const turnCue = sanitizeTurnCue(response.turnCue, turnQuality);
 
+  const reachedMaxTurns = serverTurnsCount >= MAX_SERVER_TURNS;
+  const allowAbandonedEarly =
+    serverTurnsCount >= MIN_SERVER_TURNS_FOR_ABANDONED &&
+    response.shouldWrapUp &&
+    response.closureReason === "abandoned";
+  const allowResolvedOrLaterClosure =
+    serverTurnsCount >= MIN_SERVER_TURNS_FOR_RESOLVED && response.shouldWrapUp;
+
+  const shouldWrapUp =
+    reachedMaxTurns || allowAbandonedEarly || allowResolvedOrLaterClosure;
+
+  let closureReason: ConversationClosureReason | undefined;
+  if (shouldWrapUp) {
+    if (response.closureReason) {
+      closureReason = response.closureReason;
+    } else if (response.emotionLevel === "high") {
+      closureReason = "abandoned";
+    } else if (response.emotionLevel === "low") {
+      closureReason = "resolved";
+    } else {
+      closureReason = reachedMaxTurns ? "max_turns" : "resolved";
+    }
+  }
+
+  const citizenReview =
+    shouldWrapUp && closureReason
+      ? sanitizeCitizenReview(response.citizenReview, closureReason)
+      : undefined;
+
   return {
     reply,
     emotionLevel: response.emotionLevel,
-    shouldWrapUp:
-      serverTurnsCount >= MIN_SERVER_TURNS_FOR_WRAP_UP && response.shouldWrapUp,
+    shouldWrapUp,
     turnQuality,
     turnCue,
+    ...(closureReason ? { closureReason } : {}),
+    ...(citizenReview ? { citizenReview } : {}),
   };
 }

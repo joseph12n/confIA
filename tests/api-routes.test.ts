@@ -11,11 +11,18 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { POST as loginPost } from "@/app/api/auth/login/route";
+import { POST as chatPost } from "@/app/api/chat/route";
 import { GET as entitiesGet } from "@/app/api/entities/route";
+import { POST as evaluatePost } from "@/app/api/evaluate/route";
 import { POST as createScenarioPost } from "@/app/api/scenarios/route";
 import { POST as generateScenarioPost } from "@/app/api/scenarios/generate/route";
 import { StrictScenarioGenerationSchema } from "@/lib/ai/scenario-gen";
-import { EntitiesResponseSchema, ScenarioDraftSchema } from "@/lib/schemas";
+import {
+  EntitiesResponseSchema,
+  EvaluateResponseSchema,
+  MAX_SERVER_TURNS,
+  ScenarioDraftSchema,
+} from "@/lib/schemas";
 import type {
   EntitiesResponse,
   GenerateScenarioRequest,
@@ -391,5 +398,57 @@ describe("POST /api/auth/login sin sesión (S5)", () => {
     const payload = await readJson(res);
     assert.equal(payload.error, "Documento o contraseña con formato inválido.");
     assertNoInternalsLeak(payload);
+  });
+});
+
+describe("POST /api/chat y POST /api/evaluate con hasta 10 iteraciones y reseña ciudadana", () => {
+  const env = isolateEnv();
+  beforeEach(env.clear);
+  afterEach(env.restore);
+
+  it("acepta 10 turnos del servidor en /api/chat y propaga citizenReview en /api/evaluate", async () => {
+    const catalog = await readCatalog();
+    const entity = catalog.entities[0];
+    const scenario = catalog.scenarios.find((s) => s.entityId === entity.id);
+    assert.ok(entity && scenario);
+
+    const longTranscript = Array.from({ length: MAX_SERVER_TURNS }, (_, i) => [
+      { role: "citizen" as const, text: `Turno ciudadano ${i + 1}` },
+      { role: "server" as const, text: `Con gusto le explico paso ${i + 1} en ventanilla.` },
+    ]).flat();
+
+    const chatRes = await chatPost(
+      jsonRequest("/api/chat", {
+        entityId: entity.id,
+        scenarioId: scenario.id,
+        transcript: longTranscript,
+      })
+    );
+    assert.equal(chatRes.status, 200);
+    const chatPayload = await readJson(chatRes);
+    assert.equal(chatPayload.shouldWrapUp, true);
+    assert.equal(chatPayload.closureReason, "resolved");
+
+    const evalRes = await evaluatePost(
+      jsonRequest("/api/evaluate", {
+        entityId: entity.id,
+        scenarioId: scenario.id,
+        serverName: "Servidor Demo",
+        transcript: [
+          { role: "citizen", text: scenario.initialMessage },
+          { role: "server", text: "No me importa, lárguese de aquí." },
+        ],
+        citizenReview: {
+          outcome: "abandoned",
+          comment: "Me retiré de la ventanilla por el trato agresivo.",
+        },
+      })
+    );
+    assert.equal(evalRes.status, 200);
+    const evalPayload = await readJson(evalRes);
+    const parsedEval = EvaluateResponseSchema.safeParse(evalPayload);
+    assert.equal(parsedEval.success, true);
+    assert.equal(parsedEval.data.citizenReview?.outcome, "abandoned");
+    assert.equal(parsedEval.data.flags.defensiveToneActive, true);
   });
 });

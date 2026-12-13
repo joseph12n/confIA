@@ -3,6 +3,7 @@ import { callGeminiJson } from "@/lib/ai/gemini-client";
 import { buildCoachPrompt, buildEvaluatorPrompt } from "@/lib/prompts";
 import {
   CoachFeedbackSchema,
+  type CitizenReview,
   type CoachFeedback,
   type TranscriptTurn,
 } from "@/lib/schemas";
@@ -46,6 +47,7 @@ export async function evaluateWithGemini(params: {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];
+  citizenReview?: CitizenReview;
 }): Promise<RawEvaluatorResult | null> {
   const result = await callGeminiJson({
     systemInstruction:
@@ -64,6 +66,7 @@ export async function generateCoachFeedback(params: {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];
+  citizenReview?: CitizenReview;
 }): Promise<CoachFeedback | null> {
   return callGeminiJson({
     systemInstruction:
