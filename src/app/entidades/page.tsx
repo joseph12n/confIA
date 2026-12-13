@@ -1,19 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  FileText,
-  Globe,
-  Loader2,
-  Sparkles,
-} from "lucide-react";
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ColumnsIcon,
+  Cross1Icon,
+  FileTextIcon,
+  GlobeIcon,
+  MagicWandIcon,
+  ReaderIcon,
+} from "@radix-ui/react-icons";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CollapsiblePanel,
+  EmptyState,
+  Field,
+  IconButton,
+  SectionHeader,
+  SegmentedControl,
+  controlClasses,
+} from "@/components/ui";
 import type {
   CreateScenarioResponse,
   Entity,
   ScenarioDraft,
 } from "@/lib/schemas";
+import { useIsDesktop } from "@/lib/use-is-desktop";
 
 const GENERATE_ERROR_FALLBACK = "No se pudo generar el borrador.";
 
@@ -30,6 +47,15 @@ interface PublishedScenario {
   title: string;
   persistedIn: "database" | "mock";
 }
+
+const SOURCE_OPTIONS = [
+  { value: "url", label: "URL oficial", icon: <GlobeIcon className="h-3.5 w-3.5" aria-hidden="true" /> },
+  {
+    value: "text",
+    label: "Texto de protocolo",
+    icon: <FileTextIcon className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+] as const;
 
 async function readGenerateErrorMessage(res: Response): Promise<string> {
   try {
@@ -65,6 +91,10 @@ export default function EntidadesPage() {
   const [publishedScenario, setPublishedScenario] =
     useState<PublishedScenario | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isDesktop = useIsDesktop();
+  const [isPanelOpen, setIsPanelOpen] = useState<boolean>(true);
+  const [isMobilePanelOpen, setIsMobilePanelOpen] = useState<boolean>(false);
 
   const catalogEmpty = !isLoadingEntities && entities.length === 0 && !errorMessage;
   const canGenerate = !isGenerating && !isLoadingEntities && entities.length > 0;
@@ -165,357 +195,351 @@ export default function EntidadesPage() {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="rounded-lg border border-[#E2E8F0] bg-white p-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-[#0F172A]">
-              Fábrica Autónoma de Escenarios por Entidad
-            </h1>
-            <p className="mt-1 text-sm text-[#475569]">
-              Convierte una URL oficial (Firecrawl, máx. 7.000 caracteres) o un
-              texto de protocolo en una micro-práctica lista en 30 segundos.
-            </p>
-          </div>
-          <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-[#1E3A8A]">
-            Rol: Líder de Entidad
-          </span>
-        </div>
+  const generatorPanel = (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between lg:hidden">
+        <p className="font-display text-lg font-semibold text-ink">
+          Origen del protocolo
+        </p>
+        <IconButton
+          label="Cerrar panel de origen"
+          icon={<Cross1Icon className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setIsMobilePanelOpen(false)}
+        />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <form
-          onSubmit={handleGenerate}
-          className="space-y-4 rounded-lg border border-[#E2E8F0] bg-white p-5 lg:col-span-5"
-        >
-          <div>
-            <label
-              htmlFor="factory-entity"
-              className="block text-xs font-semibold text-[#0F172A]"
-            >
-              Entidad responsable
-            </label>
+      <Card className="flex flex-col gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-interactive">
+            Paso 1
+          </p>
+          <h2 className="mt-1 font-display text-lg font-semibold text-ink">
+            Origen del protocolo
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Convierte una URL oficial (Firecrawl, máx. 7.000 caracteres) o un
+            texto de protocolo en una micro-práctica lista en 30 segundos.
+          </p>
+        </div>
+
+        <form onSubmit={handleGenerate} className="flex flex-col gap-4">
+          <Field id="factory-entity" label="Entidad responsable">
             <select
               id="factory-entity"
               value={selectedEntityId}
-              onChange={(e) => setSelectedEntityId(e.target.value)}
+              onChange={(event) => setSelectedEntityId(event.target.value)}
               disabled={isLoadingEntities || entities.length === 0}
-              className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] disabled:bg-[#F8FAFC] disabled:text-[#475569]"
+              className={controlClasses}
             >
-              {entities.length === 0 && (
+              {entities.length === 0 ? (
                 <option value="">
                   {isLoadingEntities
                     ? "Cargando entidades..."
                     : "Sin entidades registradas"}
                 </option>
-              )}
-              {entities.map((ent) => (
-                <option key={ent.id} value={ent.id}>
-                  {ent.name}
+              ) : null}
+              {entities.map((entity) => (
+                <option key={entity.id} value={entity.id}>
+                  {entity.name}
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          {catalogEmpty && (
-            <div
-              role="status"
-              className="flex items-start gap-2 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-xs text-[#D97706]"
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                Todavía no hay entidades registradas en el catálogo, así que no
-                es posible generar un borrador. Registra una entidad para
-                continuar.
-              </span>
-            </div>
-          )}
+          {catalogEmpty ? (
+            <Alert tone="warning" title="Catálogo vacío">
+              Todavía no hay entidades registradas, así que no es posible generar
+              un borrador. Registra una entidad para continuar.
+            </Alert>
+          ) : null}
 
-          <div>
-            <span className="block text-xs font-semibold text-[#0F172A]">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-ink">
               Fuente del trámite o protocolo
             </span>
-            <div className="mt-1.5 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setSourceType("url")}
-                className={`flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${
-                  sourceType === "url"
-                    ? "border-[#1E3A8A] bg-[#1E3A8A] text-white"
-                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                URL oficial (Firecrawl)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSourceType("text")}
-                className={`flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${
-                  sourceType === "text"
-                    ? "border-[#1E3A8A] bg-[#1E3A8A] text-white"
-                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                }`}
-              >
-                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                Texto de protocolo
-              </button>
-            </div>
+            <SegmentedControl
+              name="scenario-source"
+              ariaLabel="Fuente del trámite o protocolo"
+              options={SOURCE_OPTIONS}
+              value={sourceType}
+              onChange={setSourceType}
+            />
           </div>
 
           {sourceType === "url" ? (
-            <div>
-              <label
-                htmlFor="source-url"
-                className="block text-xs font-semibold text-[#0F172A]"
-              >
-                URL oficial de Bogotá / entidad
-              </label>
+            <Field
+              id="source-url"
+              label="URL oficial de Bogotá / entidad"
+              hint="Se lee solo el contenido principal de la página."
+            >
               <input
                 id="source-url"
                 type="url"
                 required
                 value={sourceUrl}
-                onChange={(e) => setSourceUrl(e.target.value)}
+                onChange={(event) => setSourceUrl(event.target.value)}
                 placeholder="https://www.habitatbogota.gov.co/..."
-                className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className={controlClasses}
               />
-            </div>
+            </Field>
           ) : (
-            <div>
-              <label
-                htmlFor="raw-protocol-text"
-                className="block text-xs font-semibold text-[#0F172A]"
-              >
-                Pega el protocolo o lineamiento del trámite
-              </label>
+            <Field
+              id="raw-protocol-text"
+              label="Pega el protocolo o lineamiento del trámite"
+              hint="Mínimo 30 caracteres."
+            >
               <textarea
                 id="raw-protocol-text"
                 rows={5}
                 required
                 value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
+                onChange={(event) => setRawText(event.target.value)}
                 placeholder="Ej. Para radicar solicitud de subsidio de arrendamiento solidario..."
-                className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className={controlClasses}
               />
-            </div>
+            </Field>
           )}
 
-          {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]"
-            >
+          {errorMessage ? (
+            <Alert tone="critical" role="alert">
               {errorMessage}
-            </div>
-          )}
+            </Alert>
+          ) : null}
 
-          {publishedScenario && (
-            <div
-              role="status"
-              className={`flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs ${
+          {publishedScenario ? (
+            <Alert
+              tone={
                 publishedScenario.persistedIn === "database"
-                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]"
-                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]"
-              }`}
+                  ? "positive"
+                  : "warning"
+              }
+              title={
+                publishedScenario.persistedIn === "database"
+                  ? `Escenario "${publishedScenario.title}" publicado en PostgreSQL.`
+                  : `Escenario "${publishedScenario.title}" guardado solo en memoria.`
+              }
             >
-              {publishedScenario.persistedIn === "database" ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {publishedScenario.persistedIn === "database" ? null : (
+                <p>Se perderá al reiniciar el servidor.</p>
               )}
-              <div className="space-y-1">
-                <p>
-                  {publishedScenario.persistedIn === "database"
-                    ? `Escenario "${publishedScenario.title}" publicado en PostgreSQL.`
-                    : `Escenario "${publishedScenario.title}" guardado solo en memoria: se perderá al reiniciar el servidor.`}
-                </p>
-                <a
-                  href={`/?scenario=${publishedScenario.id}`}
-                  className="inline-block font-semibold text-[#1E3A8A] underline underline-offset-2 hover:text-[#1E40AF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
-                >
-                  Abrir en la Cabina de Práctica
-                </a>
-              </div>
-            </div>
-          )}
+              <Link
+                href={`/?scenario=${publishedScenario.id}`}
+                className="mt-1 inline-block font-semibold text-interactive underline underline-offset-2"
+              >
+                Abrir en la Cabina de Práctica
+              </Link>
+            </Alert>
+          ) : null}
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            fullWidth
             disabled={!canGenerate}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1E3A8A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+            loading={isGenerating}
+            leadingIcon={
+              <MagicWandIcon className="h-4 w-4" aria-hidden="true" />
+            }
           >
-            {isGenerating ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            )}
             Generar borrador de escenario
-          </button>
+          </Button>
         </form>
+      </Card>
+    </div>
+  );
 
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 lg:col-span-7">
-          {!draft ? (
-            <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center">
-              <p className="text-sm font-semibold text-[#0F172A]">
-                Vista previa editable del escenario
-              </p>
-              <p className="mt-1 max-w-md text-xs text-[#475569]">
-                Genera un borrador desde una URL oficial o texto de protocolo
-                para ajustar el perfil del ciudadano y publicarlo en PostgreSQL.
+  return (
+    <div className="flex w-full flex-col lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
+      <CollapsiblePanel
+        id="factory-panel"
+        label="Origen del protocolo"
+        isOpen={isPanelOpen}
+        isMobileOpen={isMobilePanelOpen}
+        onMobileClose={() => setIsMobilePanelOpen(false)}
+      >
+        {generatorPanel}
+      </CollapsiblePanel>
+
+      <section
+        aria-label="Vista previa editable del escenario"
+        className="flex min-w-0 flex-1 flex-col bg-canvas"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <IconButton
+              label={
+                isDesktop
+                  ? isPanelOpen
+                    ? "Ocultar el origen del protocolo"
+                    : "Mostrar el origen del protocolo"
+                  : "Abrir el origen del protocolo"
+              }
+              aria-expanded={isDesktop ? isPanelOpen : isMobilePanelOpen}
+              aria-controls="factory-panel"
+              icon={
+                isDesktop ? (
+                  isPanelOpen ? (
+                    <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+                  )
+                ) : (
+                  <ColumnsIcon className="h-4 w-4" aria-hidden="true" />
+                )
+              }
+              onClick={() => {
+                if (isDesktop) {
+                  setIsPanelOpen((open) => !open);
+                } else {
+                  setIsMobilePanelOpen(true);
+                }
+              }}
+            />
+            <div className="min-w-0">
+              <h1 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+                Fábrica autónoma de escenarios
+              </h1>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
+                Genera, ajusta y publica escenarios de micro-práctica para tu
+                entidad.
               </p>
             </div>
+          </div>
+          <Badge tone="interactive">Rol: Líder de Entidad</Badge>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          {!draft ? (
+            <EmptyState
+              icon={<ReaderIcon className="h-6 w-6" aria-hidden="true" />}
+              title="Vista previa editable del escenario"
+              description="Genera un borrador desde una URL oficial o texto de protocolo para ajustar el perfil del ciudadano y publicarlo en PostgreSQL."
+              className="min-h-[320px]"
+            />
           ) : (
-            <form onSubmit={handlePublish} className="space-y-4">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-                <h2 className="text-base font-bold text-[#0F172A]">
-                  Ajusta y publica el escenario
-                </h2>
-                <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
-                  Origen: {draft.sourceMode}
-                </span>
+            <Card className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+                <SectionHeader
+                  eyebrow="Paso 2"
+                  title="Ajusta y publica el escenario"
+                  description="Todo es editable antes de publicar."
+                />
+                <Badge tone="neutral">Origen: {draft.sourceMode}</Badge>
               </div>
 
-              {draftFromUnreadableUrl && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-xs text-[#D97706]"
-                >
-                  <AlertTriangle
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                    aria-hidden="true"
+              {draftFromUnreadableUrl ? (
+                <Alert tone="warning" title="No pudimos leer la URL oficial">
+                  Este borrador es simulado. Cambia a “Texto de protocolo” y pega
+                  el contenido real del trámite antes de publicar.
+                </Alert>
+              ) : null}
+
+              <form onSubmit={handlePublish} className="flex flex-col gap-4">
+                <Field id="draft-title" label="Título del escenario">
+                  <input
+                    id="draft-title"
+                    type="text"
+                    required
+                    value={draft.title}
+                    onChange={(event) =>
+                      setDraft({ ...draft, title: event.target.value })
+                    }
+                    className={controlClasses}
                   />
-                  <span>
-                    No pudimos leer la URL oficial, así que este borrador es
-                    simulado. Cambia a “Texto de protocolo” y pega el contenido
-                    real del trámite antes de publicar.
-                  </span>
-                </div>
-              )}
+                </Field>
 
-              <div>
-                <label
-                  htmlFor="draft-title"
-                  className="block text-xs font-semibold text-[#0F172A]"
-                >
-                  Título del escenario
-                </label>
-                <input
-                  id="draft-title"
-                  type="text"
-                  required
-                  value={draft.title}
-                  onChange={(e) =>
-                    setDraft({ ...draft, title: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-sm"
-                />
-              </div>
+                <Field id="draft-tramite-context" label="Contexto del trámite">
+                  <textarea
+                    id="draft-tramite-context"
+                    rows={2}
+                    required
+                    value={draft.tramiteContext}
+                    onChange={(event) =>
+                      setDraft({ ...draft, tramiteContext: event.target.value })
+                    }
+                    className={controlClasses}
+                  />
+                </Field>
 
-              <div>
-                <label
-                  htmlFor="draft-tramite-context"
-                  className="block text-xs font-semibold text-[#0F172A]"
-                >
-                  Contexto del trámite
-                </label>
-                <textarea
-                  id="draft-tramite-context"
-                  rows={2}
-                  required
-                  value={draft.tramiteContext}
-                  onChange={(e) =>
-                    setDraft({ ...draft, tramiteContext: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="draft-citizen-persona"
-                  className="block text-xs font-semibold text-[#0F172A]"
-                >
-                  Perfil del ciudadano simulado
-                </label>
-                <input
+                <Field
                   id="draft-citizen-persona"
-                  type="text"
-                  required
-                  value={draft.citizenPersona}
-                  onChange={(e) =>
-                    setDraft({ ...draft, citizenPersona: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="draft-initial-message"
-                  className="block text-xs font-semibold text-[#0F172A]"
+                  label="Perfil del ciudadano simulado"
                 >
-                  Frase inicial hablada (Mensaje 0)
-                </label>
-                <textarea
-                  id="draft-initial-message"
-                  rows={2}
-                  required
-                  value={draft.initialMessage}
-                  onChange={(e) =>
-                    setDraft({ ...draft, initialMessage: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-sm"
-                />
-              </div>
+                  <input
+                    id="draft-citizen-persona"
+                    type="text"
+                    required
+                    value={draft.citizenPersona}
+                    onChange={(event) =>
+                      setDraft({ ...draft, citizenPersona: event.target.value })
+                    }
+                    className={controlClasses}
+                  />
+                </Field>
 
-              <fieldset>
-                <legend className="block text-xs font-semibold text-[#0F172A]">
-                  3 Puntos clave del protocolo
-                </legend>
-                <div className="mt-1.5 space-y-2">
-                  {draft.protocolPoints.map((point, idx) => (
-                    <div key={`protocol-point-${idx}`}>
+                <Field
+                  id="draft-initial-message"
+                  label="Frase inicial hablada (Mensaje 0)"
+                >
+                  <textarea
+                    id="draft-initial-message"
+                    rows={2}
+                    required
+                    value={draft.initialMessage}
+                    onChange={(event) =>
+                      setDraft({ ...draft, initialMessage: event.target.value })
+                    }
+                    className={controlClasses}
+                  />
+                </Field>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="text-sm font-semibold text-ink">
+                    3 puntos clave del protocolo
+                  </legend>
+                  {draft.protocolPoints.map((point, index) => (
+                    <div key={`protocol-point-${index}`} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="tabular-nums mt-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-interactive-soft text-xs font-semibold text-interactive"
+                      >
+                        {index + 1}
+                      </span>
                       <label
-                        htmlFor={`protocol-point-${idx}`}
+                        htmlFor={`protocol-point-${index}`}
                         className="sr-only"
                       >
-                        Punto clave {idx + 1} del protocolo
+                        Punto clave {index + 1} del protocolo
                       </label>
                       <input
-                        id={`protocol-point-${idx}`}
+                        id={`protocol-point-${index}`}
                         type="text"
                         required
                         value={point}
-                        onChange={(e) => {
-                          const next = [...draft.protocolPoints];
-                          next[idx] = e.target.value;
-                          setDraft({ ...draft, protocolPoints: next });
+                        onChange={(event) => {
+                          const nextPoints = [...draft.protocolPoints];
+                          nextPoints[index] = event.target.value;
+                          setDraft({ ...draft, protocolPoints: nextPoints });
                         }}
-                        className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 text-sm"
+                        className={controlClasses}
                       />
                     </div>
                   ))}
-                </div>
-              </fieldset>
+                </fieldset>
 
-              <button
-                type="submit"
-                disabled={isPublishing}
-                className="inline-flex items-center gap-2 rounded-md bg-[#059669] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-50"
-              >
-                {isPublishing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                )}
-                Publicar escenario
-              </button>
-            </form>
+                <Button
+                  type="submit"
+                  variant="positive"
+                  loading={isPublishing}
+                  className="self-start"
+                >
+                  Publicar escenario
+                </Button>
+              </form>
+            </Card>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
