@@ -196,7 +196,30 @@ interface DashboardSessionRow {
  * Lee entidades y sesiones para `buildDashboardResponse`. La agregación se hace en
  * TypeScript para compartir exactamente la misma lógica con el modo mock.
  */
-export async function loadDashboardInputFromDatabase(now = new Date()): Promise<DashboardInput> {
+export interface DashboardLoadOptions {
+  /**
+   * Solo prácticas reales: excluye la semilla (`seed:%`), la cohorte sintética
+   * (`cohort:%`) y las sesiones de las cuentas demo (por `document_hash`).
+   */
+  realOnly?: boolean;
+  demoDocumentHashes?: readonly string[];
+}
+
+export async function loadDashboardInputFromDatabase(
+  now = new Date(),
+  options: DashboardLoadOptions = {}
+): Promise<DashboardInput> {
+  const realOnlyClause = options.realOnly
+    ? `WHERE p.id::text NOT LIKE '33333333-3333-4333-8333-%'
+          AND COALESCE(p.participant_key, '') NOT LIKE 'seed:%'
+          AND COALESCE(p.participant_key, '') NOT LIKE 'cohort:%'
+          AND (p.user_id IS NULL OR p.user_id NOT IN (
+                SELECT id FROM users WHERE document_hash = ANY($2::text[])))`
+    : "";
+  const params: unknown[] = options.realOnly
+    ? [DASHBOARD_SESSION_LIMIT, [...(options.demoDocumentHashes ?? [])]]
+    : [DASHBOARD_SESSION_LIMIT];
+
   const [entityRows, sessionRows] = await Promise.all([
     query<{ id: string; slug: string; name: string }>(
       `SELECT id, slug, name FROM entities ORDER BY created_at, name`
@@ -218,9 +241,10 @@ export async function loadDashboardInputFromDatabase(now = new Date()): Promise<
               p.created_at
          FROM practice_sessions p
          JOIN scenarios s ON s.id = p.scenario_id
+        ${realOnlyClause}
         ORDER BY p.created_at DESC
         LIMIT $1`,
-      [DASHBOARD_SESSION_LIMIT]
+      params
     ),
   ]);
 
@@ -518,7 +542,7 @@ export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInp
     FROM seguimiento_2026_asistencias
     GROUP BY persona_id`;
 
-  const [totalsRows, sessionsRows, monthlyRows, cohortRows, entityRows] = await Promise.all([
+  const [totalsRows, sessionsRows, monthlyRows, cohortRows, entityRows, modalityRows, satisfactionRows] = await Promise.all([
     query<{
       attendances: number;
       people: number;
@@ -574,6 +598,22 @@ export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInp
       FROM seguimiento_2026_asistencias a
       JOIN p USING (persona_id)
       GROUP BY a.entidad`),
+    // Retorno según la modalidad de la primera asistencia de cada persona.
+    query<{ modality: string; people: number; returned: number }>(`
+      WITH first AS (
+        SELECT DISTINCT ON (persona_id) persona_id, modalidad
+        FROM seguimiento_2026_asistencias
+        ORDER BY persona_id, fecha, id
+      ), p AS (${perPerson})
+      SELECT COALESCE(first.modalidad, 'Sin dato') AS modality,
+             COUNT(*)::int AS people,
+             COUNT(*) FILTER (WHERE p.n_sessions >= 2)::int AS returned
+      FROM first JOIN p USING (persona_id)
+      GROUP BY 1`),
+    query<{ answered: number; high: number }>(`
+      SELECT COUNT(sat_general)::int AS answered,
+             COUNT(*) FILTER (WHERE sat_general >= 4)::int AS high
+      FROM seguimiento_2026_asistencias`),
   ]);
 
   const t = totalsRows[0];
@@ -605,6 +645,8 @@ export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInp
       certified: r.certified,
     })),
     entities: entityRows,
+    firstModality: modalityRows,
+    satisfaction: satisfactionRows[0],
   };
 }
 

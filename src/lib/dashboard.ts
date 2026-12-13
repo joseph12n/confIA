@@ -59,6 +59,17 @@ const SEED_SESSION_ID_PREFIX = "33333333-3333-4333-8333-";
 export function isSeedSession(sessionId: string): boolean {
   return sessionId.startsWith(SEED_SESSION_ID_PREFIX);
 }
+
+/**
+ * Umbral para mostrar el piloto de práctica en /impacto: por debajo, unas pocas
+ * sesiones (o pruebas del equipo) no describen el uso real del programa.
+ */
+export const MIN_PILOT_SESSIONS = 30;
+export const MIN_PILOT_PARTICIPANTS = 10;
+
+export function isPilotReady(kpis: { totalSessions: number; participants: number }): boolean {
+  return kpis.totalSessions >= MIN_PILOT_SESSIONS && kpis.participants >= MIN_PILOT_PARTICIPANTS;
+}
 const WEEK_MS = 7 * 86_400_000;
 const COMPETENCY_KEYS: CompetencyKey[] = [
   "empathy",

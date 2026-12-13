@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { getAuthConfig } from "@/lib/auth/config";
+import { DEMO_ACCOUNTS } from "@/lib/auth/demo-accounts";
+import { hashDocument } from "@/lib/auth/password";
 import { guardApi } from "@/lib/auth/require";
 import {
   WEEK_LABELS,
@@ -16,6 +19,18 @@ import {
 } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
+
+/** `?scope=real`: solo prácticas reales (sin semilla, cohorte sintética ni cuentas demo). */
+function isRealScope(req?: Request): boolean {
+  if (!req) return false;
+  return new URL(req.url).searchParams.get("scope") === "real";
+}
+
+function demoDocumentHashes(): string[] {
+  const config = getAuthConfig();
+  if (!config) return [];
+  return DEMO_ACCOUNTS.map((account) => hashDocument(account.document, config.pepper));
+}
 
 function parseFilters(req?: Request): DashboardQueryFilters {
   if (!req) return {};
@@ -41,11 +56,17 @@ function parseFilters(req?: Request): DashboardQueryFilters {
  * PostgreSQL si `DATABASE_URL` está configurada; si no, o si la consulta falla,
  * el store en memoria. El campo `source` de la respuesta dice cuál se usó.
  */
-async function loadDashboard(filters: DashboardQueryFilters): Promise<DashboardResponse> {
+async function loadDashboard(
+  filters: DashboardQueryFilters,
+  realOnly: boolean
+): Promise<DashboardResponse> {
   if (!isDatabaseConfigured()) return getMockDashboardResponse();
 
   try {
-    const raw = await loadDashboardInputFromDatabase();
+    const raw = await loadDashboardInputFromDatabase(
+      new Date(),
+      realOnly ? { realOnly, demoDocumentHashes: demoDocumentHashes() } : {}
+    );
     return buildDashboardResponse(filterDashboardInput(raw, filters));
   } catch (err) {
     console.error("[/api/dashboard] Error leyendo PostgreSQL; se usan datos mock:", err);
@@ -61,7 +82,7 @@ export async function GET(req?: Request) {
 
   try {
     const filters = parseFilters(req);
-    const payload = DashboardResponseSchema.parse(await loadDashboard(filters));
+    const payload = DashboardResponseSchema.parse(await loadDashboard(filters, isRealScope(req)));
     return NextResponse.json(payload, {
       headers: { "Cache-Control": "no-store" },
     });

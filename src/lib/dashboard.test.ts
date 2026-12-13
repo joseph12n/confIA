@@ -9,6 +9,9 @@ import {
   filterDashboardInput,
   isSeedSession,
   relativeWeekLabel,
+  isPilotReady,
+  MIN_PILOT_PARTICIPANTS,
+  MIN_PILOT_SESSIONS,
   toWeeklyChartPoints,
   type DashboardInput,
   type DashboardSessionInput,
@@ -214,5 +217,19 @@ describe("filterDashboardInput", () => {
     const byEngine = filterDashboardInput(base, { engine: "gemini" });
     assert.equal(byEngine.sessions.length, 1);
     assert.equal(byEngine.sessions[0].id, "s1");
+  });
+});
+
+describe("isPilotReady", () => {
+  it("oculta el piloto con poco uso real", () => {
+    assert.equal(isPilotReady({ totalSessions: MIN_PILOT_SESSIONS - 1, participants: 50 }), false);
+    assert.equal(isPilotReady({ totalSessions: 100, participants: MIN_PILOT_PARTICIPANTS - 1 }), false);
+  });
+
+  it("lo muestra al alcanzar ambos umbrales", () => {
+    assert.equal(
+      isPilotReady({ totalSessions: MIN_PILOT_SESSIONS, participants: MIN_PILOT_PARTICIPANTS }),
+      true
+    );
   });
 });

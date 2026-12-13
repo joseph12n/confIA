@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  buildEntityRanking,
   buildEntityRows,
   buildFunnel,
   buildSeguimientoResponse,
@@ -39,6 +40,12 @@ const INPUT: SeguimientoInput = {
     { month: 4, newPeople: 6, returned: 2, certified: 1 },
     { month: 5, newPeople: 2, returned: 1, certified: 0 },
   ],
+  firstModality: [
+    { modality: "Virtual sincrónica", people: 12, returned: 6 },
+    { modality: "Virtual asincrónica", people: 6, returned: 1 },
+    { modality: "Presencial", people: 2, returned: 1 },
+  ],
+  satisfaction: { answered: 40, high: 39 },
   entities: [
     { entity: "Entidad A", people: 12, certified: 3, attendances: 25 },
     { entity: "Entidad B", people: 6, certified: 3, attendances: 12 },
@@ -114,5 +121,54 @@ describe("buildSeguimientoResponse", () => {
     assert.equal(empty.kpis.certifiedRatePercent, 0);
     assert.equal(empty.kpis.avgSessionsPerPerson, 0);
     assert.equal(empty.kpis.avgSatisfaction, null);
+  });
+});
+
+describe("buildEntityRanking", () => {
+  const rows = [
+    { entity: "Alta", people: 100, certified: 90, attendances: 300 },
+    { entity: "Media", people: 60, certified: 30, attendances: 120 },
+    { entity: "Baja", people: 50, certified: 1, attendances: 60 },
+    { entity: "Pequeña", people: 10, certified: 10, attendances: 30 },
+    { entity: "Otra (privada/nacional)", people: 300, certified: 3, attendances: 400 },
+  ];
+
+  it("excluye entidades pequeñas y la categoría «Otra»", () => {
+    const ranking = buildEntityRanking(rows, 6);
+    assert.equal(ranking.eligible, 3);
+    const names = [...ranking.top, ...ranking.bottom].map((r) => r.entity);
+    assert.ok(!names.includes("Pequeña"));
+    assert.ok(!names.includes("Otra (privada/nacional)"));
+  });
+
+  it("no repite entidades entre los dos extremos", () => {
+    const ranking = buildEntityRanking(rows, 6);
+    assert.deepEqual(ranking.top.map((r) => r.entity), ["Alta", "Media"]);
+    assert.deepEqual(ranking.bottom.map((r) => r.entity), ["Baja"]);
+  });
+});
+
+describe("oportunidad y hallazgos", () => {
+  const res = buildSeguimientoResponse(INPUT);
+
+  it("calcula las personas a una sesión y el aumento posible de certificados", () => {
+    assert.equal(res.opportunity.oneSessionAway, 3);
+    assert.equal(res.opportunity.upliftPercent, 50);
+  });
+
+  it("calcula el retorno por modalidad inicial y omite grupos pequeños", () => {
+    assert.deepEqual(
+      res.findings.modalityReturn.map((r) => [r.modality, r.returnRatePercent]),
+      [["Virtual sincrónica", 50], ["Virtual asincrónica", 16.7]]
+    );
+  });
+
+  it("calcula la proporción de satisfacción en 4–5", () => {
+    assert.equal(res.findings.satisfactionHighPercent, 97.5);
+  });
+
+  it("sin datos de satisfacción devuelve null", () => {
+    const sinEncuesta = buildSeguimientoResponse({ ...INPUT, satisfaction: undefined });
+    assert.equal(sinEncuesta.findings.satisfactionHighPercent, null);
   });
 });

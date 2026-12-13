@@ -23,6 +23,15 @@ export const MIN_PEOPLE_PER_COHORT = 5;
 /** Filas de entidades que devuelve la API (ordenadas por personas). */
 export const MAX_ENTITY_ROWS = 15;
 
+/** Personas mínimas para comparar la tasa de certificación entre entidades. */
+export const MIN_PEOPLE_FOR_RANKING = 40;
+
+/** Entidades en cada extremo del ranking de certificación. */
+export const RANKING_SIZE = 6;
+
+/** Categoría del formulario que agrupa a quienes no son de una entidad distrital. */
+const NON_DISTRICT_ENTITY = /^otra\b/i;
+
 const MONTHS_ES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
@@ -72,8 +81,22 @@ export interface EntityRow {
   attendances: number;
 }
 
+/** Personas según la modalidad de su primera asistencia y cuántas volvieron. */
+export interface FirstModalityRow {
+  modality: string;
+  people: number;
+  returned: number;
+}
+
+export interface SatisfactionRow {
+  answered: number;
+  high: number; // respuestas 4 o 5
+}
+
 export interface SeguimientoInput {
   totals: SeguimientoTotalsRow;
+  firstModality?: FirstModalityRow[];
+  satisfaction?: SatisfactionRow;
   sessionsPerPerson: SessionsPerPersonRow[];
   monthly: MonthlyRow[];
   cohorts: CohortRow[];
@@ -126,6 +149,27 @@ export const SeguimientoResponseSchema = z.discriminatedUnion("available", [
         certifiedRatePercent: z.number().min(0).max(100),
       })
     ),
+    opportunity: z.object({
+      /** Personas con 2 sesiones: a una de certificarse. */
+      oneSessionAway: z.number().int().nonnegative(),
+      /** Aumento de certificados si todas ellas asistieran a una sesión más. */
+      upliftPercent: z.number().nonnegative(),
+    }),
+    ranking: z.object({
+      top: z.array(z.object({ entity: z.string(), people: z.number().int(), certifiedRatePercent: z.number() })),
+      bottom: z.array(z.object({ entity: z.string(), people: z.number().int(), certifiedRatePercent: z.number() })),
+      eligible: z.number().int().nonnegative(),
+    }),
+    findings: z.object({
+      modalityReturn: z.array(
+        z.object({
+          modality: z.string(),
+          people: z.number().int().nonnegative(),
+          returnRatePercent: z.number().min(0).max(100),
+        })
+      ),
+      satisfactionHighPercent: z.number().min(0).max(100).nullable(),
+    }),
     entities: z.object({
       rows: z.array(
         z.object({
@@ -197,6 +241,29 @@ export function buildEntityRows(rows: EntityRow[], maxRows = MAX_ENTITY_ROWS) {
   };
 }
 
+/**
+ * Extremos de certificación entre entidades distritales con al menos
+ * MIN_PEOPLE_FOR_RANKING personas (con menos, una tasa no es comparable).
+ */
+export function buildEntityRanking(rows: EntityRow[], size = RANKING_SIZE) {
+  const eligible = rows
+    .filter((row) => row.people >= MIN_PEOPLE_FOR_RANKING && !NON_DISTRICT_ENTITY.test(row.entity))
+    .map((row) => ({
+      entity: row.entity,
+      people: row.people,
+      certifiedRatePercent: percent(row.certified, row.people),
+    }))
+    .sort((a, b) => b.certifiedRatePercent - a.certifiedRatePercent || b.people - a.people);
+
+  const topCount = Math.min(size, Math.ceil(eligible.length / 2));
+  const bottomCount = Math.min(size, eligible.length - topCount);
+  return {
+    top: eligible.slice(0, topCount),
+    bottom: eligible.slice(eligible.length - bottomCount).reverse(),
+    eligible: eligible.length,
+  };
+}
+
 export function buildSeguimientoResponse(
   input: SeguimientoInput,
   now: Date = new Date()
@@ -239,6 +306,25 @@ export function buildSeguimientoResponse(
         returnRatePercent: percent(row.returned, row.newPeople),
         certifiedRatePercent: percent(row.certified, row.newPeople),
       })),
+    opportunity: {
+      oneSessionAway: funnel.two,
+      upliftPercent: funnel.threePlus > 0 ? Math.round((funnel.two / funnel.threePlus) * 100) : 0,
+    },
+    ranking: buildEntityRanking(input.entities),
+    findings: {
+      modalityReturn: [...(input.firstModality ?? [])]
+        .filter((row) => row.people >= MIN_PEOPLE_PER_COHORT)
+        .sort((a, b) => b.people - a.people)
+        .map((row) => ({
+          modality: row.modality,
+          people: row.people,
+          returnRatePercent: percent(row.returned, row.people),
+        })),
+      satisfactionHighPercent:
+        input.satisfaction && input.satisfaction.answered > 0
+          ? percent(input.satisfaction.high, input.satisfaction.answered)
+          : null,
+    },
     entities: buildEntityRows(input.entities),
   };
 }
