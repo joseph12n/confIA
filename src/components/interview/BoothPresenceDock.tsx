@@ -7,7 +7,7 @@ import {
   type OrbState,
 } from "@/components/interview/ParticleOrb";
 import type { UseLiveCameraResult } from "@/components/interview/useLiveCamera";
-import { Button } from "@/components/ui";
+import { Button, IconButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 const VOICE_BAR_HEIGHTS = [0.45, 0.75, 1, 0.85, 0.6, 0.95, 0.7, 0.5];
@@ -44,6 +44,17 @@ interface BoothPresenceDockProps {
   readonly micLevel: number;
   readonly statusText: string;
   readonly camera: UseLiveCameraResult;
+}
+
+function resolveOrbSize(
+  isDesktop: boolean,
+  isCompact: boolean,
+  isCameraOn: boolean
+): number {
+  if (!isDesktop) {
+    return isCameraOn ? 42 : 52;
+  }
+  return isCompact ? 52 : 80;
 }
 
 function VoiceMeterBars({ micLevel }: Readonly<{ micLevel: number }>) {
@@ -109,6 +120,116 @@ function FeedbackTonePill({
   );
 }
 
+function PresenceStatusBlock({
+  isListening,
+  handsFreeActive,
+  feedbackTone,
+  feedbackCue,
+  displayStatus,
+  micLevel,
+  centered,
+}: Readonly<{
+  isListening: boolean;
+  handsFreeActive: boolean;
+  feedbackTone: OrbFeedbackTone;
+  feedbackCue: string | null;
+  displayStatus: string;
+  micLevel: number;
+  centered?: boolean;
+}>) {
+  return (
+    <div className="min-w-0 flex-1">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-1.5 sm:gap-2",
+          centered ? "justify-center" : ""
+        )}
+      >
+        <VoiceActivityBadge
+          isListening={isListening}
+          handsFreeActive={handsFreeActive}
+        />
+        <FeedbackTonePill tone={feedbackTone} cue={feedbackCue} />
+        <p
+          aria-live="polite"
+          className={cn(
+            "text-xs font-medium text-muted",
+            centered ? "text-center" : "truncate"
+          )}
+        >
+          {displayStatus}
+        </p>
+      </div>
+      {isListening ? (
+        <div className={cn("mt-1", centered ? "flex justify-center" : "")}>
+          <VoiceMeterBars micLevel={micLevel} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CompactCameraInline({
+  camera,
+}: Readonly<{ camera: UseLiveCameraResult }>) {
+  const gestureLabel = camera.isAnalyzingGesture
+    ? "Leyendo…"
+    : camera.lastGesture?.expressionLabel ?? "En vivo";
+
+  return (
+    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+      <video
+        ref={camera.setVideoRef}
+        muted
+        playsInline
+        autoPlay
+        className="h-11 w-14 shrink-0 -scale-x-100 rounded-lg bg-ink object-cover sm:h-12 sm:w-16 sm:rounded-xs"
+      />
+      <div className="hidden max-w-[150px] md:block">
+        <p className="truncate text-xs font-semibold text-ink">{gestureLabel}</p>
+        {camera.lastGesture?.observation ? (
+          <p className="truncate text-[11px] text-muted">
+            {camera.lastGesture.observation}
+          </p>
+        ) : null}
+      </div>
+      <span className="sm:hidden">
+        <IconButton
+          label="Leer gesto"
+          size="md"
+          variant="surface"
+          disabled={camera.isAnalyzingGesture}
+          onClick={() => void camera.analyzeCurrentMoment()}
+          icon={
+            <RefreshCw
+              className={cn("h-4 w-4", camera.isAnalyzingGesture ? "animate-spin" : "")}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          }
+        />
+      </span>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="hidden sm:inline-flex"
+        disabled={camera.isAnalyzingGesture}
+        onClick={() => void camera.analyzeCurrentMoment()}
+        leadingIcon={
+          <RefreshCw
+            className={cn("h-3.5 w-3.5", camera.isAnalyzingGesture ? "animate-spin" : "")}
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+        }
+      >
+        Leer gesto
+      </Button>
+    </div>
+  );
+}
+
 export function BoothPresenceDock({
   orbState,
   feedbackTone = "neutral",
@@ -121,77 +242,35 @@ export function BoothPresenceDock({
   statusText,
   camera,
 }: BoothPresenceDockProps) {
-  const displayStatus = feedbackCue && feedbackTone !== "neutral" && !isListening
-    ? feedbackCue
-    : statusText;
+  const displayStatus =
+    feedbackCue && feedbackTone !== "neutral" && !isListening
+      ? feedbackCue
+      : statusText;
 
-  if (isCompact) {
+  const useCompactLayout = isCompact || !isDesktop;
+  const orbSize = resolveOrbSize(isDesktop, isCompact, camera.isCameraOn);
+
+  if (useCompactLayout) {
     return (
-      <div className="glass-surface flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2 shadow-card">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="glass-surface flex shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 shadow-card sm:gap-3 sm:px-3.5 sm:py-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <ParticleOrb
             state={orbState}
             feedbackTone={feedbackTone}
-            size={52}
+            size={orbSize}
             className="shrink-0"
           />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <VoiceActivityBadge
-                isListening={isListening}
-                handsFreeActive={handsFreeActive}
-              />
-              <FeedbackTonePill tone={feedbackTone} cue={feedbackCue} />
-              <p
-                aria-live="polite"
-                className="truncate text-xs font-medium text-muted"
-              >
-                {displayStatus}
-              </p>
-            </div>
-            {isListening ? (
-              <div className="mt-1">
-                <VoiceMeterBars micLevel={micLevel} />
-              </div>
-            ) : null}
-          </div>
+          <PresenceStatusBlock
+            isListening={isListening}
+            handsFreeActive={handsFreeActive}
+            feedbackTone={feedbackTone}
+            feedbackCue={feedbackCue}
+            displayStatus={displayStatus}
+            micLevel={micLevel}
+          />
         </div>
 
-        {camera.isCameraOn ? (
-          <div className="flex items-center gap-2.5">
-            <video
-              ref={camera.setVideoRef}
-              muted
-              playsInline
-              autoPlay
-              className="h-12 w-16 -scale-x-100 rounded-xs bg-ink object-cover"
-            />
-            <div className="hidden max-w-[160px] sm:block">
-              <p className="truncate text-xs font-semibold text-ink">
-                {camera.isAnalyzingGesture
-                  ? "Leyendo postura…"
-                  : camera.lastGesture?.expressionLabel ?? "En vivo · sin grabar"}
-              </p>
-              {camera.lastGesture?.observation ? (
-                <p className="truncate text-[11px] text-muted">
-                  {camera.lastGesture.observation}
-                </p>
-              ) : null}
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={camera.isAnalyzingGesture}
-              onClick={() => void camera.analyzeCurrentMoment()}
-              leadingIcon={
-                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              }
-            >
-              Leer gesto
-            </Button>
-          </div>
-        ) : null}
+        {camera.isCameraOn ? <CompactCameraInline camera={camera} /> : null}
       </div>
     );
   }
@@ -202,26 +281,17 @@ export function BoothPresenceDock({
         <ParticleOrb
           state={orbState}
           feedbackTone={feedbackTone}
-          size={isDesktop ? 84 : 68}
+          size={orbSize}
         />
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <VoiceActivityBadge
-            isListening={isListening}
-            handsFreeActive={handsFreeActive}
-          />
-          <FeedbackTonePill tone={feedbackTone} cue={feedbackCue} />
-          <p
-            aria-live="polite"
-            className="text-center text-xs font-medium text-muted"
-          >
-            {displayStatus}
-          </p>
-        </div>
-        {isListening ? (
-          <div className="mt-1">
-            <VoiceMeterBars micLevel={micLevel} />
-          </div>
-        ) : null}
+        <PresenceStatusBlock
+          isListening={isListening}
+          handsFreeActive={handsFreeActive}
+          feedbackTone={feedbackTone}
+          feedbackCue={feedbackCue}
+          displayStatus={displayStatus}
+          micLevel={micLevel}
+          centered
+        />
       </div>
 
       {camera.isCameraOn ? (

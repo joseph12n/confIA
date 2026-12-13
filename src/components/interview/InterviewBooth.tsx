@@ -750,13 +750,13 @@ export function InterviewBooth() {
   };
 
   const viewportHeightClasses = user
-    ? "h-[calc(100dvh-14rem)] max-h-[calc(100dvh-14rem)] lg:h-[calc(100dvh-9.5rem)] lg:max-h-[calc(100dvh-9.5rem)]"
-    : "h-[calc(100dvh-8rem)] max-h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-4.75rem)] lg:max-h-[calc(100dvh-4.75rem)]";
+    ? "min-h-[calc(100dvh-9rem)] lg:h-[calc(100dvh-9.5rem)] lg:max-h-[calc(100dvh-9.5rem)]"
+    : "min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.75rem)] lg:max-h-[calc(100dvh-4.75rem)]";
 
   return (
     <div
       className={cn(
-        "flex min-h-0 w-full flex-1 flex-col overflow-hidden lg:flex-row",
+        "flex min-h-0 w-full flex-1 flex-col overflow-x-hidden lg:flex-row lg:overflow-hidden",
         viewportHeightClasses
       )}
     >
@@ -782,8 +782,8 @@ export function InterviewBooth() {
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
         {/* Barra superior de cabina sobre vidrio */}
-        <div className="glass-surface mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-full px-4 py-2 shadow-card sm:mx-6">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="glass-surface mx-3 mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl px-2.5 py-1.5 shadow-card sm:mx-6 sm:mt-3 sm:gap-2 sm:rounded-full sm:px-4 sm:py-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             <Button
               variant="secondary"
               size="sm"
@@ -803,7 +803,7 @@ export function InterviewBooth() {
                 />
               }
             >
-              <span className="max-w-[160px] truncate">
+              <span className="max-w-[110px] truncate sm:max-w-[160px]">
                 {activeEntityName ?? "Configurar caso"}
               </span>
             </Button>
@@ -824,7 +824,7 @@ export function InterviewBooth() {
             </Badge>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <IconButton
               label="¿Cómo funciona?"
               size="sm"
@@ -842,6 +842,9 @@ export function InterviewBooth() {
             <Button
               variant="secondary"
               size="sm"
+              aria-label={
+                camera.isCameraOn ? "Desactivar cámara" : "Activar cámara"
+              }
               disabled={!camera.cameraSupported}
               aria-pressed={camera.isCameraOn}
               onClick={() => void camera.toggleCamera()}
@@ -861,28 +864,30 @@ export function InterviewBooth() {
                     aria-hidden="true"
                     className="voice-pulse-dot h-2 w-2 rounded-full bg-positive"
                   />
-                  Cámara activa
+                  <span className="hidden sm:inline">Cámara activa</span>
                 </span>
               ) : (
-                "Cámara"
+                <span className="hidden sm:inline">Cámara</span>
               )}
             </Button>
 
             <Button
               variant="secondary"
               size="sm"
+              aria-label="Pausa emocional"
               onClick={handleOpenPausePanel}
               aria-expanded={showPausePanel}
               leadingIcon={
                 <Pause className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               }
             >
-              Pausa
+              <span className="hidden sm:inline">Pausa</span>
             </Button>
 
             <Button
               variant="secondary"
               size="sm"
+              aria-label={ttsEnabled ? "Silenciar voz" : "Activar voz"}
               aria-pressed={ttsEnabled}
               onClick={() => {
                 if (ttsEnabled) voice.cancelSpeech();
@@ -896,7 +901,9 @@ export function InterviewBooth() {
                 )
               }
             >
-              {ttsEnabled ? "Voz" : "Silencio"}
+              <span className="hidden sm:inline">
+                {ttsEnabled ? "Voz" : "Silencio"}
+              </span>
             </Button>
 
             <Button
@@ -913,7 +920,8 @@ export function InterviewBooth() {
                 />
               }
             >
-              Finalizar y Evaluar
+              <span className="sm:hidden">Evaluar</span>
+              <span className="hidden sm:inline">Finalizar y Evaluar</span>
             </Button>
           </div>
         </div>
@@ -930,7 +938,7 @@ export function InterviewBooth() {
         ) : null}
 
         {/* Columna central de conversación (máx 760 px) + cámara en vivo opcional */}
-        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
           <BoothPresenceDock
             orbState={orbState}
             feedbackTone={turnFeedback.tone}
@@ -958,7 +966,7 @@ export function InterviewBooth() {
             aria-live="polite"
             aria-relevant="additions text"
             aria-label="Transcripción de la práctica"
-            className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-4 shadow-card backdrop-blur-sm sm:p-5"
+            className="min-h-[220px] flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-3.5 shadow-card backdrop-blur-sm sm:min-h-0 sm:p-5"
           >
             {transcript.map((turn, index) => {
               const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);
@@ -1039,7 +1047,7 @@ export function InterviewBooth() {
           {/* Compositor voz-primero + teclado opcional */}
           <form
             onSubmit={handleSendTurn}
-            className="glass-surface flex shrink-0 flex-col gap-2 rounded-xl p-3 shadow-raised"
+            className="glass-surface flex shrink-0 flex-col gap-2 rounded-xl p-2.5 shadow-raised sm:p-3"
           >
             {pendingEmotionalPause ? (
               <span className="self-start rounded-full bg-accent-soft px-3 py-0.5 text-[11px] font-semibold text-warning">
