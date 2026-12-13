@@ -12,6 +12,8 @@
     "db:seed": "tsx db/seed.ts",
     "db:reset": "tsx db/seed.ts --reset",
     "test:smoke": "node tests/smoke-api.mjs",
+    "test": "tsx --test src/lib/*.test.ts src/lib/auth/*.test.ts tests/*.test.ts",
+    "test:api": "tsx --test tests/api-routes.test.ts",
     "test:client": "tsx tests/verify-gemini-client.ts",
     "test:firecrawl": "tsx tests/verify-firecrawl.ts",
     "test:citizen": "tsx tests/verify-citizen.ts",
