@@ -27,6 +27,63 @@ export function computeOverallScore(scores: CompetencyScores): number {
   return Math.round((sum / 4) * 10) / 10;
 }
 
+/**
+ * Pilares oficiales de habilidades (issue #38), según los tipos de habilidad de
+ * docs/insumos-hackaton-govtech.md §1.2: socioemocionales, técnicas y estratégicas.
+ *
+ * Cada competencia pertenece a un solo pilar. "Estratégicas" no tiene ninguna
+ * competencia medida todavía (resolución en primera instancia, lectura del contexto
+ * diferencial): se declara sin medir en vez de inventar un puntaje (AGENTS.md, regla
+ * de oro). Cuando el evaluador mida una competencia estratégica, basta agregarla aquí.
+ */
+export type PillarKey = "emotional" | "technical" | "strategic";
+
+export const PILLAR_KEYS: readonly PillarKey[] = ["emotional", "technical", "strategic"];
+
+export const PILLARS: Record<
+  PillarKey,
+  { label: string; description: string; competencies: readonly CompetencyKey[] }
+> = {
+  emotional: {
+    label: "Habilidades emocionales",
+    description: "Trato digno, empatía y manejo de la tensión con el ciudadano.",
+    competencies: ["empathy", "deescalation"],
+  },
+  technical: {
+    label: "Habilidades técnicas",
+    description: "Lenguaje claro, protocolo del Manual v3 y ruta con confirmación P2.9.",
+    competencies: ["clarity", "resolution"],
+  },
+  strategic: {
+    label: "Habilidades estratégicas",
+    description:
+      "Resolución en primera instancia sin ping-pong y lectura del contexto diferencial. Aún no se mide.",
+    competencies: [],
+  },
+};
+
+/**
+ * Puntaje de cada pilar: promedio de sus competencias, en la misma escala de
+ * entrada y redondeado a un decimal, como `computeOverallScore`.
+ * Un pilar sin competencias medidas devuelve `null`: la UI debe mostrar "Aún no se
+ * mide", nunca 0.
+ */
+export function computePillarScores(
+  scores: CompetencyScores
+): Record<PillarKey, number | null> {
+  const result = {} as Record<PillarKey, number | null>;
+  for (const key of PILLAR_KEYS) {
+    const competencies = PILLARS[key].competencies;
+    if (competencies.length === 0) {
+      result[key] = null;
+      continue;
+    }
+    const sum = competencies.reduce((acc, c) => acc + scores[c], 0);
+    result[key] = Math.round((sum / competencies.length) * 10) / 10;
+  }
+  return result;
+}
+
 export type ScoreBand = "positive" | "intermediate" | "critical";
 
 export function getScoreBand(score: number): ScoreBand {
