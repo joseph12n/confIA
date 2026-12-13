@@ -5,14 +5,14 @@ import { KeyRound, Loader2, X } from "lucide-react";
 import { readApiError } from "@/components/auth/use-session";
 
 interface ChangePasswordDialogProps {
-  open: boolean;
-  onClose: () => void;
-  onChanged: () => void;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onChanged: () => void;
 }
 
 interface ChangePasswordFormProps {
-  onClose: () => void;
-  onChanged: () => void;
+  readonly onClose: () => void;
+  readonly onChanged: () => void;
 }
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -36,6 +36,22 @@ function ChangePasswordForm({ onClose, onChanged }: ChangePasswordFormProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const currentPasswordRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     currentPasswordRef.current?.focus();
@@ -109,20 +125,20 @@ function ChangePasswordForm({ onClose, onChanged }: ChangePasswordFormProps) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4"
-      onMouseDown={(event) => {
+    <dialog
+      ref={dialogRef}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
+      aria-labelledby="change-password-title"
+      className="m-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-[#E2E8F0] bg-white p-5 backdrop:bg-[#0F172A]/40"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="change-password-title"
-        className="w-full max-w-md rounded-lg border border-[#E2E8F0] bg-white p-5"
-      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
@@ -236,8 +252,7 @@ function ChangePasswordForm({ onClose, onChanged }: ChangePasswordFormProps) {
               {isSubmitting ? "Guardando..." : "Guardar contraseña"}
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </dialog>
   );
 }

@@ -14,7 +14,7 @@ const ROLE_LABELS: Record<SessionUser["role"], string> = {
 };
 
 interface SessionControlsProps {
-  onBeforeNavigate: () => void;
+  readonly onBeforeNavigate: () => void;
 }
 
 export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
