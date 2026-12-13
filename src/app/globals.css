@@ -71,8 +71,8 @@
   --confia-shadow-raised: 0 2px 6px rgba(187, 2, 38, 0.06),
     0 16px 40px rgba(187, 2, 38, 0.1);
   --confia-shadow-pop: 0 24px 64px rgba(187, 2, 38, 0.16);
-  --confia-glow-potente: 0 8px 24px rgba(228, 3, 46, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --confia-glow-potente: 0 2px 8px rgba(187, 2, 38, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 
   /* Movimiento (Emil Kowalski strong ease-out) */
   --confia-ease: cubic-bezier(0.23, 1, 0.32, 1);
