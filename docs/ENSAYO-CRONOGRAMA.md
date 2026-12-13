@@ -139,7 +139,8 @@ URL recomendada (validada en [URLS-ENTIDADES.md](URLS-ENTIDADES.md) §2.1): `htt
 | 2 | Abrir `/` como *Servidor Público* y aceptar el caso que propone la cabina | 6 s | El ciudadano muestra su mensaje inicial y el compositor está listo |
 | 2 | Pulsar *Conversar*, decir el turno 1 y pulsar *Enviar ahora* | 17 s | El turno del servidor aparece en la conversación y el ciudadano responde |
 | 2 | Turno 2 por voz y *Enviar ahora* | 14 s | «Turnos del servidor» avanza y el segundo turno queda en la conversación |
-| 2 | Turno 3 por voz y *Enviar ahora* | 13 s | Tercer turno visible; el ciudadano responde por última vez |
+| 2 | Turno 3 por voz y *Enviar ahora* | 13 s | Tercer turno visible; el ciudadano responde |
+| 2 | Turno 4 por voz y *Enviar ahora* (máximo de la cabina) | 13 s | Cuarto turno visible; el campo se bloquea y queda *Finalizar y Evaluar*. Con 4 turnos el reporte cruza la meta 8.0 |
 | 2 | Pulsar *Finalizar y Evaluar* | 10 s | Reporte con los 4 ejes (Contener, Hacer, Reaccionar, Solucionar), las 2 alertas y «Micro-hábito para tu próxima atención» |
 
 ### 3.4 Acto 3 — tablero de la Alcaldía (`/impacto`)
@@ -285,7 +286,7 @@ El acto 1 y el acto 3 se cronometran con la misma tabla de §3, en la misma pasa
 Se responde por **teclado en el mismo acto**, sin cambiar de acto ni reiniciar la práctica:
 
 1. Escribir la respuesta en el campo *Habla con el micrófono (o escribe aquí si prefieres teclado)…* y pulsar *Enviar*.
-2. Mantener los mismos 3 turnos y el mismo guion.
+2. Mantener los mismos 4 turnos y el mismo guion.
 3. Anotar «teclado» en las notas de §6 y marcar el ensayo como **PASA CON HALLAZGOS**.
 4. No repetir el acto para “recuperar” la voz: se pierde el tiempo y la sesión ya quedó escrita.
 
@@ -299,6 +300,38 @@ Se responde por **teclado en el mismo acto**, sin cambiar de acto ni reiniciar l
 | Cierre | | | | |
 | **Total** | | | | ≤ 140 s |
 
+### 5.6 Narración TTS para calibrar el ritmo
+
+La narración del guion se generó con `edge-tts` (voz `es-CO-SalomeNeural`, ritmo `-4%`) y
+sirve como referencia de ritmo para el ensayo manual, no como sustituto de la voz del
+presentador.
+
+| # | Escena | Duración | Inicio | Fin |
+|---|---|---:|---:|---:|
+| 1 | Hero | 9.41 s | 0:00.00 | 0:09.41 |
+| 2 | Problema | 13.03 s | 0:09.41 | 0:22.44 |
+| 3 | Entidades | 13.86 s | 0:22.44 | 0:36.30 |
+| 4 | Cabina | 13.01 s | 0:36.30 | 0:49.30 |
+| 5 | Reporte | 9.99 s | 0:49.30 | 0:59.29 |
+| 6 | Impacto | 8.37 s | 0:59.29 | 1:07.65 |
+| 7 | Cierre | 4.19 s | 1:07.65 | 1:11.84 |
+| — | **Total** | **71.84 s** | | |
+
+**Hallazgo:** la narración cubre el **51 % de los 2:20**. Las líneas del guion son cortas y
+dejan silencios de 4 a 17 s dentro de cada ventana. Antes de grabar hay que decidir una de
+dos cosas:
+
+1. **Ampliar el guion** hasta ~2:05–2:15 de voz (≈ 140 palabras más, repartidas por escena).
+2. **Aceptar un video más corto** (~1:15–1:20) con la narración actual y música de fondo.
+
+Artefactos en `artifacts/rehearsal/narracion/`: `vo-01…vo-07.mp3`, `narracion-completa.mp3`,
+`timeline.json` y `cues.md`. Regenerar:
+
+```powershell
+pip install edge-tts
+edge-tts --voice es-CO-SalomeNeural --rate=-4% --text "<línea de la escena>" --write-media vo-01-hero.mp3
+```
+
 ---
 
 ## 6. Registro de los dos ensayos
@@ -307,7 +340,7 @@ Se completa al terminar cada pasada, sin redondear a la baja. El total es la sum
 
 | Ensayo | Fecha | Entorno | Acto 1 | Acto 2 | Acto 3 | Cierre | Total | Resultado | Notas |
 |---|---|---|---:|---:|---:|---:|---:|---|---|
-| 1 — Automatizado (`rehearsal-timed.mjs`) | | Producción | | | | — | | | |
+| 1 — Automatizado (`rehearsal-timed.mjs`, 4 turnos) | 2026-12-13 | Producción | 6.31 s | 8.65 s | 3.66 s | — | 18.62 s (23.62 s con cierre) | PASA | Nivel «Nivel superado (≥ 8.0)»; sesión `2bb0b48e…`; escenario `3c2527a1…`; 13/13 señales |
 | 2 — Manual con voz | | Producción | | | | | | | |
 
 Cómo decidir el resultado:
