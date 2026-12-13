@@ -68,5 +68,257 @@
       "Entregar constancia clara de radicabilidad, plazo y confirmar comprensión antes de cerrar (P2.9)."
     ],
     "sourceUrl": "https://www.habitatbogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222213",
+    "entityId": "11111111-1111-4111-8111-111111111101",
+    "title": "Cuidadora con bebé en brazos solicitando turno prioritario en SuperCADE",
+    "tramiteContext": "Una mujer cuidadora llega al SuperCADE Suba cargando a su hijo de un año y una carpeta pesada; necesita actualizar un registro distrital antes de regresar a su jornada de cuidado.",
+    "citizenPersona": "Diana Carolina Reyes, 28 años, cuidadora de tiempo completo, apresurada y preocupada por el tiempo de espera en fila general.",
+    "initialMessage": "Buenos días. Vengo con el niño y tengo poco tiempo, pero en la fila general me dijeron que me toca esperar dos horas igual que todos.",
+    "protocolPoints": [
+      "Aplicar atención preferencial por cuidado infantil con trato cálido y enfoque de género (Manual v3).",
+      "Ubicar en ventanilla prioritaria o resolver el trámite directamente sin trámites adicionales.",
+      "Confirmar documento entregado y verificar comprensión del comprobante antes de despedir (P2.9)."
+    ],
+    "sourceUrl": "https://secretariageneral.gov.co/node/33347/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222214",
+    "entityId": "11111111-1111-4111-8111-111111111101",
+    "title": "Explicación en lenguaje claro de certificación catastral sin jerga en CADE",
+    "tramiteContext": "Un ciudadano solicita un certificado de inscripción o actualización de datos prediales en CADE y recibió una respuesta previa llena de códigos y abreviaturas técnicas.",
+    "citizenPersona": "Luis Eduardo Vargas, 59 años, carpintero de Fontibón, pide que le expliquen paso a paso porque no entiende siglas.",
+    "initialMessage": "Me entregaron un volante que dice 'mutación catastral de primera clase y paz y salvo en validación'. Yo solo necesito saber si mi recibo ya quedó bien.",
+    "protocolPoints": [
+      "Traducir siglas y términos técnicos de catastro/hacienda a lenguaje sencillo y cotidiano.",
+      "Indicar en orden qué documento revisar y en cuántos días hábiles queda actualizado.",
+      "Pedir confirmación con sus propias palabras para asegurar claridad total (P2.9)."
+    ],
+    "sourceUrl": "https://secretariageneral.gov.co/node/33347/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222215",
+    "entityId": "11111111-1111-4111-8111-111111111101",
+    "title": "Atención en canal virtual por caída del portal de citas SuperCADE",
+    "tramiteContext": "En atención por chat institucional de la Red CADE, una ciudadana reporta que la plataforma de agendamiento falló tres veces seguidas y ya se le vence el plazo del trámite.",
+    "citizenPersona": "Natalia Gómez, 31 años, auxiliar contable conectada en su descanso, frustrada por mensajes robóticos del portal.",
+    "initialMessage": "Buenas tardes. Llevo desde ayer intentando sacar cita en la página y siempre saca error al final. ¿Me toca perder el plazo por culpa del sistema?",
+    "protocolPoints": [
+      "Reconocer la falla técnica en canal virtual sin culpar al usuario ni responder con guiones fríos.",
+      "Ofrecer alternativa presencial o canal de agendamiento asistido con horario y sede exacta.",
+      "Confirmar los requisitos exactos que debe llevar y verificar comprensión en el chat (P2.9)."
+    ],
+    "sourceUrl": "https://bogota.gov.co/sdqs/crear-peticion"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222216",
+    "entityId": "11111111-1111-4111-8111-111111111101",
+    "title": "Persona mayor sin correo electrónico pidiendo copia escrita en SuperCADE",
+    "tramiteContext": "Un adulto mayor necesita radicar una solicitud en SuperCADE Bosa pero en otra mesa le exigieron correo electrónico personal obligatorio para notificarle la respuesta.",
+    "citizenPersona": "Don Hernando Patiño, 76 años, vendedor retirado, no tiene teléfono inteligente ni correo electrónico y teme quedar excluido.",
+    "initialMessage": "Me dicen que sin correo electrónico no me pueden recibir la carta. Yo no manejo internet, ¿entonces cómo hago para que me respondan?",
+    "protocolPoints": [
+      "Aplicar enfoque diferencial y no exigir medios digitales cuando el ciudadano solicita notificación física (Manual v3).",
+      "Registrar dirección física clara para respuesta por correo certificado o entrega en punto presencial.",
+      "Entregar constancia impresa con número de radicado y confirmar que entendió cómo reclamarla (P2.9)."
+    ],
+    "sourceUrl": "https://secretariageneral.gov.co/node/33347/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222217",
+    "entityId": "11111111-1111-4111-8111-111111111101",
+    "title": "Reclamo por trato brusco en otra ventanilla con aplicación de relevo respetuoso",
+    "tramiteContext": "Un ciudadano llega muy alterado al punto de información del SuperCADE 20 de Julio quejándose de que un compañero le alzó la voz en otra ventanilla y exige hablar de inmediato con coordinación.",
+    "citizenPersona": "Jhon Jairo Salazar, 43 años, taxista, con tono elevado y actitud desafiante por sentirse maltratado.",
+    "initialMessage": "Allá atrás me gritaron que me saliera de la fila porque no tenía el papel completo. ¿Así es como atienden en esta alcaldía?",
+    "protocolPoints": [
+      "Mantener calma, tono sereno y validar el derecho del ciudadano a recibir trato digno sin defender errores.",
+      "Resolver primero la necesidad del trámite o activar relevo respetuoso con coordinación sin generar choque.",
+      "Asegurar cierre con ruta verificable del trámite y de la observación ciudadana (P2.9)."
+    ],
+    "sourceUrl": "https://secretariageneral.gov.co/node/33347/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222218",
+    "entityId": "11111111-1111-4111-8111-111111111101",
+    "title": "Caso integrador interseccional multitrámite con cierre verificable P2.9",
+    "tramiteContext": "Una mujer afrocolombiana cuidadora de persona mayor acude al SuperCADE CAD para unificar dos consultas (apoyo distrital y radicado vencido) tras haber recibido respuestas distintas en teléfono y presencial.",
+    "citizenPersona": "Luz Ángela Mosquera, 50 años, lideresa barrial de Ciudad Bolívar, cansada de versiones contradictorias y pidiendo solución definitiva hoy.",
+    "initialMessage": "En la línea telefónica me dijeron una cosa, aquí me dicen otra y mi mamá mayor lleva semanas esperando. Necesito salir de aquí con una respuesta clara de verdad.",
+    "protocolPoints": [
+      "Integrar enfoque interseccional, trato digno y reconocimiento expreso de la contradicción previa.",
+      "Revisar ambos requerimientos en un solo recorrido sin remitir entre ventanillas a ciegas.",
+      "Confirmar paso a paso por escrito y validar comprensión mutua completa antes de cerrar (P2.9)."
+    ],
+    "sourceUrl": "https://secretariageneral.gov.co/node/33347/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222219",
+    "entityId": "11111111-1111-4111-8111-111111111102",
+    "title": "Persona con discapacidad física solicitando ajuste en Alcaldía Local",
+    "tramiteContext": "Un ciudadano usuario de silla de ruedas llega a la Alcaldía Local porque la oficina a la que lo remitieron queda en un tercer piso sin ascensor disponible ese día.",
+    "citizenPersona": "Camilo Andrés Hurtado, 36 años, diseñador independiente, molesto por la barrera física y pidiendo atención accesible en el primer piso.",
+    "initialMessage": "Me dicen que el trámite es en el tercer piso pero el ascensor está fuera de servicio. ¿Entonces hoy tampoco me van a poder atender?",
+    "protocolPoints": [
+      "Garantizar accesibilidad y ajuste razonable inmediato en primer piso sin trasladar la carga al ciudadano.",
+      "Recibir documentos o coordinar bajada del funcionario competente en el módulo accesible.",
+      "Entregar radicado y confirmar horario y canal de respuesta accesible (P2.9)."
+    ],
+    "sourceUrl": "https://www.gobiernobogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222220",
+    "entityId": "11111111-1111-4111-8111-111111111102",
+    "title": "Traducción de requerimiento jurídico de espacio público a lenguaje claro",
+    "tramiteContext": "Una comerciante de barrio recibe una citación de inspección local llena de artículos normativos y llega asustada pensando que le van a cerrar su local de inmediato.",
+    "citizenPersona": "Martha Lucía Cárdenas, 53 años, propietaria de miscelánea, angustiada y confundida por el lenguaje jurídico del oficio.",
+    "initialMessage": "Me llegó este papel hablando de 'medida correctiva y descargos dentro del término perentorio'. ¿Me van a sellar la tienda mañana mismo o qué tengo que hacer?",
+    "protocolPoints": [
+      "Tranquilizar con empatía y explicar el alcance real del oficio sin alarmismos ni jerga legal.",
+      "Detallar en palabras cotidianas qué documentos llevar a la audiencia, fecha exacta y lugar.",
+      "Verificar con preguntas abiertas que la ciudadana entendió cómo presentar sus soportes (P2.9)."
+    ],
+    "sourceUrl": "https://www.gobiernobogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222221",
+    "entityId": "11111111-1111-4111-8111-111111111102",
+    "title": "Llamada telefónica por demora en certificado de residencia en Alcaldía Local",
+    "tramiteContext": "Por línea telefónica de la Alcaldía Local, un joven trabajador consulta por un certificado de residencia solicitado hace 10 días para una convocatoria laboral que cierra mañana.",
+    "citizenPersona": "Brayan Steven Rojas, 24 años, técnico electricista, ansioso porque puede perder el empleo si no entrega el certificado a tiempo.",
+    "initialMessage": "Aló, llevo diez días esperando el certificado de residencia y mañana tengo que entregar papeles para un trabajo. ¿Alcanza a salir hoy o ya perdí la oportunidad?",
+    "protocolPoints": [
+      "Escuchar con empatía la urgencia laboral sin prometer tiempos falsos ni colgar rápido.",
+      "Verificar en sistema el estado real del certificado y explicar si falta validación o descarga.",
+      "Dar ruta precisa con enlace o ventanilla y confirmar que el ciudadano anotó el paso (P2.9)."
+    ],
+    "sourceUrl": "https://www.gobiernobogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "entityId": "11111111-1111-4111-8111-111111111102",
+    "title": "Adulto mayor sin internet pidiendo orientación presencial sobre junta local",
+    "tramiteContext": "Una lideresa mayor llega a la Alcaldía Local para inscribir una iniciativa comunitaria, pero la cartelera indica solo inscripción por código QR en línea.",
+    "citizenPersona": "Doña Beatriz Elena Montoya, 69 años, presidenta de frente comunitario, desconoce cómo usar códigos QR y teme quedar por fuera.",
+    "initialMessage": "En la puerta dice que hay que escanear un código con el celular, pero mi teléfono no tiene datos. ¿Aquí me pueden recibir el formulario en papel?",
+    "protocolPoints": [
+      "Brindar apoyo presencial amable y explicar opciones sin brecha digital ni comentarios condescendientes.",
+      "Ayudar a diligenciar o recibir el registro en ventanilla con los documentos de respaldo exactos.",
+      "Entregar constancia legible y confirmar fechas de seguimiento con la ciudadana (P2.9)."
+    ],
+    "sourceUrl": "https://www.gobiernobogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222223",
+    "entityId": "11111111-1111-4111-8111-111111111102",
+    "title": "Ciudadano en crisis exigiendo supervisor por archivo cerrado sin notificación",
+    "tramiteContext": "Un vecino descubre al consultar en ventanilla que su queja sobre alumbrado y seguridad fue archivada sin que le llegara notificación física ni explicación de fondo.",
+    "citizenPersona": "Rafael Antonio Suárez, 61 años, residente de Engativá, indignado porque siente que cerraron su caso a escondidas.",
+    "initialMessage": "¿Cómo así que archivaron mi solicitud si nunca me avisaron nada? ¡Tráigame ya al alcalde local o al jefe porque esto es una burla!",
+    "protocolPoints": [
+      "Contener la crisis emocional manteniendo voz pausada, postura abierta y validación honesta.",
+      "Revisar el motivo del archivo o activar reapertura/nuevo radicado concreto sin culpar a terceros.",
+      "Confirmar medio de notificación seguro y verificar que el ciudadano quedó conforme con la ruta (P2.9)."
+    ],
+    "sourceUrl": "https://www.gobiernobogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222224",
+    "entityId": "11111111-1111-4111-8111-111111111102",
+    "title": "Caso integrador territorial Ley 1755 y enfoque diferencial con cierre P2.9",
+    "tramiteContext": "Un representante rural de localidad con baja conectividad llega tras 20 días hábiles sin respuesta a una petición colectiva sobre vías veredales y solicita respuesta clara para su asamblea de mañana.",
+    "citizenPersona": "José Vicente Ramírez, 58 años, vocero veredal de Sumapaz, viaja dos horas para obtener constancia clara y precisa para su comunidad.",
+    "initialMessage": "Bajé desde la vereda porque llevamos veinte días sin respuesta a la carta de la comunidad y mañana tenemos reunión. ¿Qué constancia concreta me llevo hoy?",
+    "protocolPoints": [
+      "Reconocer el esfuerzo territorial de desplazamiento y aplicar trato prioritario respetuoso.",
+      "Verificar el radicado bajo Ley 1755 y entregar ruta escrita con responsable y plazo verificable.",
+      "Confirmar punto por punto qué comunicará a su comunidad antes de despedir (P2.9)."
+    ],
+    "sourceUrl": "https://www.gobiernobogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222225",
+    "entityId": "11111111-1111-4111-8111-111111111103",
+    "title": "Persona sorda o con baja audición consultando mejoramiento de vivienda",
+    "tramiteContext": "Un ciudadano con discapacidad auditiva llega al punto de atención de Hábitat pidiendo información sobre mejoramiento locativo y prefiere comunicación escrita clara o apoyo visual.",
+    "citizenPersona": "Andrés Felipe Tovar, 37 años, artesano, lee labios parcialmente y pide que le escriban pasos concretos sin términos técnicos.",
+    "initialMessage": "Buenos días, soy persona sorda. Por favor hábleme de frente y escríbame claro qué papeles necesito para el mejoramiento de vivienda.",
+    "protocolPoints": [
+      "Aplicar ajuste razonable de frente, vocalización pausada y apoyo escrito claro desde el inicio (Manual v3).",
+      "Detallar máximo 3 requisitos cotidianos para mejoramiento sin abreviaturas institucionales.",
+      "Confirmar por escrito o lectura conjunta que entendió lugar, horario y soporte (P2.9)."
+    ],
+    "sourceUrl": "https://www.habitatbogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222226",
+    "entityId": "11111111-1111-4111-8111-111111111103",
+    "title": "Traducción clara de requisitos de ahorro programado en subsidio de vivienda",
+    "tramiteContext": "Una pareja de trabajadores independientes consulta en Hábitat porque no entiende la diferencia entre ahorro programado, cesantías inmovilizadas y cierre financiero.",
+    "citizenPersona": "Paola Jiménez, 32 años, estilista independiente, preocupada por firmar un compromiso con la constructora sin tener claro el subsidio.",
+    "initialMessage": "La constructora me pide certificado de cierre financiero y en el banco me hablan de inmovilización de recursos. Yo solo quiero saber cuánta plata debo tener en la cuenta.",
+    "protocolPoints": [
+      "Explicar conceptos financieros de vivienda en lenguaje cotidiano con ejemplos simples (eje Hacer).",
+      "Aclarar montos, extracto válido y vigencia exacta del documento para evitar devoluciones.",
+      "Confirmar que la ciudadana puede repetir el requisito que pedirá en su banco (P2.9)."
+    ],
+    "sourceUrl": "https://www.habitatbogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222227",
+    "entityId": "11111111-1111-4111-8111-111111111103",
+    "title": "Atención telefónica por demora en desembolso de arriendo temporal",
+    "tramiteContext": "En la línea de atención de Hábitat, una beneficiaria llama preocupada porque el giro mensual de su apoyo de arrendamiento lleva cinco días de retraso y el arrendador amenaza con desalojo.",
+    "citizenPersona": "Carmen Julia Mendoza, 42 años, empleada doméstica, angustiada al teléfono y con urgencia de confirmar fecha real de pago.",
+    "initialMessage": "Aló, buenos días. El señor de la pieza me está cobrando el arriendo desde hace cinco días y la plata del apoyo no ha llegado. ¿Qué le digo hoy?",
+    "protocolPoints": [
+      "Validar la angustia económica en llamada con tono sereno y escucha activa.",
+      "Consultar estado del ciclo de pago o explicar exactamente si hay validación bancaria pendiente.",
+      "Entregar número de consulta, fecha estimada y confirmar comprensión antes de cerrar la llamada (P2.9)."
+    ],
+    "sourceUrl": "https://www.habitatbogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222228",
+    "entityId": "11111111-1111-4111-8111-111111111103",
+    "title": "Persona mayor sin correo electrónico solicitando ruta presencial de titulación",
+    "tramiteContext": "Una adulta mayor llega a Hábitat para averiguar por el estado de la titulación de su predio y le preocupa no enterarse de notificaciones enviadas solo por correo.",
+    "citizenPersona": "Doña Cecilia Orjuela, 71 años, residente de Rafael Uribe Uribe, vive sola y pide seguimiento presencial sencillo.",
+    "initialMessage": "Mijo, a mí me dijeron que me iban a mandar un correo sobre los papeles de la escritura, pero yo no tengo computador. ¿Aquí me pueden revisar cómo va?",
+    "protocolPoints": [
+      "Atender con trato digno y preferencial sin diminutivos que incomoden (criterio P2.7).",
+      "Verificar el proceso de titulación en sistema y ofrecer constancia física con teléfono de contacto.",
+      "Confirmar fecha de próximo control y verificar que doña Cecilia comprendió el paso (P2.9)."
+    ],
+    "sourceUrl": "https://www.habitatbogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222229",
+    "entityId": "11111111-1111-4111-8111-111111111103",
+    "title": "Queja en jornada masiva de vivienda exigiendo respuesta sin devoluciones",
+    "tramiteContext": "Durante una feria de vivienda de Hábitat, un asistente reclama en voz alta porque hizo fila tres horas y le dicen que su puntaje preliminar no alcanza para esta convocatoria.",
+    "citizenPersona": "Edwin Alexander Castro, 45 años, conductor de ruta escolar, frustrado frente a otras personas en la fila.",
+    "initialMessage": "¿O sea que me hacen madrugar tres horas bajo el sol para decirme que no clasifico? ¡Eso es engañar a la gente!",
+    "protocolPoints": [
+      "Contener la tensión frente al público con respeto, empatía y sin ponerse a la defensiva.",
+      "Explicar con transparencia el criterio de priorización y presentar alternativas reales vigentes.",
+      "Cerrar con ruta escrita de otras convocatorias o actualización de datos y confirmar claridad (P2.9)."
+    ],
+    "sourceUrl": "https://www.habitatbogota.gov.co/"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222230",
+    "entityId": "11111111-1111-4111-8111-111111111103",
+    "title": "Caso integrador final de cierre de subsidio con confirmación activa P2.9",
+    "tramiteContext": "Una ciudadana migrante con Permiso por Protección Temporal (PPT) regularizado y madre cuidadora llega en la recta final de subsanación para no perder el subsidio distrital asignado.",
+    "citizenPersona": "Yelitza Coromoto Rangel, 36 años, costurera con PPT vigente, abrumada por fechas límite y temerosa de que un error le quite el beneficio.",
+    "initialMessage": "Tengo el PPT vigente y el certificado laboral, pero la página vence mañana y en dos partes me dijeron requisitos diferentes. ¿Me ayuda a dejar esto radicado bien hoy?",
+    "protocolPoints": [
+      "Reconocer validez del PPT vigente con enfoque diferencial y contener la ansiedad ante el vencimiento.",
+      "Revisar documento por documento en lenguaje claro y radicar o guiar paso final exacto.",
+      "Aplicar verificación activa P2.9 pidiendo que resuma con sus palabras comprobante, fecha y canal."
+    ],
+    "sourceUrl": "https://www.habitatbogota.gov.co/"
   }
 ]

@@ -1,3 +1,4 @@
+import roadmapMetaRows from "@/lib/roadmap-meta.json";
 import type { RoadmapSummary, Scenario, ScenarioProgressEntry } from "@/lib/schemas";
 import { MAX_SCORE, PASSING_SCORE } from "@/lib/scoring";
 
@@ -15,22 +16,9 @@ export const POINTS_ATTEMPT = 10;
 
 const SEED_ID_PREFIX = "22222222-2222-4222-8222-22222222";
 
-const ROADMAP_META_ROWS: ReadonlyArray<
+const ROADMAP_META_ROWS = roadmapMetaRows as unknown as ReadonlyArray<
   readonly [suffix: string, order: number, stageLabel: string, channel: RoadmapChannel]
-> = [
-  ["2201", 1, "Trato preferencial", "Presencial"],
-  ["2202", 2, "Enfoque diferencial", "Presencial"],
-  ["2208", 3, "Canal telefónico / SDQS", "Telefónico"],
-  ["2209", 4, "Alta tensión P2.9", "Presencial"],
-  ["2204", 1, "Ruta sin ping-pong", "Presencial"],
-  ["2207", 2, "Enfoque territorial / étnico", "Presencial"],
-  ["2203", 3, "Crisis Ley 1755", "Presencial"],
-  ["2210", 4, "Canal virtual vencido", "Virtual"],
-  ["2205", 1, "Lenguaje claro", "Presencial"],
-  ["2206", 2, "Contención territorial", "Presencial"],
-  ["2211", 3, "Arriendo solidario virtual", "Virtual"],
-  ["2212", 4, "Reclamo documental crítico", "Presencial"],
-];
+>;
 
 export const SCENARIO_ROADMAP_META: Record<string, ScenarioRoadmapMeta> = Object.fromEntries(
   ROADMAP_META_ROWS.map(([suffix, order, stageLabel, channel]) => [
