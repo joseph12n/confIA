@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { readApiError } from "@/components/auth/use-session";
@@ -185,7 +184,7 @@ export default function LoginPage() {
           </div>
         </section>
 
-        {/* Columna derecha: acceso seguro + 1 clic jurado + anónimo */}
+        {/* Columna derecha: acceso seguro + 1 clic jurado */}
         <div className="flex flex-col gap-4">
           <section className="rounded-xl bg-surface p-7 shadow-raised sm:p-8">
             <div className="flex items-center gap-2.5">
@@ -287,13 +286,6 @@ export default function LoginPage() {
                     ? "Verificando…"
                     : "Ingresar"}
                 </Button>
-
-                <Link
-                  href="/"
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line-strong bg-surface px-5 text-sm font-semibold text-ink transition-colors duration-150 ease-confia hover:border-ink/40 hover:bg-surface-muted active:scale-[0.97]"
-                >
-                  Continuar como anónimo
-                </Link>
               </div>
             </form>
           </section>
