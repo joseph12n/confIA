@@ -73,7 +73,8 @@ export function EmotionalPausePanel({
     <Card
       role="region"
       aria-label="Protocolo de pausa y regulación emocional"
-      className="mx-4 mt-4 border-warning-border bg-warning-bg sm:mx-6"
+      surface="warning"
+      className="mx-4 mt-4 sm:mx-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
