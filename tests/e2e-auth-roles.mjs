@@ -102,6 +102,17 @@ async function waitForHydration(page) {
   );
 }
 
+/**
+ * Abre el menú de cuenta del header. Espera a que la página termine de cargar
+ * (en `next dev` la hidratación puede atrasar el primer clic) y hace un solo
+ * clic: reintentar con más clics podría volver a cerrarlo.
+ */
+async function openAccountMenu(page) {
+  await page.waitForLoadState("networkidle");
+  await page.click('button[aria-haspopup="menu"]');
+  await page.waitForSelector('[role="menu"]', { timeout: 10_000 });
+}
+
 async function apiStatus(page, pathname, init) {
   return page.evaluate(
     async ({ pathname, init }) => {
@@ -341,8 +352,13 @@ async function main() {
 
     await test("server: cerrar sesión limpia la cookie y vuelve a la cabina", async () => {
       await page.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
-      await page.click('button:has-text("Cerrar sesión")');
-      await page.waitForURL((url) => new URL(url).pathname === "/", { timeout: 15_000 });
+      await openAccountMenu(page);
+      // Ya estamos en "/": esperar la recarga completa que hace el logout, no solo la URL.
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "load", timeout: 15_000 }),
+        page.click('[role="menuitem"]:has-text("Cerrar sesión")'),
+      ]);
+      assert.equal(new URL(page.url()).pathname, "/");
       await page.waitForSelector("text=Iniciar sesión");
       assert.equal((await apiStatus(page, "/api/auth/me")).status, 401);
       await shot(page, "06-server-logout");

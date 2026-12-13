@@ -21,7 +21,7 @@ Si solo lees esta sección, cumple esto:
 
 1. **(v2) El rojo es el color principal.** Tres colores, tres valores de marca (manual, págs. 11–13): **rojo = POTENTE** (color principal: acción, navegación activa, voz en vivo, el agente y las cifras clave), **amarillo = CLARA** (claridad, logro, «pensando») y **azul = SIMPLE** (acento secundario: tarjetas del ciudadano simulado y datos).
 2. Colores oficiales exactos: **rojo `#E4032E`**, **amarillo `#FAB62D`**, **azul `#1D509D`** y **texto `#1D1E1C`**. NUNCA uses otros rojos ni amarillos de marca (el `#E3272A` del repo queda reemplazado).
-3. **(v2)** El ~70 % de la pantalla es **niebla roja sobre fondo claro**: blancos, neutros y tintes suaves de rojo (`#FFF7F8`, `#FDEDF0`, `#F8C7CD`). NUNCA pintes el fondo de la página entera en rojo sólido: se ve pesado. El rojo fuerte va en elementos, no en superficies grandes.
+3. **(v2)** El ~70 % de la pantalla es **niebla roja sobre fondo claro**: blancos, neutros y tintes suaves de rojo (en el fondo `niebla-roja`: `#FFF9FA`, `#FEF2F4`, `#FAD5DA`). NUNCA pintes el fondo de la página entera en rojo sólido: se ve pesado. El rojo fuerte va en elementos, no en superficies grandes.
 4. **(v2) Un solo foco por vista** (el aro, un titular o la tarjeta de brecha) y **un solo botón primario rojo por vista**. La navegación activa, los indicadores de turno y las cifras en rojo no cuentan como botón primario.
 5. El amarillo NUNCA lleva texto blanco ni se usa como texto sobre fondo claro (1.8:1). Siempre va con texto `tinta #1D1E1C`.
 6. **Tipografía de marca: Museo Sans Condensed** (manual). Si no hay licencia web, el sustituto es **Barlow Semi Condensed**. El texto largo va en **Museo Sans**, o en **Open Sans** si no hay licencia.
@@ -193,7 +193,7 @@ Colores tomados de la paleta secundaria del manual; todos superan 3:1 sobre blan
 
 | Token | Valor | Uso |
 | :--- | :--- | :--- |
-| **(v2) `niebla-roja`** | `linear-gradient(180deg, #FFFFFF 0%, #FFF7F8 40%, #FDEDF0 78%, #F8C7CD 100%)` | **Fondo por defecto de todas las vistas** (cabina, resultado, login, entidades e impacto), justo debajo del header blanco. La luz roja sube hacia el compositor o el pie. |
+| **(v2) `niebla-roja`** | `linear-gradient(180deg, #FFFFFF 0%, #FFF9FA 40%, #FEF2F4 78%, #FAD5DA 100%)` (tintes un 25 % más cerca del blanco que los del manual) | **Fondo por defecto de todas las vistas** (cabina, resultado, login, entidades e impacto), justo debajo del header blanco. La luz roja sube hacia el compositor o el pie. |
 | `niebla` | `linear-gradient(180deg, #FFFFFF 0%, #F6F8FB 40%, #D9E1EE 78%, #BBCAE2 100%)` | (v1, reemplazada por `niebla-roja`). Solo si una vista necesita un fondo frío. |
 | `niebla-alta` | `linear-gradient(180deg, #D9E1EE 0%, #F6F8FB 38%, #FFFFFF 100%)` | Login y formularios. Empieza debajo del header blanco. |
 | `niebla-calida` | `linear-gradient(180deg, #FFFFFF 0%, #FFF9EE 45%, #FEEDCD 100%)` | Resultado y logro (evaluación terminada) |

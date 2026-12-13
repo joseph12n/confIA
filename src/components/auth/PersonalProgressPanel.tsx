@@ -156,9 +156,6 @@ export function PersonalProgressPanel() {
           >
             Mi avance
           </h2>
-          <p className="hidden text-[11px] text-muted sm:block">
-            Visible solo para ti · /impacto sigue mostrando agregados por entidad.
-          </p>
         </div>
 
         <div className="grid grid-cols-4 gap-2 sm:gap-5">

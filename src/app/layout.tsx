@@ -74,7 +74,7 @@ export default function RootLayout({
                   ConfIA · Estrategia Cuidadores de la Confianza
                 </span>
                 <span>
-                  Manual de Servicio a la Ciudadanía v3 (Directiva 010 de 2025)
+                  Manual de Servicio a la Ciudadanía v3
                 </span>
               </div>
             </div>
@@ -83,10 +83,6 @@ export default function RootLayout({
                 <span>Privacidad · Ley 1581</span>
                 <span>Manual de Servicio v3</span>
               </div>
-              <span>
-                Privacidad por diseño: sin datos personales reales ni exposición de
-                documentos.
-              </span>
             </div>
           </div>
         </footer>
