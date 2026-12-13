@@ -12,10 +12,19 @@ Login por documento con JWT para seccionar usuarios en la demo, **aditivo** sobr
 
 **Fallo cerrado, también en desarrollo.** Si falta cualquiera de las dos, o mide menos de 32 caracteres, `POST /api/auth/login` responde **503** («La autenticación no está configurada en este entorno») y `me` / `progress` niegan el acceso. No hay secreto por defecto ni secreto efímero: la aplicación arranca, pero el login queda apagado.
 
-Generar valores de desarrollo:
+### Dónde va cada cosa
+
+| Archivo | Contenido | ¿Se commitea? |
+|---|---|---|
+| `.env.example` | plantilla con las claves **vacías** (`JWT_SECRET=`) | **Sí** |
+| `.env.local` | los valores **reales** | **No**, está en `.gitignore` |
+
+Nunca escribas un valor real en `.env.example`: ese archivo es público y va al historial de git. Un secreto commiteado no se arregla con otro commit —queda en los objetos del repositorio— y obliga a rotar `JWT_SECRET` y `AUTH_PEPPER` y a invalidar todas las sesiones emitidas.
+
+Generar valores de desarrollo y guardarlos **en `.env.local`**:
 
 ```bash
-openssl rand -hex 32   # 64 caracteres: sirve para JWT_SECRET y para AUTH_PEPPER
+openssl rand -hex 32   # 64 caracteres: uno para JWT_SECRET y otro para AUTH_PEPPER
 ```
 
 ## Esquema
