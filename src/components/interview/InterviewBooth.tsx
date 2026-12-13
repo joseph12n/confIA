@@ -130,6 +130,8 @@ export function InterviewBooth() {
   isCameraOnRef.current = camera.isCameraOn;
 
   const speakRef = useRef<(text: string) => void>(() => {});
+  // AGENTS §4.7: el envío de un turno (formulario o dictado) corta la locución.
+  const cancelSpeechRef = useRef<() => void>(() => {});
 
   const submitServerTurn = useCallback(async (rawText: string) => {
     const trimmed = rawText.trim();
@@ -153,6 +155,7 @@ export function InterviewBooth() {
     setErrorMessage(null);
     setIsSendingTurn(true);
     setInputText("");
+    cancelSpeechRef.current();
 
     let resolvedAction = pendingNonVerbalRef.current;
     if (!resolvedAction && isCameraOnRef.current) {
@@ -222,6 +225,7 @@ export function InterviewBooth() {
   });
 
   speakRef.current = (text: string) => voice.speakText(text);
+  cancelSpeechRef.current = voice.cancelSpeech;
 
   useEffect(() => {
     let active = true;
