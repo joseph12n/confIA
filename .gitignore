@@ -8,6 +8,12 @@ coverage/
 next-env.d.ts
 *.tsbuildinfo
 
+# PostgreSQL local de desarrollo (binarios + datos de embedded-postgres)
+.dev-db/
+
+# Evidencias de pruebas E2E (capturas generadas por `pnpm test:e2e`)
+artifacts/
+
 # Variables de entorno (nunca subir secretos)
 .env
 .env.local
