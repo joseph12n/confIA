@@ -18,6 +18,9 @@ export type CompetencyKey = z.infer<typeof CompetencyKeySchema>;
 export const EmotionLevelSchema = z.enum(["low", "medium", "high"]);
 export type EmotionLevel = z.infer<typeof EmotionLevelSchema>;
 
+export const TurnQualitySchema = z.enum(["assertive", "partial", "friction"]);
+export type TurnQuality = z.infer<typeof TurnQualitySchema>;
+
 export const EvaluationEngineSchema = z.enum(["gemini", "mock"]);
 export type EvaluationEngine = z.infer<typeof EvaluationEngineSchema>;
 
@@ -73,6 +76,8 @@ export const ChatResponseSchema = z.object({
   reply: z.string().min(1),
   emotionLevel: EmotionLevelSchema,
   shouldWrapUp: z.boolean(),
+  turnQuality: TurnQualitySchema.optional(),
+  turnCue: z.string().max(100).optional(),
 });
 export type ChatResponse = z.infer<typeof ChatResponseSchema>;
 

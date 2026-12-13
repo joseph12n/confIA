@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sanitizeCitizenReply } from "@/lib/ai/citizen";
+import {
+  resolveTurnQuality,
+  sanitizeCitizenReply,
+  sanitizeTurnCue,
+} from "@/lib/ai/citizen";
 
 describe("sanitizeCitizenReply", () => {
   it("elimina acotaciones escénicas entre corchetes y conserva solo el diálogo", () => {
@@ -18,6 +22,26 @@ describe("sanitizeCitizenReply", () => {
     assert.equal(
       sanitizeCitizenReply(raw),
       "Por favor revise mi solicitud (radicado 2026) con calma."
+    );
+  });
+});
+
+describe("resolveTurnQuality y sanitizeTurnCue (#111)", () => {
+  it("prioriza el turnQuality explícito y hace fallback determinista por emotionLevel", () => {
+    assert.equal(resolveTurnQuality("assertive", "high"), "assertive");
+    assert.equal(resolveTurnQuality(undefined, "low"), "assertive");
+    assert.equal(resolveTurnQuality(undefined, "medium"), "partial");
+    assert.equal(resolveTurnQuality(undefined, "high"), "friction");
+  });
+
+  it("limpia corchetes de turnCue y provee texto seguro por defecto", () => {
+    assert.equal(
+      sanitizeTurnCue("[calma] Respuesta clara y empática", "assertive"),
+      "Respuesta clara y empática"
+    );
+    assert.equal(
+      sanitizeTurnCue("", "friction"),
+      "Tono tenso: el ciudadano se incomodó"
     );
   });
 });

@@ -1,14 +1,42 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
-import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
+import {
+  ParticleOrb,
+  type OrbFeedbackTone,
+  type OrbState,
+} from "@/components/interview/ParticleOrb";
 import type { UseLiveCameraResult } from "@/components/interview/useLiveCamera";
 import { Button } from "@/components/ui";
+import { cn } from "@/lib/cn";
 
 const VOICE_BAR_HEIGHTS = [0.45, 0.75, 1, 0.85, 0.6, 0.95, 0.7, 0.5];
 
+const FEEDBACK_BADGE: Record<
+  Exclude<OrbFeedbackTone, "neutral">,
+  { label: string; className: string; dotClass: string }
+> = {
+  assertive: {
+    label: "Asertiva",
+    className: "bg-positive-bg text-positive border border-positive-border",
+    dotClass: "bg-positive",
+  },
+  partial: {
+    label: "Parcial",
+    className: "bg-warning-bg text-warning border border-warning-border",
+    dotClass: "bg-accent-hover",
+  },
+  friction: {
+    label: "Fricción",
+    className: "bg-critical-bg text-critical border border-critical-border",
+    dotClass: "bg-critical",
+  },
+};
+
 interface BoothPresenceDockProps {
   readonly orbState: OrbState;
+  readonly feedbackTone?: OrbFeedbackTone;
+  readonly feedbackCue?: string | null;
   readonly isCompact: boolean;
   readonly isDesktop: boolean;
   readonly handsFreeActive: boolean;
@@ -23,7 +51,7 @@ function VoiceMeterBars({ micLevel }: Readonly<{ micLevel: number }>) {
     <div aria-hidden="true" className="flex h-4 items-center gap-1">
       {VOICE_BAR_HEIGHTS.map((factor, index) => (
         <span
-          key={index}
+          key={`bar-${index}`}
           className="w-1 rounded-full bg-primary transition-transform duration-75"
           style={{
             height: "16px",
@@ -38,8 +66,53 @@ function VoiceMeterBars({ micLevel }: Readonly<{ micLevel: number }>) {
   );
 }
 
+function VoiceActivityBadge({
+  isListening,
+  handsFreeActive,
+}: Readonly<{ isListening: boolean; handsFreeActive: boolean }>) {
+  if (isListening) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-hover">
+        <span className="voice-pulse-dot h-2 w-2 rounded-full bg-primary" />
+        Micrófono activo
+      </span>
+    );
+  }
+  if (handsFreeActive) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-bg px-2.5 py-0.5 text-[11px] font-semibold text-positive">
+        <span className="voice-pulse-dot h-2 w-2 rounded-full bg-positive" />
+        Conversación continua
+      </span>
+    );
+  }
+  return null;
+}
+
+function FeedbackTonePill({
+  tone,
+  cue,
+}: Readonly<{ tone: OrbFeedbackTone; cue?: string | null }>) {
+  if (tone === "neutral") return null;
+  const meta = FEEDBACK_BADGE[tone];
+  return (
+    <span
+      title={cue ?? undefined}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+        meta.className
+      )}
+    >
+      <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", meta.dotClass)} />
+      {meta.label}
+    </span>
+  );
+}
+
 export function BoothPresenceDock({
   orbState,
+  feedbackTone = "neutral",
+  feedbackCue = null,
   isCompact,
   isDesktop,
   handsFreeActive,
@@ -48,29 +121,32 @@ export function BoothPresenceDock({
   statusText,
   camera,
 }: BoothPresenceDockProps) {
+  const displayStatus = feedbackCue && feedbackTone !== "neutral" && !isListening
+    ? feedbackCue
+    : statusText;
+
   if (isCompact) {
     return (
       <div className="glass-surface flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2 shadow-card">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <ParticleOrb state={orbState} size={52} className="shrink-0" />
+          <ParticleOrb
+            state={orbState}
+            feedbackTone={feedbackTone}
+            size={52}
+            className="shrink-0"
+          />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              {isListening ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-hover">
-                  <span className="voice-pulse-dot h-2 w-2 rounded-full bg-primary" />
-                  Micrófono activo
-                </span>
-              ) : handsFreeActive ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-bg px-2.5 py-0.5 text-[11px] font-semibold text-positive">
-                  <span className="voice-pulse-dot h-2 w-2 rounded-full bg-positive" />
-                  Conversación continua
-                </span>
-              ) : null}
+              <VoiceActivityBadge
+                isListening={isListening}
+                handsFreeActive={handsFreeActive}
+              />
+              <FeedbackTonePill tone={feedbackTone} cue={feedbackCue} />
               <p
                 aria-live="polite"
                 className="truncate text-xs font-medium text-muted"
               >
-                {statusText}
+                {displayStatus}
               </p>
             </div>
             {isListening ? (
@@ -123,24 +199,22 @@ export function BoothPresenceDock({
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-center gap-4 sm:gap-6">
       <div className="flex flex-col items-center gap-1">
-        <ParticleOrb state={orbState} size={isDesktop ? 84 : 68} />
+        <ParticleOrb
+          state={orbState}
+          feedbackTone={feedbackTone}
+          size={isDesktop ? 84 : 68}
+        />
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {isListening ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-hover">
-              <span className="voice-pulse-dot h-2 w-2 rounded-full bg-primary" />
-              Micrófono activo
-            </span>
-          ) : handsFreeActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-bg px-2.5 py-0.5 text-[11px] font-semibold text-positive">
-              <span className="voice-pulse-dot h-2 w-2 rounded-full bg-positive" />
-              Conversación continua
-            </span>
-          ) : null}
+          <VoiceActivityBadge
+            isListening={isListening}
+            handsFreeActive={handsFreeActive}
+          />
+          <FeedbackTonePill tone={feedbackTone} cue={feedbackCue} />
           <p
             aria-live="polite"
             className="text-center text-xs font-medium text-muted"
           >
-            {statusText}
+            {displayStatus}
           </p>
         </div>
         {isListening ? (
