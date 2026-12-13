@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
+import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import {
   getNonVerbalActionMeta,
@@ -624,6 +625,7 @@ export function InterviewBooth() {
 
       const result = (await res.json()) as EvaluateResponse;
       setEvaluation(result);
+      announcePracticeCompleted();
     } catch (err) {
       setErrorMessage(
         err instanceof Error

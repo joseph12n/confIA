@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Activity, Flame, Star, Trophy } from "lucide-react";
+import { onPracticeCompleted } from "@/components/auth/practice-event";
 import { useSession } from "@/components/auth/use-session";
 import type { UserProgress } from "@/lib/auth/contracts";
 
@@ -78,8 +79,22 @@ export function PersonalProgressPanel() {
 
     void loadProgress();
 
+    const stopListening = onPracticeCompleted(() => {
+      void loadProgress();
+    });
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void loadProgress();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
       isActive = false;
+      stopListening();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [user]);
 

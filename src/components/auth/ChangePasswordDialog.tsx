@@ -144,7 +144,7 @@ function ChangePasswordForm({ onClose, onChanged }: ChangePasswordFormProps) {
         </div>
 
         <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-          Minimo {MIN_PASSWORD_LENGTH} caracteres. La contraseña se guarda con
+          Mínimo {MIN_PASSWORD_LENGTH} caracteres. La contraseña se guarda con
           hash scrypt: nadie, ni la Secretaría, puede leerla.
         </p>
 
