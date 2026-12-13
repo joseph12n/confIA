@@ -13,9 +13,48 @@ const MALE_PERSONA_PATTERN =
 const BRACKET_STAGE_PATTERN = /\[[^\]]{1,120}\]/g;
 const ASTERISK_STAGE_PATTERN = /\*[^*\n]{1,120}\*/g;
 const UNDERSCORE_STAGE_PATTERN = /(^|\s)_[^_\n]{1,120}_(?=\s|[.,;!?]|$)/g;
-const PAREN_STAGE_PATTERN =
-  /\([^()]{0,90}(?:suspir|gesto|mirada|tono|golpe|brazo|voz|pausa|sonr|frunc|ceño|silencio|lenguaje|inclin|asient|muestra|cruza|alza|levant|mano|cabeza|rostro|hombro|niega|enoj|molest|frustra|respira|colombian|actuand)[^()]{0,90}\)/gi;
+const PAREN_CUE_PATTERN = /\([^()]{1,120}\)/g;
 const LOOSE_MARKDOWN_PATTERN = /[`*_#]+/g;
+
+const STAGE_CUE_STEMS = [
+  "suspir",
+  "gesto",
+  "mirada",
+  "tono",
+  "golpe",
+  "brazo",
+  "voz",
+  "pausa",
+  "sonr",
+  "frunc",
+  "ceño",
+  "silencio",
+  "lenguaje",
+  "inclin",
+  "asient",
+  "muestra",
+  "cruza",
+  "alza",
+  "levant",
+  "mano",
+  "cabeza",
+  "rostro",
+  "hombro",
+  "niega",
+  "enoj",
+  "molest",
+  "frustra",
+  "respira",
+  "colombian",
+  "actuand",
+] as const;
+
+export function stripParentheticalStageCues(text: string): string {
+  return text.replace(PAREN_CUE_PATTERN, (match) => {
+    const lower = match.toLowerCase();
+    return STAGE_CUE_STEMS.some((stem) => lower.includes(stem)) ? " " : match;
+  });
+}
 
 interface GeminiTtsInlineData {
   mimeType?: string;
@@ -87,11 +126,12 @@ export function selectCitizenVoice(citizenPersona?: string): string {
  * y símbolos Markdown para que el TTS lea únicamente lo que responde la persona.
  */
 export function cleanSpeechText(rawText: string): string {
-  return rawText
+  const withoutBrackets = rawText
     .replace(BRACKET_STAGE_PATTERN, " ")
     .replace(ASTERISK_STAGE_PATTERN, " ")
-    .replace(UNDERSCORE_STAGE_PATTERN, "$1 ")
-    .replace(PAREN_STAGE_PATTERN, " ")
+    .replace(UNDERSCORE_STAGE_PATTERN, "$1 ");
+
+  return stripParentheticalStageCues(withoutBrackets)
     .replace(LOOSE_MARKDOWN_PATTERN, "")
     .replace(/\s+/g, " ")
     .trim();
