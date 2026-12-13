@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Database, ExternalLink, GraduationCap, Search, ShieldCheck, Star, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, GraduationCap, Target, UserRound, UsersRound } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -12,449 +11,383 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card, SectionHeader, Stat, controlClasses } from "@/components/ui";
+import { Card, SectionHeader, Stat } from "@/components/ui";
 import { CHART_COLORS } from "@/lib/chart-theme";
+import { cn } from "@/lib/cn";
 import {
   CERTIFICATION_SESSIONS,
-  MIN_PEOPLE_PER_COHORT,
-  MIN_PEOPLE_PER_ENTITY,
+  MIN_PEOPLE_FOR_RANKING,
   type SeguimientoData,
 } from "@/lib/seguimiento";
 
 /**
- * Seguimiento real del programa 2026 (Power BI), calculado en vivo sobre las
- * asistencias seudonimizadas de la base. Dueño: Juan Felipe.
+ * Secciones del seguimiento real 2026 (Power BI del programa, seudonimizado).
+ * Cada una es independiente para que /impacto las ordene en lectura en Z.
+ * Dueño: Juan Felipe.
  */
 
 const NUMBER = new Intl.NumberFormat("es-CO");
-const fmt = (value: number) => NUMBER.format(value);
-const fmtPct = (value: number) =>
+export const fmt = (value: number) => NUMBER.format(value);
+export const fmtPct = (value: number) =>
   `${value.toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
 
 const SERIES = {
-  newPeople: { name: "Personas nuevas", color: CHART_COLORS.empathy },
-  returning: { name: "Personas que vuelven", color: CHART_COLORS.clarity },
+  newPeople: { name: "Nuevas", color: CHART_COLORS.empathy },
+  returning: { name: "Recurrentes", color: CHART_COLORS.clarity },
 } as const;
 
-function formatDate(value: string): string {
-  const parsed = new Date(`${value}T12:00:00`);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : parsed.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
-}
+type Data = Readonly<{ data: SeguimientoData }>;
 
-function FunnelBar({
-  label,
-  people,
-  total,
-  emphasis,
-}: {
-  label: string;
-  people: number;
-  total: number;
-  emphasis?: boolean;
-}) {
-  const share = total > 0 ? (people / total) * 100 : 0;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className={emphasis ? "font-semibold text-ink" : "text-ink"}>{label}</span>
-        <span className="tabular-nums text-muted">
-          <span className="font-semibold text-ink">{fmt(people)}</span> · {fmtPct(Math.round(share * 10) / 10)}
-        </span>
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-canvas-subtle">
-        <div
-          className={emphasis ? "h-full rounded-full bg-positive" : "h-full rounded-full bg-interactive"}
-          style={{ width: `${share}%` }}
-        />
-      </div>
-    </div>
-  );
-}
+// ---------------------------------------------------------------------------
+// Fila 1 · KPIs
+// ---------------------------------------------------------------------------
 
-type EntitySortKey = "people" | "attendances" | "certified";
-
-export function RealFollowUpPanel({
+export function FollowUpKpis({
   data,
-  powerBiUrl = null,
-}: Readonly<{
-  data: SeguimientoData;
-  powerBiUrl?: string | null;
-}>) {
-  const { kpis, funnel } = data;
-  const [selectedMonth, setSelectedMonth] = useState<string>("all");
-  const [entityQuery, setEntityQuery] = useState<string>("");
-  const [entitySort, setEntitySort] = useState<EntitySortKey>("people");
-
-  const funnelTotal = funnel.one + funnel.two + funnel.threePlus;
-  const filteredMonthly = useMemo(
-    () =>
-      selectedMonth === "all"
-        ? data.monthly
-        : data.monthly.filter((m) => m.month === selectedMonth),
-    [data.monthly, selectedMonth]
+  showEntityCount = true,
+}: Readonly<{ data: SeguimientoData; showEntityCount?: boolean }>) {
+  const { kpis, funnel, opportunity } = data;
+  return (
+    <Card padding="none" className="overflow-hidden">
+      <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-4">
+        <div className="bg-surface p-5">
+          <Stat
+            label="Servidores formados"
+            value={fmt(kpis.people)}
+            hint={
+              <span className="tabular-nums">
+                {showEntityCount ? `${fmt(kpis.entities)} entidades · ` : null}
+                {fmt(kpis.sessions)} sesiones
+              </span>
+            }
+            icon={<UsersRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+          />
+        </div>
+        <div className="bg-surface p-5">
+          <Stat
+            label="Certificación"
+            value={fmtPct(kpis.certifiedRatePercent)}
+            hint={
+              <span className="tabular-nums">
+                {fmt(funnel.threePlus)} con {CERTIFICATION_SESSIONS}+ sesiones
+              </span>
+            }
+            tone="positive"
+            icon={<GraduationCap className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+          />
+        </div>
+        <div className="bg-surface p-5">
+          <Stat
+            label="Una sola sesión"
+            value={fmtPct(kpis.singleSessionRatePercent)}
+            hint={<span className="tabular-nums">{fmt(funnel.one)} servidores</span>}
+            tone="warning"
+            icon={<UserRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+          />
+        </div>
+        <div className="bg-surface p-5">
+          <Stat
+            label="A una sesión de certificar"
+            value={fmt(opportunity.oneSessionAway)}
+            hint={
+              <span className="tabular-nums">
+                +{fmt(opportunity.upliftPercent)} % de certificados posibles
+              </span>
+            }
+            tone="interactive"
+            icon={<Target className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+          />
+        </div>
+      </div>
+    </Card>
   );
+}
 
-  const chartData = filteredMonthly.map((m) => ({
+// ---------------------------------------------------------------------------
+// Fila 2 · Evolución mensual + oportunidad
+// ---------------------------------------------------------------------------
+
+export function MonthlyPeopleChart({ data }: Data) {
+  const chartData = data.monthly.map((m) => ({
     month: m.month.slice(0, 3),
     fullMonth: m.month,
     newPeople: m.newPeople,
     returning: Math.max(0, m.people - m.newPeople),
-    attendances: m.attendances,
-    sessions: m.sessions,
   }));
 
-  const filteredEntities = useMemo(() => {
-    const q = entityQuery.trim().toLowerCase();
-    const matched = q
-      ? data.entities.rows.filter((row) =>
-          row.entity.toLowerCase().includes(q)
-        )
-      : data.entities.rows;
-
-    return [...matched].sort((a, b) => {
-      if (entitySort === "attendances") return b.attendances - a.attendances;
-      if (entitySort === "certified") {
-        return b.certifiedRatePercent - a.certifiedRatePercent;
-      }
-      return b.people - a.people;
-    });
-  }, [data.entities.rows, entityQuery, entitySort]);
-
-  const filteredCohorts = useMemo(
-    () =>
-      selectedMonth === "all"
-        ? data.cohorts
-        : data.cohorts.filter((c) => c.month === selectedMonth),
-    [data.cohorts, selectedMonth]
+  return (
+    <Card className="min-w-0">
+      <SectionHeader title="Servidores por mes" />
+      <div className="mt-4 h-[300px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 8, right: 8, left: -8, bottom: 4 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+            <XAxis
+              dataKey="month"
+              tick={{ fontSize: 12, fill: CHART_COLORS.axis }}
+              axisLine={{ stroke: CHART_COLORS.grid }}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fontSize: 12, fill: CHART_COLORS.axis }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(v: number) => fmt(v)}
+            />
+            <Tooltip
+              cursor={{ fill: CHART_COLORS.grid, opacity: 0.4 }}
+              labelFormatter={(_, payload) => payload?.[0]?.payload?.fullMonth ?? ""}
+              formatter={(value: number, name: string) => [fmt(value), name]}
+              contentStyle={{
+                backgroundColor: CHART_COLORS.surface,
+                border: `1px solid ${CHART_COLORS.border}`,
+                borderRadius: 10,
+                fontSize: 12,
+                color: CHART_COLORS.ink,
+              }}
+            />
+            <Legend wrapperStyle={{ fontSize: 12, color: CHART_COLORS.ink }} iconType="circle" />
+            <Bar
+              dataKey="newPeople"
+              name={SERIES.newPeople.name}
+              stackId="people"
+              fill={SERIES.newPeople.color}
+              stroke={CHART_COLORS.surface}
+              strokeWidth={2}
+              maxBarSize={36}
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="returning"
+              name={SERIES.returning.name}
+              stackId="people"
+              fill={SERIES.returning.color}
+              stroke={CHART_COLORS.surface}
+              strokeWidth={2}
+              radius={[4, 4, 0, 0]}
+              maxBarSize={36}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
   );
+}
+
+/** Única tarjeta en rojo sólido de la vista: cierra la Z con la acción. */
+export function OpportunityCard({ data }: Data) {
+  const { opportunity, funnel } = data;
+  return (
+    <Card surface="primary" className="flex min-w-0 flex-1 flex-col justify-between gap-6 shadow-raised">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-on-color/85">
+          Oportunidad prioritaria
+        </p>
+        <p className="tabular-nums mt-3 font-display text-6xl font-black leading-none text-on-color">
+          {fmt(opportunity.oneSessionAway)}
+        </p>
+        <p className="mt-2 text-base font-semibold leading-snug text-on-color">
+          servidores a una sesión de certificarse
+        </p>
+        <p className="tabular-nums mt-4 text-sm leading-relaxed text-on-color/95">
+          Si completan la tercera, los certificados pasan de {fmt(funnel.threePlus)} a{" "}
+          {fmt(funnel.threePlus + opportunity.oneSessionAway)} (+{fmt(opportunity.upliftPercent)} %).
+        </p>
+      </div>
+      <p className="flex items-start gap-2 rounded-sm bg-on-color/15 p-3 text-sm leading-relaxed text-on-color">
+        <ArrowRight className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        Convocarlos primero y reforzar con práctica en ConfIA.
+      </p>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fila 3 · Retención por cohorte + certificación por entidad
+// ---------------------------------------------------------------------------
+
+export function CohortTable({ data }: Data) {
+  return (
+    <Card padding="none" className="min-w-0 overflow-hidden">
+      <div className="border-b border-line px-5 py-4">
+        <SectionHeader title="Retención por mes de ingreso" />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-line bg-surface-muted text-xs uppercase tracking-[0.08em] text-muted sm:tracking-[0.12em]">
+            <tr>
+              <th scope="col" className="px-2.5 py-3 sm:px-5 font-semibold">Ingreso</th>
+              <th scope="col" className="px-2.5 py-3 sm:px-5 text-right font-semibold">Nuevos</th>
+              <th scope="col" className="px-2.5 py-3 sm:px-5 text-right font-semibold">
+                <span className="sm:hidden">Vuelven</span>
+                <span className="hidden sm:inline">Volvieron</span>
+              </th>
+              <th scope="col" className="px-2.5 py-3 sm:px-5 text-right font-semibold">
+                <span className="sm:hidden">Certif.</span>
+                <span className="hidden sm:inline">Certificados</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {data.cohorts.map((row) => (
+              <tr key={row.month} className="hover:bg-surface-muted">
+                <td className="px-2.5 py-2.5 sm:px-5 font-medium text-ink">{row.month}</td>
+                <td className="tabular-nums px-2.5 py-2.5 sm:px-5 text-right text-muted">{fmt(row.newPeople)}</td>
+                <td className="tabular-nums px-2.5 py-2.5 sm:px-5 text-right">{fmtPct(row.returnRatePercent)}</td>
+                <td className="tabular-nums px-2.5 py-2.5 sm:px-5 text-right font-semibold text-interactive">
+                  {fmtPct(row.certifiedRatePercent)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-line px-2.5 py-3 sm:px-5 text-xs text-muted">
+        Los meses recientes aún tienen tiempo para completar sesiones.
+      </p>
+    </Card>
+  );
+}
+
+function RankingList({
+  title,
+  rows,
+  tone,
+}: Readonly<{
+  title: string;
+  rows: SeguimientoData["ranking"]["top"];
+  tone: "positive" | "critical";
+}>) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">{title}</h3>
+      <ol className="flex flex-col gap-3">
+        {rows.map((row) => (
+          <li key={row.entity} className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 leading-snug text-ink">{row.entity}</span>
+              <span
+                className={cn(
+                  "tabular-nums shrink-0 font-semibold",
+                  tone === "positive" ? "text-positive" : "text-critical"
+                )}
+              >
+                {fmtPct(row.certifiedRatePercent)}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas-subtle">
+              <div
+                className={cn(
+                  "h-full rounded-full",
+                  tone === "positive" ? "bg-positive" : "bg-critical"
+                )}
+                style={{ width: `${Math.max(row.certifiedRatePercent, 1.5)}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function EntityRanking({ data }: Data) {
+  const { ranking } = data;
+  return (
+    <Card className="flex min-w-0 flex-1 flex-col gap-5">
+      <SectionHeader title="Certificación por entidad" />
+      <div className="grid gap-6 sm:grid-cols-2">
+        <RankingList title="Mayor certificación" rows={ranking.top} tone="positive" />
+        <RankingList title="Menor certificación" rows={ranking.bottom} tone="critical" />
+      </div>
+      <p className="mt-auto text-xs text-muted">
+        {fmt(ranking.eligible)} entidades distritales con {MIN_PEOPLE_FOR_RANKING} o más servidores
+        formados.
+      </p>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fila 4 · Hallazgos
+// ---------------------------------------------------------------------------
+
+export function FollowUpFindings({
+  data,
+  showModality = true,
+  showEntityGap = true,
+}: Readonly<{ data: SeguimientoData; showModality?: boolean; showEntityGap?: boolean }>) {
+  const { findings, ranking } = data;
+  const best = showEntityGap ? ranking.top[0] : undefined;
+  const worst = showEntityGap ? ranking.bottom[0] : undefined;
+  const cells = [showModality, Boolean(best && worst), findings.satisfactionHighPercent !== null].filter(
+    Boolean
+  ).length;
+  if (cells === 0) return null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card padding="none" className="overflow-hidden">
-        <div className="border-b border-line px-5 py-4">
-          <SectionHeader
-            id="seguimiento-real-title"
-            eyebrow={`${formatDate(data.period.from)} – ${formatDate(data.period.to)} · Power BI del programa`}
-            title="Seguimiento real 2026 · Cuidadores de la Confianza"
-            description={
-              <>
-                Calculado en vivo sobre{" "}
-                <span className="tabular-nums">{fmt(kpis.attendances)}</span> asistencias
-                reales seudonimizadas: sin nombres, documentos, contactos ni datos
-                sensibles. No son prácticas de ConfIA.
-              </>
-            }
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                {powerBiUrl ? (
-                  <a
-                    href={powerBiUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-interactive/30 bg-interactive-soft px-3 text-xs font-semibold text-interactive transition-colors hover:bg-interactive hover:text-on-color"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    Abrir Power BI oficial
-                  </a>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-bg px-3 py-1 text-xs font-semibold text-positive">
-                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    Dataset Power BI seudonimizado (Ley 1581)
-                  </span>
-                )}
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas-subtle text-interactive">
-                  <Database className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                </span>
-              </div>
-            }
-          />
-        </div>
-
-        <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-4">
-          <div className="bg-surface p-5">
-            <Stat
-              label="Servidores formados"
-              value={fmt(kpis.people)}
-              hint={
-                <span className="tabular-nums">
-                  {fmt(kpis.sessions)} sesiones · {fmt(kpis.entities)} entidades
-                </span>
-              }
-              icon={<UsersRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
-            />
-          </div>
-          <div className="bg-surface p-5">
-            <Stat
-              label={`Listos para certificar (${CERTIFICATION_SESSIONS}+ sesiones)`}
-              value={fmtPct(kpis.certifiedRatePercent)}
-              hint={<span className="tabular-nums">{fmt(funnel.threePlus)} personas</span>}
-              tone="positive"
-              icon={<GraduationCap className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
-            />
-          </div>
-          <div className="bg-surface p-5">
-            <Stat
-              label="Asistieron una sola vez"
-              value={fmtPct(kpis.singleSessionRatePercent)}
-              hint={
-                <span className="tabular-nums">
-                  Promedio: {kpis.avgSessionsPerPerson.toLocaleString("es-CO")} asistencias por persona
-                </span>
-              }
-              tone="warning"
-              icon={<UserRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
-            />
-          </div>
-          <div className="bg-surface p-5">
-            <Stat
-              label="Satisfacción general"
-              value={
-                kpis.avgSatisfaction === null ? (
-                  "—"
-                ) : (
-                  <>
-                    {kpis.avgSatisfaction.toLocaleString("es-CO")}
-                    <span className="text-base font-normal text-muted"> / 5</span>
-                  </>
-                )
-              }
-              hint={
-                kpis.avgQuizPercent === null
-                  ? "Encuesta de cierre de sesión"
-                  : `Cuestionario: ${fmtPct(kpis.avgQuizPercent)} de aciertos`
-              }
-              icon={<Star className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
-            />
-          </div>
-        </div>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="min-w-0 lg:col-span-8">
-          <SectionHeader
-            title="Personas por mes"
-            description="Quienes llegan por primera vez frente a quienes vuelven."
-            actions={
-              <div className="w-44">
-                <label htmlFor="seguimiento-month-filter" className="sr-only">
-                  Filtrar por mes
-                </label>
-                <select
-                  id="seguimiento-month-filter"
-                  value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                  className={controlClasses}
-                >
-                  <option value="all">Todos los meses</option>
-                  {data.monthly.map((m) => (
-                    <option key={m.month} value={m.month}>
-                      {m.month}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            }
-          />
-          <div className="mt-4 h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -8, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: CHART_COLORS.axis }}
-                  axisLine={{ stroke: CHART_COLORS.grid }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 12, fill: CHART_COLORS.axis }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v: number) => fmt(v)}
-                />
-                <Tooltip
-                  cursor={{ fill: CHART_COLORS.grid, opacity: 0.4 }}
-                  labelFormatter={(_, payload) => payload?.[0]?.payload?.fullMonth ?? ""}
-                  formatter={(value: number, name: string) => [fmt(value), name]}
-                  contentStyle={{
-                    backgroundColor: CHART_COLORS.surface,
-                    border: `1px solid ${CHART_COLORS.border}`,
-                    borderRadius: 10,
-                    fontSize: 12,
-                    color: CHART_COLORS.ink,
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12, color: CHART_COLORS.ink }} iconType="circle" />
-                <Bar
-                  dataKey="newPeople"
-                  name={SERIES.newPeople.name}
-                  stackId="people"
-                  fill={SERIES.newPeople.color}
-                  stroke={CHART_COLORS.surface}
-                  strokeWidth={2}
-                  maxBarSize={36}
-                />
-                <Bar
-                  dataKey="returning"
-                  name={SERIES.returning.name}
-                  stackId="people"
-                  fill={SERIES.returning.color}
-                  stroke={CHART_COLORS.surface}
-                  strokeWidth={2}
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={36}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        <Card className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-          <SectionHeader
-            title="Camino a la certificación"
-            description="Sesiones distintas a las que asistió cada persona."
-          />
-          <FunnelBar label="1 sesión" people={funnel.one} total={funnelTotal} />
-          <FunnelBar label="2 sesiones (a una de certificar)" people={funnel.two} total={funnelTotal} />
-          <FunnelBar
-            label={`${CERTIFICATION_SESSIONS} o más sesiones`}
-            people={funnel.threePlus}
-            total={funnelTotal}
-            emphasis
-          />
-          <p className="mt-auto rounded-sm bg-canvas-subtle p-3 text-xs leading-relaxed text-muted">
-            <span className="tabular-nums font-semibold text-ink">{fmt(funnel.two)}</span>{" "}
-            personas están a una sola sesión de certificarse: el grupo con mayor retorno
-            esperado para un recordatorio o una micro-práctica en ConfIA.
-          </p>
-        </Card>
+    <Card padding="none" className="overflow-hidden">
+      <div className="border-b border-line px-5 py-4">
+        <SectionHeader title="Hallazgos" />
       </div>
+      <div
+        className={cn(
+          "grid gap-px bg-line",
+          cells === 3 ? "lg:grid-cols-3" : cells === 2 ? "lg:grid-cols-2" : ""
+        )}
+      >
+        {showModality ? (
+          <div className="flex flex-col gap-3 bg-surface p-5">
+            <p className="text-sm font-semibold text-ink">Vuelven según cómo empezaron</p>
+            <ul className="flex flex-col gap-2.5">
+              {findings.modalityReturn.map((row) => (
+                <li key={row.modality} className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-muted">{row.modality}</span>
+                    <span className="tabular-nums font-semibold text-ink">
+                      {fmtPct(row.returnRatePercent)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas-subtle">
+                    <div
+                      className="h-full rounded-full bg-interactive"
+                      style={{ width: `${row.returnRatePercent}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card padding="none" className="min-w-0 overflow-hidden lg:col-span-5">
-          <div className="border-b border-line px-5 py-4">
-            <SectionHeader
-              title="Cohortes por mes de ingreso"
-              description="De quienes llegaron ese mes, cuántos volvieron y cuántos se certificaron."
-            />
+        {best && worst ? (
+          <div className="flex flex-col gap-2 bg-surface p-5">
+            <p className="text-sm font-semibold text-ink">Brecha entre entidades</p>
+            <p className="tabular-nums font-display text-3xl font-black leading-none text-ink">
+              {fmtPct(best.certifiedRatePercent)}
+              <span className="mx-2 text-lg font-medium text-muted">vs.</span>
+              {fmtPct(worst.certifiedRatePercent)}
+            </p>
+            <p className="text-sm leading-relaxed text-muted">
+              La certificación depende más de cómo convoca cada entidad que del contenido.
+            </p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] border-collapse text-left text-sm">
-              <thead className="border-b border-line bg-surface-muted text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th scope="col" className="px-5 py-3 font-semibold">Mes</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Nuevos</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Volvieron</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Certificados</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredCohorts.map((row) => (
-                  <tr key={row.month} className="hover:bg-surface-muted">
-                    <td className="px-5 py-3 font-medium text-ink">{row.month}</td>
-                    <td className="tabular-nums px-5 py-3 text-right text-muted">{fmt(row.newPeople)}</td>
-                    <td className="tabular-nums px-5 py-3 text-right">{fmtPct(row.returnRatePercent)}</td>
-                    <td className="tabular-nums px-5 py-3 text-right font-semibold text-interactive">
-                      {fmtPct(row.certifiedRatePercent)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="border-t border-line px-5 py-3 text-xs text-muted">
-            Las cohortes recientes tienen menos tiempo para volver. Se omiten cohortes con
-            menos de {MIN_PEOPLE_PER_COHORT} personas.
-          </p>
-        </Card>
+        ) : null}
 
-        <Card padding="none" className="min-w-0 overflow-hidden lg:col-span-7">
-          <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
-            <SectionHeader
-              title="Certificación por entidad"
-              description="Entidades con más servidores formados en 2026."
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-44">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
-                  strokeWidth={1.6}
-                  aria-hidden="true"
-                />
-                <label htmlFor="seguimiento-entity-search" className="sr-only">
-                  Buscar entidad
-                </label>
-                <input
-                  id="seguimiento-entity-search"
-                  type="search"
-                  value={entityQuery}
-                  onChange={(event) => setEntityQuery(event.target.value)}
-                  placeholder="Buscar entidad…"
-                  className={`${controlClasses} pl-8`}
-                />
-              </div>
-              <div className="w-40">
-                <label htmlFor="seguimiento-entity-sort" className="sr-only">
-                  Ordenar entidades
-                </label>
-                <select
-                  id="seguimiento-entity-sort"
-                  value={entitySort}
-                  onChange={(event) =>
-                    setEntitySort(event.target.value as EntitySortKey)
-                  }
-                  className={controlClasses}
-                >
-                  <option value="people">Más personas</option>
-                  <option value="attendances">Más asistencias</option>
-                  <option value="certified">Mayor % certif.</option>
-                </select>
-              </div>
-            </div>
+        {findings.satisfactionHighPercent !== null ? (
+          <div className="flex flex-col gap-2 bg-surface p-5">
+            <p className="text-sm font-semibold text-ink">Satisfacción en 4–5</p>
+            <p className="tabular-nums font-display text-3xl font-black leading-none text-ink">
+              {fmtPct(findings.satisfactionHighPercent)}
+            </p>
+            <p className="text-sm leading-relaxed text-muted">
+              La encuesta está en el techo: no distingue una buena atención de una mala. ConfIA
+              mide las competencias directamente.
+            </p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] border-collapse text-left text-sm">
-              <thead className="border-b border-line bg-surface-muted text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th scope="col" className="px-5 py-3 font-semibold">Entidad</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Personas</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Asistencias</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Certificados</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredEntities.map((row) => (
-                  <tr key={row.entity} className="hover:bg-surface-muted">
-                    <td className="px-5 py-3 font-medium text-ink">{row.entity}</td>
-                    <td className="tabular-nums px-5 py-3 text-right text-muted">{fmt(row.people)}</td>
-                    <td className="tabular-nums px-5 py-3 text-right text-muted">{fmt(row.attendances)}</td>
-                    <td className="tabular-nums px-5 py-3 text-right font-semibold text-interactive">
-                      {fmtPct(row.certifiedRatePercent)}
-                    </td>
-                  </tr>
-                ))}
-                {filteredEntities.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-5 py-6 text-center text-sm text-muted">
-                      Ninguna entidad coincide con “{entityQuery}”.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-          <p className="border-t border-line px-5 py-3 text-xs text-muted">
-            {data.entities.notShown > 0
-              ? `${fmt(data.entities.notShown)} entidades más no caben en la tabla. `
-              : null}
-            {data.entities.suppressed > 0
-              ? `${fmt(data.entities.suppressed)} entidades con menos de ${MIN_PEOPLE_PER_ENTITY} personas no se muestran por privacidad (Ley 1581 de 2012). `
-              : null}
-            Una persona cuenta en cada entidad por la que asistió.
-          </p>
-        </Card>
+        ) : null}
       </div>
-    </div>
+    </Card>
   );
 }

@@ -8,7 +8,15 @@ import {
   type LeaderboardSessionRow,
 } from "@/lib/leaderboard";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
-import { CERTIFICATION_SESSIONS, type SeguimientoInput } from "@/lib/seguimiento";
+import { ALERT_THRESHOLD } from "@/lib/scoring";
+import { ACTIVITY_DAYS, type UsageFilters, type UsageInput, type UsageOption } from "@/lib/uso";
+import {
+  CERTIFICATION_SESSIONS,
+  MIN_PEOPLE_PER_ENTITY,
+  type SeguimientoFilterOptions,
+  type SeguimientoFilters,
+  type SeguimientoInput,
+} from "@/lib/seguimiento";
 import type {
   CoachFeedback,
   CompetencyScores,
@@ -196,7 +204,30 @@ interface DashboardSessionRow {
  * Lee entidades y sesiones para `buildDashboardResponse`. La agregación se hace en
  * TypeScript para compartir exactamente la misma lógica con el modo mock.
  */
-export async function loadDashboardInputFromDatabase(now = new Date()): Promise<DashboardInput> {
+export interface DashboardLoadOptions {
+  /**
+   * Solo prácticas reales: excluye la semilla (`seed:%`), la cohorte sintética
+   * (`cohort:%`) y las sesiones de las cuentas demo (por `document_hash`).
+   */
+  realOnly?: boolean;
+  demoDocumentHashes?: readonly string[];
+}
+
+export async function loadDashboardInputFromDatabase(
+  now = new Date(),
+  options: DashboardLoadOptions = {}
+): Promise<DashboardInput> {
+  const realOnlyClause = options.realOnly
+    ? `WHERE p.id::text NOT LIKE '33333333-3333-4333-8333-%'
+          AND COALESCE(p.participant_key, '') NOT LIKE 'seed:%'
+          AND COALESCE(p.participant_key, '') NOT LIKE 'cohort:%'
+          AND (p.user_id IS NULL OR p.user_id NOT IN (
+                SELECT id FROM users WHERE document_hash = ANY($2::text[])))`
+    : "";
+  const params: unknown[] = options.realOnly
+    ? [DASHBOARD_SESSION_LIMIT, [...(options.demoDocumentHashes ?? [])]]
+    : [DASHBOARD_SESSION_LIMIT];
+
   const [entityRows, sessionRows] = await Promise.all([
     query<{ id: string; slug: string; name: string }>(
       `SELECT id, slug, name FROM entities ORDER BY created_at, name`
@@ -218,9 +249,10 @@ export async function loadDashboardInputFromDatabase(now = new Date()): Promise<
               p.created_at
          FROM practice_sessions p
          JOIN scenarios s ON s.id = p.scenario_id
+        ${realOnlyClause}
         ORDER BY p.created_at DESC
         LIMIT $1`,
-      [DASHBOARD_SESSION_LIMIT]
+      params
     ),
   ]);
 
@@ -499,85 +531,174 @@ export async function loadRoadmapProgressFromDatabase(params: {
 // Seguimiento real 2026 (Power BI, seudonimizado): agregados para /impacto
 // ---------------------------------------------------------------------------
 
+const SEGUIMIENTO_TABLE = "seguimiento_2026_asistencias";
+
+/**
+ * Valores disponibles para los filtros de /impacto. Las entidades con menos de
+ * MIN_PEOPLE_PER_ENTITY personas no se ofrecen (Ley 1581): filtrar por ellas
+ * describiría a personas concretas.
+ */
+export async function loadSeguimientoFilterOptions(): Promise<SeguimientoFilterOptions | null> {
+  const [exists] = await query<{ ok: boolean }>(
+    `SELECT to_regclass('public.${SEGUIMIENTO_TABLE}') IS NOT NULL AS ok`
+  );
+  if (!exists?.ok) return null;
+
+  const [entities, months, modalities] = await Promise.all([
+    query<{ entity: string }>(
+      `SELECT entidad AS entity
+         FROM ${SEGUIMIENTO_TABLE}
+        GROUP BY entidad
+       HAVING COUNT(DISTINCT persona_id) >= $1
+        ORDER BY entidad`,
+      [MIN_PEOPLE_PER_ENTITY]
+    ),
+    query<{ month: number }>(
+      `SELECT DISTINCT EXTRACT(MONTH FROM fecha)::int AS month FROM ${SEGUIMIENTO_TABLE} ORDER BY 1`
+    ),
+    query<{ modality: string }>(
+      `SELECT DISTINCT modalidad AS modality FROM ${SEGUIMIENTO_TABLE}
+        WHERE modalidad IS NOT NULL ORDER BY 1`
+    ),
+  ]);
+
+  return {
+    entities: entities.map((r) => r.entity),
+    months: months.map((r) => r.month),
+    modalities: modalities.map((r) => r.modality),
+  };
+}
+
 /**
  * Agrega `seguimiento_2026_asistencias` en la base. Devuelve `null` si la tabla
  * no existe (base local sin la carga). Ningún `persona_id` sale de esta función:
  * las consultas solo devuelven conteos y promedios.
+ *
+ * Los filtros seleccionan personas, no asistencias, para que la certificación
+ * siga midiendo a cada persona completa: quienes asistieron por la entidad,
+ * quienes ingresaron en el mes y quienes empezaron en la modalidad elegida.
  */
-export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInput | null> {
+export async function loadSeguimientoInputFromDatabase(
+  filters: SeguimientoFilters = {}
+): Promise<SeguimientoInput | null> {
   const [exists] = await query<{ ok: boolean }>(
-    "SELECT to_regclass('public.seguimiento_2026_asistencias') IS NOT NULL AS ok"
+    `SELECT to_regclass('public.${SEGUIMIENTO_TABLE}') IS NOT NULL AS ok`
   );
   if (!exists?.ok) return null;
 
-  // Sesiones distintas por persona y mes de su primera asistencia.
-  const perPerson = `
-    SELECT persona_id,
-           COUNT(DISTINCT sesion)::int AS n_sessions,
-           EXTRACT(MONTH FROM MIN(fecha))::int AS first_month
-    FROM seguimiento_2026_asistencias
-    GROUP BY persona_id`;
+  const params = [filters.entity ?? null, filters.month ?? null, filters.modality ?? null];
 
-  const [totalsRows, sessionsRows, monthlyRows, cohortRows, entityRows] = await Promise.all([
-    query<{
-      attendances: number;
-      people: number;
-      sessions: number;
-      entities: number;
-      first_date: string;
-      last_date: string;
-      avg_sat: string | null;
-      avg_quiz: string | null;
-    }>(`
-      SELECT COUNT(*)::int AS attendances,
-             COUNT(DISTINCT persona_id)::int AS people,
-             COUNT(DISTINCT sesion)::int AS sessions,
-             COUNT(DISTINCT entidad)::int AS entities,
-             to_char(MIN(fecha), 'YYYY-MM-DD') AS first_date,
-             to_char(MAX(fecha), 'YYYY-MM-DD') AS last_date,
-             AVG(sat_general) AS avg_sat,
-             AVG(quiz_pct_aciertos) AS avg_quiz
-      FROM seguimiento_2026_asistencias`),
-    query<{ sessions: number; people: number }>(`
-      SELECT n_sessions AS sessions, COUNT(*)::int AS people
-      FROM (${perPerson}) p
-      GROUP BY n_sessions`),
-    query<{ month: number; attendances: number; people: number; new_people: number; sessions: number }>(`
-      WITH firsts AS (${perPerson})
-      SELECT EXTRACT(MONTH FROM a.fecha)::int AS month,
-             COUNT(*)::int AS attendances,
-             COUNT(DISTINCT a.persona_id)::int AS people,
-             COUNT(DISTINCT a.persona_id) FILTER (
-               WHERE f.first_month = EXTRACT(MONTH FROM a.fecha)
-             )::int AS new_people,
-             COUNT(DISTINCT a.sesion)::int AS sessions
-      FROM seguimiento_2026_asistencias a
-      JOIN firsts f USING (persona_id)
-      GROUP BY 1`),
-    query<{ month: number; new_people: number; returned: number; certified: number }>(`
-      SELECT first_month AS month,
-             COUNT(*)::int AS new_people,
-             COUNT(*) FILTER (WHERE n_sessions >= 2)::int AS returned,
-             COUNT(*) FILTER (WHERE n_sessions >= ${CERTIFICATION_SESSIONS})::int AS certified
-      FROM (${perPerson}) p
-      GROUP BY first_month`),
-    // Certificación por entidad: personas que asistieron por esa entidad y
-    // que en total (en cualquier entidad) suman 3+ sesiones distintas.
-    query<{ entity: string; people: number; certified: number; attendances: number }>(`
-      WITH p AS (${perPerson})
-      SELECT a.entidad AS entity,
-             COUNT(DISTINCT a.persona_id)::int AS people,
-             COUNT(DISTINCT a.persona_id) FILTER (
-               WHERE p.n_sessions >= ${CERTIFICATION_SESSIONS}
-             )::int AS certified,
-             COUNT(*)::int AS attendances
-      FROM seguimiento_2026_asistencias a
-      JOIN p USING (persona_id)
-      GROUP BY a.entidad`),
-  ]);
+  // `a`: asistencias de las personas seleccionadas. `p`: por persona.
+  const base = `
+    WITH firsts AS (
+      SELECT DISTINCT ON (persona_id) persona_id, fecha AS first_date, modalidad AS first_modality
+        FROM ${SEGUIMIENTO_TABLE}
+       ORDER BY persona_id, fecha, id
+    ), people AS (
+      SELECT f.persona_id, f.first_modality
+        FROM firsts f
+       WHERE ($2::int IS NULL OR EXTRACT(MONTH FROM f.first_date) = $2::int)
+         AND ($3::text IS NULL OR f.first_modality = $3::text)
+         AND ($1::text IS NULL OR EXISTS (
+               SELECT 1 FROM ${SEGUIMIENTO_TABLE} x
+                WHERE x.persona_id = f.persona_id AND x.entidad = $1::text))
+    ), a AS (
+      SELECT s.* FROM ${SEGUIMIENTO_TABLE} s JOIN people USING (persona_id)
+    ), p AS (
+      SELECT persona_id,
+             COUNT(DISTINCT sesion)::int AS n_sessions,
+             EXTRACT(MONTH FROM MIN(fecha))::int AS first_month
+        FROM a
+       GROUP BY persona_id
+    )`;
+
+  const [totalsRows, sessionsRows, monthlyRows, cohortRows, entityRows, modalityRows, satisfactionRows] =
+    await Promise.all([
+      query<{
+        attendances: number;
+        people: number;
+        sessions: number;
+        entities: number;
+        first_date: string | null;
+        last_date: string | null;
+        avg_sat: string | null;
+        avg_quiz: string | null;
+      }>(
+        `${base}
+         SELECT COUNT(*)::int AS attendances,
+                COUNT(DISTINCT persona_id)::int AS people,
+                COUNT(DISTINCT sesion)::int AS sessions,
+                COUNT(DISTINCT entidad)::int AS entities,
+                to_char(MIN(fecha), 'YYYY-MM-DD') AS first_date,
+                to_char(MAX(fecha), 'YYYY-MM-DD') AS last_date,
+                AVG(sat_general) AS avg_sat,
+                AVG(quiz_pct_aciertos) AS avg_quiz
+           FROM a`,
+        params
+      ),
+      query<{ sessions: number; people: number }>(
+        `${base}
+         SELECT n_sessions AS sessions, COUNT(*)::int AS people FROM p GROUP BY n_sessions`,
+        params
+      ),
+      query<{ month: number; attendances: number; people: number; new_people: number; sessions: number }>(
+        `${base}
+         SELECT EXTRACT(MONTH FROM a.fecha)::int AS month,
+                COUNT(*)::int AS attendances,
+                COUNT(DISTINCT a.persona_id)::int AS people,
+                COUNT(DISTINCT a.persona_id) FILTER (
+                  WHERE p.first_month = EXTRACT(MONTH FROM a.fecha)
+                )::int AS new_people,
+                COUNT(DISTINCT a.sesion)::int AS sessions
+           FROM a JOIN p USING (persona_id)
+          GROUP BY 1`,
+        params
+      ),
+      query<{ month: number; new_people: number; returned: number; certified: number }>(
+        `${base}
+         SELECT first_month AS month,
+                COUNT(*)::int AS new_people,
+                COUNT(*) FILTER (WHERE n_sessions >= 2)::int AS returned,
+                COUNT(*) FILTER (WHERE n_sessions >= ${CERTIFICATION_SESSIONS})::int AS certified
+           FROM p
+          GROUP BY first_month`,
+        params
+      ),
+      // Certificación por entidad: personas que asistieron por esa entidad y
+      // que en total (en cualquier entidad) suman 3+ sesiones distintas.
+      query<{ entity: string; people: number; certified: number; attendances: number }>(
+        `${base}
+         SELECT a.entidad AS entity,
+                COUNT(DISTINCT a.persona_id)::int AS people,
+                COUNT(DISTINCT a.persona_id) FILTER (
+                  WHERE p.n_sessions >= ${CERTIFICATION_SESSIONS}
+                )::int AS certified,
+                COUNT(*)::int AS attendances
+           FROM a JOIN p USING (persona_id)
+          GROUP BY a.entidad`,
+        params
+      ),
+      // Retorno según la modalidad de la primera asistencia de cada persona.
+      query<{ modality: string; people: number; returned: number }>(
+        `${base}
+         SELECT COALESCE(people.first_modality, 'Sin dato') AS modality,
+                COUNT(*)::int AS people,
+                COUNT(*) FILTER (WHERE p.n_sessions >= 2)::int AS returned
+           FROM people JOIN p USING (persona_id)
+          GROUP BY 1`,
+        params
+      ),
+      query<{ answered: number; high: number }>(
+        `${base}
+         SELECT COUNT(sat_general)::int AS answered,
+                COUNT(*) FILTER (WHERE sat_general >= 4)::int AS high
+           FROM a`,
+        params
+      ),
+    ]);
 
   const t = totalsRows[0];
-  if (!t || t.attendances === 0) return null;
+  if (!t || t.attendances === 0 || !t.first_date || !t.last_date) return null;
 
   return {
     totals: {
@@ -605,6 +726,8 @@ export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInp
       certified: r.certified,
     })),
     entities: entityRows,
+    firstModality: modalityRows,
+    satisfaction: satisfactionRows[0],
   };
 }
 
@@ -709,4 +832,166 @@ export async function loadLeaderboardFromDatabase(params: {
     computeStreakDays: (days) => computeStreakDays(days, now),
     now,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Uso de ConfIA (prácticas reales): agregados para /impacto
+// ---------------------------------------------------------------------------
+
+/**
+ * Prácticas reales: sin semilla, sin cohorte sintética y sin cuentas demo
+ * (`$1` = hashes de documento de las cuentas demo). Mismo criterio que
+ * `loadDashboardInputFromDatabase({ realOnly: true })`.
+ */
+const REAL_PRACTICES_WHERE = `
+     WHERE p.id::text NOT LIKE '33333333-3333-4333-8333-%'
+       AND COALESCE(p.participant_key, '') NOT LIKE 'seed:%'
+       AND COALESCE(p.participant_key, '') NOT LIKE 'cohort:%'
+       AND (p.user_id IS NULL OR p.user_id NOT IN (
+             SELECT id FROM users WHERE document_hash = ANY($1::text[])))`;
+
+/**
+ * Parámetros: $1 hashes demo · $2 hoy (YYYY-MM-DD, Bogotá) · $3 entidad ·
+ * $4 escenario · $5 días del periodo (NULL = todo).
+ */
+const REAL_PRACTICES_CTE = `
+  WITH real AS (
+    SELECT p.*,
+           COALESCE(p.user_id::text, p.participant_key, p.id::text) AS server_key,
+           (p.created_at AT TIME ZONE '${PROGRAM_TIME_ZONE}')::date AS local_day,
+           (p.score_empathy + p.score_clarity + p.score_deescalation + p.score_resolution) / 4.0 AS overall
+      FROM practice_sessions p
+    ${REAL_PRACTICES_WHERE}
+       AND ($3::uuid IS NULL OR p.entity_id = $3::uuid)
+       AND ($4::uuid IS NULL OR p.scenario_id = $4::uuid)
+       AND ($5::int IS NULL
+            OR (p.created_at AT TIME ZONE '${PROGRAM_TIME_ZONE}')::date > $2::date - $5::int)
+  )`;
+
+/** Entidades y escenarios con prácticas reales: opciones de los filtros de uso. */
+export async function loadUsageFilterOptions(
+  demoDocumentHashes: readonly string[]
+): Promise<{ entities: UsageOption[]; scenarios: UsageOption[] }> {
+  const params = [[...demoDocumentHashes]];
+  const [entities, scenarios] = await Promise.all([
+    query<UsageOption>(
+      `SELECT DISTINCT e.id::text AS value, e.name AS label
+         FROM practice_sessions p JOIN entities e ON e.id = p.entity_id
+       ${REAL_PRACTICES_WHERE}
+        ORDER BY label`,
+      params
+    ),
+    query<UsageOption>(
+      `SELECT DISTINCT s.id::text AS value, s.title AS label
+         FROM practice_sessions p JOIN scenarios s ON s.id = p.scenario_id
+       ${REAL_PRACTICES_WHERE}
+        ORDER BY label`,
+      params
+    ),
+  ]);
+  return { entities, scenarios };
+}
+
+export async function loadUsageInputFromDatabase(
+  demoDocumentHashes: readonly string[],
+  today: string,
+  filters: UsageFilters = {}
+): Promise<UsageInput> {
+  const params = [
+    [...demoDocumentHashes],
+    today,
+    filters.entityId ?? null,
+    filters.scenarioId ?? null,
+    filters.days ?? null,
+  ];
+
+  const [totalsRows, dayRows, entityRows, scenarioRows] = await Promise.all([
+    query<{
+      practices: number;
+      servers: number;
+      active7d: number;
+      returning: number;
+      habitual: number;
+      first_at: Date | null;
+      last_at: Date | null;
+      avg_empathy: string | null;
+      avg_clarity: string | null;
+      avg_deescalation: string | null;
+      avg_resolution: string | null;
+      alerts: number;
+    }>(
+      `${REAL_PRACTICES_CTE}, per_server AS (
+         SELECT server_key, COUNT(*)::int AS n FROM real GROUP BY server_key
+       )
+       SELECT (SELECT COUNT(*)::int FROM real) AS practices,
+              (SELECT COUNT(*)::int FROM per_server) AS servers,
+              (SELECT COUNT(DISTINCT server_key)::int FROM real
+                WHERE local_day > $2::date - 7) AS active7d,
+              (SELECT COUNT(*)::int FROM per_server WHERE n >= 2) AS returning,
+              (SELECT COUNT(*)::int FROM per_server WHERE n >= 3) AS habitual,
+              (SELECT MIN(created_at) FROM real) AS first_at,
+              (SELECT MAX(created_at) FROM real) AS last_at,
+              (SELECT AVG(score_empathy) FROM real) AS avg_empathy,
+              (SELECT AVG(score_clarity) FROM real) AS avg_clarity,
+              (SELECT AVG(score_deescalation) FROM real) AS avg_deescalation,
+              (SELECT AVG(score_resolution) FROM real) AS avg_resolution,
+              (SELECT COUNT(*)::int FROM real
+                WHERE flag_defensive_prob >= ${ALERT_THRESHOLD}
+                   OR flag_no_route_prob >= ${ALERT_THRESHOLD}) AS alerts`,
+      params
+    ),
+    query<{ day: string; practices: number; servers: number }>(
+      `${REAL_PRACTICES_CTE}
+       SELECT to_char(local_day, 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS practices,
+              COUNT(DISTINCT server_key)::int AS servers
+         FROM real
+        WHERE local_day > $2::date - ${ACTIVITY_DAYS}
+        GROUP BY local_day`,
+      params
+    ),
+    query<{ entity: string; practices: number; servers: number; avg_score: string | null }>(
+      `${REAL_PRACTICES_CTE}
+       SELECT e.name AS entity,
+              COUNT(*)::int AS practices,
+              COUNT(DISTINCT real.server_key)::int AS servers,
+              AVG(real.overall) AS avg_score
+         FROM real JOIN entities e ON e.id = real.entity_id
+        GROUP BY e.name`,
+      params
+    ),
+    query<{ title: string; practices: number; servers: number; avg_score: string | null }>(
+      `${REAL_PRACTICES_CTE}
+       SELECT s.title,
+              COUNT(*)::int AS practices,
+              COUNT(DISTINCT real.server_key)::int AS servers,
+              AVG(real.overall) AS avg_score
+         FROM real JOIN scenarios s ON s.id = real.scenario_id
+        GROUP BY s.id, s.title`,
+      params
+    ),
+  ]);
+
+  const t = totalsRows[0];
+  const num = (value: string | null | undefined) => (value == null ? null : Number(value));
+
+  return {
+    totals: {
+      practices: t?.practices ?? 0,
+      servers: t?.servers ?? 0,
+      active7d: t?.active7d ?? 0,
+      returning: t?.returning ?? 0,
+      habitual: t?.habitual ?? 0,
+      firstAt: t?.first_at ? toIso(t.first_at) : null,
+      lastAt: t?.last_at ? toIso(t.last_at) : null,
+      avgEmpathy: num(t?.avg_empathy),
+      avgClarity: num(t?.avg_clarity),
+      avgDeescalation: num(t?.avg_deescalation),
+      avgResolution: num(t?.avg_resolution),
+      alerts: t?.alerts ?? 0,
+    },
+    days: dayRows,
+    entities: entityRows.map((r) => ({ ...r, avgScore: num(r.avg_score) })),
+    scenarios: scenarioRows.map((r) => ({ ...r, avgScore: num(r.avg_score) })),
+  };
 }
