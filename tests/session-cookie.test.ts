@@ -125,9 +125,11 @@ describe("cookie de sesión (S2)", () => {
   });
 
   it("marca Secure cuando NODE_ENV es production", () => {
+    // `node_modules/.bin/tsx` no es ejecutable en Windows (es un shim POSIX):
+    // se invoca el CLI real con el propio node, igual en Linux y en Windows.
     const output = execFileSync(
-      "node_modules/.bin/tsx",
-      ["tests/fixtures/production-secure-probe.ts"],
+      process.execPath,
+      ["node_modules/tsx/dist/cli.mjs", "tests/fixtures/production-secure-probe.ts"],
       { env: { ...process.env, NODE_ENV: "production" }, encoding: "utf8" }
     );
 

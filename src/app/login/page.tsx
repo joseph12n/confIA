@@ -1,38 +1,78 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { readApiError } from "@/components/auth/use-session";
+import { isUserRole, resolvePostLoginPath } from "@/lib/auth/roles";
 
 const DOCUMENT_PATTERN = /^\d{6,10}$/;
+
+interface DemoAccountOption {
+  role: string;
+  label: string;
+  document: string;
+}
+
+interface DemoAccess {
+  password: string;
+  accounts: DemoAccountOption[];
+}
+
+function isDemoAccess(value: unknown): value is DemoAccess {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.password === "string" &&
+    Array.isArray(candidate.accounts) &&
+    candidate.accounts.every((account) => {
+      if (typeof account !== "object" || account === null) {
+        return false;
+      }
+      const option = account as Record<string, unknown>;
+      return (
+        typeof option.role === "string" &&
+        typeof option.label === "string" &&
+        typeof option.document === "string"
+      );
+    })
+  );
+}
 
 export default function LoginPage() {
   const [document, setDocument] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [demoAccess, setDemoAccess] = useState<DemoAccess | null>(null);
+  const [demoLoadingRole, setDemoLoadingRole] = useState<string | null>(null);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Acceso rápido solo si el servidor lo habilita (DEMO_ACCOUNTS=1, fuera de
+  // producción). Las credenciales se piden al backend en runtime: nunca están
+  // escritas en el bundle.
+  useEffect(() => {
+    let isActive = true;
 
-    if (isSubmitting) {
-      return;
-    }
+    fetch("/api/auth/demo-accounts", { cache: "no-store" })
+      .then(async (response) => (response.ok ? await response.json() : null))
+      .then((payload: unknown) => {
+        if (isActive && isDemoAccess(payload) && payload.accounts.length > 0) {
+          setDemoAccess(payload);
+        }
+      })
+      .catch(() => undefined);
 
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  async function authenticate(
+    normalizedDocument: string,
+    passwordValue: string
+  ): Promise<void> {
     setErrorMessage(null);
-
-    const normalizedDocument = document.trim();
-
-    if (!DOCUMENT_PATTERN.test(normalizedDocument)) {
-      setErrorMessage("El documento debe tener entre 6 y 10 dígitos.");
-      return;
-    }
-
-    if (password.length === 0) {
-      setErrorMessage("Ingresa tu contraseña.");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -42,12 +82,21 @@ export default function LoginPage() {
         cache: "no-store",
         body: JSON.stringify({
           document: normalizedDocument,
-          password,
+          password: passwordValue,
         }),
       });
 
       if (response.ok) {
-        window.location.assign("/");
+        const payload = (await response.json().catch(() => null)) as {
+          role?: unknown;
+        } | null;
+        const role = isUserRole(payload?.role) ? payload.role : "server";
+        const requestedNext = new URLSearchParams(window.location.search).get(
+          "next"
+        );
+        // Cada rol aterriza en su vista; `?next=` solo se respeta si el rol
+        // puede ver esa ruta (ver src/lib/auth/roles.ts).
+        window.location.assign(resolvePostLoginPath(role, requestedNext));
         return;
       }
 
@@ -61,7 +110,41 @@ export default function LoginPage() {
       );
     } finally {
       setIsSubmitting(false);
+      setDemoLoadingRole(null);
     }
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
+
+    const normalizedDocument = document.trim();
+
+    if (!DOCUMENT_PATTERN.test(normalizedDocument)) {
+      setErrorMessage("El documento debe tener entre 6 y 10 dígitos.");
+      return;
+    }
+
+    if (password.length === 0) {
+      setErrorMessage("Ingresa tu contraseña.");
+      return;
+    }
+
+    await authenticate(normalizedDocument, password);
+  }
+
+  async function handleDemoClick(account: DemoAccountOption) {
+    if (isSubmitting || !demoAccess) {
+      return;
+    }
+
+    setDocument(account.document);
+    setPassword(demoAccess.password);
+    setDemoLoadingRole(account.role);
+    await authenticate(account.document, demoAccess.password);
   }
 
   return (
@@ -79,7 +162,18 @@ export default function LoginPage() {
           internamente.
         </p>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+        {/*
+          `method="post"`: si el formulario se envía antes de que React hidrate,
+          el navegador hace un POST nativo y nunca deja documento/contraseña en
+          la URL (un GET nativo los expondría en el historial y en los logs).
+        */}
+        <form
+          onSubmit={handleSubmit}
+          method="post"
+          action="/login"
+          noValidate
+          className="mt-5 space-y-4"
+        >
           <div>
             <label
               htmlFor="login-document"
@@ -140,13 +234,66 @@ export default function LoginPage() {
             disabled={isSubmitting}
             className="flex w-full items-center justify-center gap-2 rounded-md bg-[#1E3A8A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting && (
+            {isSubmitting && demoLoadingRole === null && (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             )}
-            {isSubmitting ? "Verificando..." : "Ingresar"}
+            {isSubmitting && demoLoadingRole === null
+              ? "Verificando..."
+              : "Ingresar"}
           </button>
         </form>
       </section>
+
+      {demoAccess ? (
+        <section
+          aria-labelledby="demo-access-title"
+          className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-4"
+        >
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
+            <h2
+              id="demo-access-title"
+              className="text-sm font-semibold text-[#0F172A]"
+            >
+              Acceso rápido para el jurado
+            </h2>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-[#475569]">
+            Un clic por rol. Son cuentas reales de la base: entran por el mismo{" "}
+            <code className="rounded bg-white px-1 py-0.5 text-[10px]">
+              /api/auth/login
+            </code>{" "}
+            y cada rol ve solo su vista.
+          </p>
+
+          <div className="mt-3 flex flex-col gap-2">
+            {demoAccess.accounts.map((account) => (
+              <button
+                key={account.role}
+                type="button"
+                onClick={() => handleDemoClick(account)}
+                disabled={isSubmitting}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-[#BFDBFE] bg-white px-3 py-2 text-left text-xs font-semibold text-[#0F172A] hover:border-[#1E3A8A] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span className="flex items-center gap-2">
+                  {demoLoadingRole === account.role ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 text-[#1E3A8A]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {account.label}
+                </span>
+                <span className="tabular-nums text-[11px] font-normal text-[#475569]">
+                  {account.document}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="rounded-lg border border-[#E2E8F0] bg-white px-4 py-3 text-[11px] leading-relaxed text-[#475569]">
         <strong className="text-[#0F172A]">

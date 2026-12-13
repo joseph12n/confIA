@@ -28,6 +28,7 @@ export async function GET() {
     id: user.id,
     displayAlias: user.displayAlias,
     entityId: user.entityId,
+    entityName: user.entityName,
     role: user.role,
     mustChangePassword: user.mustChangePassword,
   });

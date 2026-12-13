@@ -40,6 +40,7 @@ interface UserRow {
   password_hash: string;
   display_alias: string;
   entity_id: string | null;
+  entity_name: string | null;
   role: "server" | "entity_lead" | "admin";
   must_change_password: boolean;
 }
@@ -57,6 +58,7 @@ async function buildUser(overrides: Partial<UserRow> = {}): Promise<UserRow> {
     password_hash: await hashPassword(PASSWORD),
     display_alias: "Servidor CADE Suba",
     entity_id: null,
+    entity_name: null,
     role: "server",
     must_change_password: true,
     ...overrides,
@@ -70,10 +72,10 @@ function createFakePool(initial: UserRow[]) {
 
   const pool = {
     async query(text: string, params: unknown[] = []) {
-      if (text.includes("document_hash = $1")) {
+      if (text.includes("u.document_hash = $1")) {
         return { rows: users.filter((user) => user.document_hash === params[0]) };
       }
-      if (text.includes("FROM users") && text.includes("WHERE id = $1")) {
+      if (text.includes("FROM users u") && text.includes("WHERE u.id = $1")) {
         return { rows: users.filter((user) => user.id === params[0]) };
       }
       if (text.includes("UPDATE users")) {
@@ -178,6 +180,7 @@ describe("rutas de sesión", () => {
       assert.deepEqual(Object.keys(body).sort(), [
         "displayAlias",
         "entityId",
+        "entityName",
         "id",
         "mustChangePassword",
         "role",
@@ -285,6 +288,7 @@ describe("rutas de sesión", () => {
         id: USER_ID,
         displayAlias: "Servidor CADE Suba",
         entityId: null,
+        entityName: null,
         role: "server",
         mustChangePassword: true,
       });

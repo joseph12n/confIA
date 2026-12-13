@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import { RoleHeader } from "@/components/RoleHeader";
+import { SessionProvider } from "@/components/auth/use-session";
 import "./globals.css";
 
 // Fuentes vendorizadas: el build no depende de descargar Google Fonts en CI.
@@ -43,11 +44,13 @@ export default function RootLayout({
           Saltar al contenido principal
         </a>
         <MotionProvider>
-          <RoleHeader />
-          {/* Full-bleed: cada vista define su propio ancho (split, tablero o login). */}
-          <main id="contenido-principal" tabIndex={-1} className="flex-1">
-            {children}
-          </main>
+          <SessionProvider>
+            <RoleHeader />
+            {/* Full-bleed: cada vista define su propio ancho (split, tablero o login). */}
+            <main id="contenido-principal" tabIndex={-1} className="flex-1">
+              {children}
+            </main>
+          </SessionProvider>
         </MotionProvider>
         <footer className="border-t border-line bg-surface">
           <div className="flex w-full flex-col gap-1 px-4 py-4 text-xs leading-relaxed text-muted sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">

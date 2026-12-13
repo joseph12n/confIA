@@ -2,6 +2,9 @@
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 
+/** Cookies de sesión ganadas con el login opcional (ver main). */
+const cookieJar = new Map();
+
 function assert(condition, message) {
   if (!condition) {
     throw new Error(`ASSERTION FAILED: ${message}`);
@@ -10,13 +13,22 @@ function assert(condition, message) {
 
 async function requestJson(path, options = {}) {
   const url = `${BASE_URL}${path}`;
+  const cookies = [...cookieJar].map(([name, value]) => `${name}=${value}`).join("; ");
   const res = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
+      ...(cookies ? { Cookie: cookies } : {}),
       ...(options.headers || {}),
     },
     ...options,
   });
+  for (const raw of res.headers.getSetCookie?.() ?? []) {
+    const [pair] = raw.split(";");
+    const separator = pair.indexOf("=");
+    if (separator > 0) {
+      cookieJar.set(pair.slice(0, separator), pair.slice(separator + 1));
+    }
+  }
   const text = await res.text();
   let json;
   try {
@@ -27,8 +39,49 @@ async function requestJson(path, options = {}) {
   return { status: res.status, headers: res.headers, json };
 }
 
+/**
+ * ¿Está encendido el login? Un 503 en el probe significa que faltan
+ * JWT_SECRET/AUTH_PEPPER y que las rutas de escritura siguen abiertas como
+ * antes de #52 (modo demo anónimo). Con credenciales, inicia sesión.
+ */
+async function bootstrapAuth() {
+  const probe = await requestJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({
+      document: "000000",
+      password: ["probe", Date.now()].join("-"),
+    }),
+  });
+
+  if (probe.status === 503) {
+    return { canWriteFactory: true, smokeUser: null };
+  }
+
+  const credentials = {
+    document: process.env.SMOKE_DOCUMENT || "99887766",
+    password: process.env.SMOKE_PASSWORD,
+  };
+
+  if (!credentials.password) {
+    console.log(
+      "  [INFO] login activo sin SMOKE_PASSWORD: se verificará el 401/403 de las rutas de escritura."
+    );
+    return { canWriteFactory: false, smokeUser: null };
+  }
+
+  const loginRes = await requestJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(credentials),
+  });
+  assert(loginRes.status === 200, `POST /api/auth/login -> HTTP ${loginRes.status}`);
+  console.log("  [OK] POST /api/auth/login");
+  return { canWriteFactory: true, smokeUser: loginRes.json };
+}
+
 async function main() {
   console.log(`Ejecutando smoke tests contra ${BASE_URL}...`);
+
+  const { canWriteFactory, smokeUser } = await bootstrapAuth();
 
   // 1. GET /api/entities
   const entitiesRes = await requestJson("/api/entities");
@@ -46,6 +99,11 @@ async function main() {
     (s) => s.entityId === firstEntity.id
   );
   assert(Boolean(firstScenario), "Debe existir un escenario asociado a la primera entidad");
+  // Un líder de entidad solo puede escribir en la suya (scope por rol).
+  const writeEntity = smokeUser?.entityId
+    ? entitiesRes.json.entities.find((entity) => entity.id === smokeUser.entityId) ??
+      firstEntity
+    : firstEntity;
   console.log("  [OK] GET /api/entities");
 
   // 2. POST /api/chat
@@ -143,35 +201,51 @@ async function main() {
   const genRes = await requestJson("/api/scenarios/generate", {
     method: "POST",
     body: JSON.stringify({
-      entityId: firstEntity.id,
+      entityId: writeEntity.id,
       sourceType: "text",
       rawText:
         "Protocolo de atención preferencial para personas mayores y verificación de requisitos en ventanilla única del SuperCADE según Manual v3.",
     }),
   });
-  assert(genRes.status === 200, `POST /api/scenarios/generate -> HTTP ${genRes.status}`);
-  assert(
-    Array.isArray(genRes.json.protocolPoints) && genRes.json.protocolPoints.length === 3,
-    "Se esperan exactamente 3 protocolPoints en el borrador"
-  );
-  console.log("  [OK] POST /api/scenarios/generate");
+  if (canWriteFactory) {
+    assert(genRes.status === 200, `POST /api/scenarios/generate -> HTTP ${genRes.status}`);
+    assert(
+      Array.isArray(genRes.json.protocolPoints) && genRes.json.protocolPoints.length === 3,
+      "Se esperan exactamente 3 protocolPoints en el borrador"
+    );
+    console.log("  [OK] POST /api/scenarios/generate");
+  } else {
+    assert(
+      genRes.status === 401 || genRes.status === 403,
+      `POST /api/scenarios/generate sin rol debe ser 401/403 (recibió ${genRes.status})`
+    );
+    console.log("  [OK] POST /api/scenarios/generate exige rol");
+  }
 
   // 5. POST /api/scenarios
   const createRes = await requestJson("/api/scenarios", {
     method: "POST",
     body: JSON.stringify({
-      entityId: firstEntity.id,
-      title: genRes.json.title,
-      tramiteContext: genRes.json.tramiteContext,
-      citizenPersona: genRes.json.citizenPersona,
-      initialMessage: genRes.json.initialMessage,
-      protocolPoints: genRes.json.protocolPoints,
+      entityId: writeEntity.id,
+      title: genRes.json.title ?? "Escenario de humo",
+      tramiteContext: genRes.json.tramiteContext ?? "Contexto de humo",
+      citizenPersona: genRes.json.citizenPersona ?? "Persona ciudadana",
+      initialMessage: genRes.json.initialMessage ?? "Buenos días, necesito ayuda.",
+      protocolPoints: genRes.json.protocolPoints ?? ["a", "b", "c"],
       sourceUrl: null,
     }),
   });
-  assert(createRes.status === 201, `POST /api/scenarios -> HTTP ${createRes.status}`);
-  assert(typeof createRes.json.scenario?.id === "string", "scenario.id faltante");
-  console.log("  [OK] POST /api/scenarios");
+  if (canWriteFactory) {
+    assert(createRes.status === 201, `POST /api/scenarios -> HTTP ${createRes.status}`);
+    assert(typeof createRes.json.scenario?.id === "string", "scenario.id faltante");
+    console.log("  [OK] POST /api/scenarios");
+  } else {
+    assert(
+      createRes.status === 401 || createRes.status === 403,
+      `POST /api/scenarios sin rol debe ser 401/403 (recibió ${createRes.status})`
+    );
+    console.log("  [OK] POST /api/scenarios exige rol");
+  }
 
   // 6. GET /api/dashboard
   const dashRes = await requestJson("/api/dashboard");
