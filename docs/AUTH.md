@@ -99,6 +99,22 @@ La issue no define la fórmula; la implementada es: **10 puntos por práctica, 1
 - Si el documento no existe, el login compara igual contra un hash señuelo generado **al cargar el módulo** (no en la petición). Medido con calentamiento: 43 ms frente a 46 ms para un documento real, ratio 0.94; sin esto último la primera petición tardaba 26 veces más y delataba qué documentos existen.
 - Nunca registrar documentos, contraseñas ni el contenido del formulario en logs.
 
+## Interfaz (issue #54)
+
+| Ruta | Qué hace | Sin sesión |
+|---|---|---|
+| `/login` | Formulario documento + contraseña (`POST /api/auth/login`). Redirige por rol: `server` → `/`, `entity_lead` → `/entidades`, `admin` → `/impacto`. Si el login responde **503**, muestra el motivo y el enlace para practicar sin sesión. | Es la vista de entrada; no hay registro público. |
+| `/perfil` | `GET /api/auth/me` + `GET /api/me/progress`: prácticas, promedio propio, racha y Puntos de Confianza, con `tabular-nums`. Incluye el formulario de cambio de contraseña. | Invita a iniciar sesión; la práctica sigue disponible. |
+| Header (`RoleHeader`) | Con sesión muestra alias, rol, *Mi perfil*, *Cambiar contraseña* y *Cerrar sesión*. Sin sesión muestra un botón discreto *Iniciar sesión*. | Modo respaldo `participant_key` (#34). |
+
+Con `mustChangePassword: true` el header muestra una banda ámbar **no bloqueante** (`#FFFBEB` / `#FDE68A`) con botón directo *Cambiar contraseña*; al cambiarla, la banda desaparece sin recargar la página.
+
+### Detalle de implementación
+
+- `src/lib/auth/client.ts` concentra las llamadas a los endpoints, la validación espejo del formulario y el mapeo rol → ruta; `src/lib/auth/use-session.ts` expone la sesión a los componentes cliente.
+- El header vive en `app/layout.tsx` y sobrevive a la navegación cliente, por eso login, logout y cambio de contraseña emiten el evento `confia:session-changed`, que hace que el header vuelva a consultar `GET /api/auth/me`.
+- Toda cifra del panel usa `tabular-nums`; los errores se anuncian en regiones `aria-live` y todos los campos tienen `label` asociado.
+
 ## Verificación
 
 ```bash
