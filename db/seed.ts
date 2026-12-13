@@ -37,9 +37,22 @@ async function main() {
 
     if (reset) {
       console.log("2/3 Limpiando tablas existentes (--reset)...");
-      await pool.query(
-        "TRUNCATE TABLE practice_sessions, scenarios, entities RESTART IDENTITY CASCADE;"
+      // Sin CASCADE y sin vaciar `entities`: `users.entity_id` (#52) apunta a
+      // `entities`, y un TRUNCATE ... CASCADE borraba también a todos los usuarios
+      // aprovisionados. Las entidades semilla se recuperan con el upsert por slug.
+      await pool.query("TRUNCATE TABLE practice_sessions, scenarios RESTART IDENTITY;");
+
+      // Las entidades creadas desde /entidades sí se borran, salvo las que tengan
+      // usuarios asignados (si la tabla `users` ya existe en esta base).
+      const { rows } = await pool.query<{ has_users: boolean }>(
+        "SELECT to_regclass('public.users') IS NOT NULL AS has_users"
       );
+      const keepWithUsers = rows[0]?.has_users
+        ? " AND NOT EXISTS (SELECT 1 FROM users u WHERE u.entity_id = entities.id)"
+        : "";
+      await pool.query(`DELETE FROM entities WHERE slug <> ALL($1::text[])${keepWithUsers}`, [
+        SEED_ENTITIES.map((e) => e.slug),
+      ]);
     }
 
     console.log("2/3 Insertando entidades y escenarios priorizados (FT-177)...");
