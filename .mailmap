@@ -1,0 +1,6 @@
+# Identidades canónicas del equipo (unifica los dos emails que usa cada cuenta).
+# Verificar con: git shortlog -sne --use-mailmap
+Joseph <166078671+joseph12n@users.noreply.github.com> <josephvaron45@gmail.com>
+Juan Felipe Rodriguez <133280694+felipe97rg@users.noreply.github.com> <ing.juanfeliperodriguez@gmail.com>
+Juan Manuel Rojas Rojas <160604613+TheJuanRojasR@users.noreply.github.com> <JMRR19685665@soy.sena.edu.co>
+HACKI (bot supervisor) <hacki@confia.local>

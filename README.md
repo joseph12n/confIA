@@ -4,6 +4,17 @@
 > **Vigencia (2026-12-12):** no hay `/login` en el MVP. La identidad para métricas es `participant_key` anónimo (#34); las filas de abajo que mencionan `/login`, `HMAC-SHA256` o `scrypt` quedan fuera de alcance y se retoman post-hackathon con SSO institucional.
 Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención ciudadana para la **Secretaría General de la Alcaldía Mayor de Bogotá** (GovTech Hackathon 2026 — Track Empleabilidad). Convierte capacitaciones puntuales en hábito diario medible por competencia y entidad, sin exponer datos personales reales (Ley 1581 de 2012).
 
+## Equipo
+
+| Persona | GitHub | Rol |
+|---|---|---|
+| Joseph | [@joseph12n](https://github.com/joseph12n) | Líder técnico · IA · Cloud · supervisor del flujo |
+| Juan Felipe Rodríguez | [@felipe97rg](https://github.com/felipe97rg) | Datos · IA · evaluador · privacidad |
+| Juan Manuel Rojas | [@TheJuanRojasR](https://github.com/TheJuanRojasR) | TypeScript · APIs · auth · Firecrawl |
+| Kevin | [@KevinSRDev](https://github.com/KevinSRDev) | QA · pruebas · video pitch |
+
+Los commits se atribuyen a la persona autora del PR mediante `.mailmap` y trailers `Co-authored-by`, para que `git shortlog -sne` y la página de contribuidores reflejen el trabajo de cada uno y no solo la cuenta que mergea.
+
 > **Arquitectura interactiva:** Abre [`docs/architecture.html`](docs/architecture.html) en tu navegador (generado con `archify`) para explorar componentes, flujos de IA paralelos y límites de despliegue.
 
 ---
