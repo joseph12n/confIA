@@ -51,7 +51,55 @@ export const BASELINE_2026 = {
 } as const;
 
 /**
- * Por debajo de este número de participantes, /impacto no muestra la distribución
- * 1 / 2 / 3+: con tan pocas personas, un conteo de 1 apunta a alguien concreto.
+ * Por debajo de este número de participantes, /impacto no muestra agregados ni
+ * distribución 1 / 2 / 3+: con tan pocas personas, los conteos y promedios
+ * apuntan a alguien concreto (Ley 1581 de 2012, N7).
  */
 export const MIN_PARTICIPANTS_FOR_DISTRIBUTION = 5;
+
+/**
+ * Mínimo de sesiones por entidad para mostrar su fila numérica en la comparativa
+ * de /impacto sin reidentificar a personas concretas.
+ */
+export const MIN_SESSIONS_FOR_ENTITY_ROW = MIN_PARTICIPANTS_FOR_DISTRIBUTION;
+
+export interface ImpactPrivacyPolicy {
+  /** Verdadero solo cuando hay >= MIN_PARTICIPANTS_FOR_DISTRIBUTION participantes. */
+  showAggregates: boolean;
+  /** Modo C3 del banner "Última práctica registrada": false oculta alias y puntaje. */
+  showLatestPracticeDetails: boolean;
+  /** Aviso de datos demo oculto bajo umbral para no exponer conteos totales. */
+  showDemoSessionsNotice: boolean;
+}
+
+/**
+ * Bandera única de privacidad para /impacto: sincroniza todas las tarjetas
+ * evaluadas del tablero para que ninguna filtre puntajes, alertas o conteos
+ * cuando la muestra es inferior a `MIN_PARTICIPANTS_FOR_DISTRIBUTION`.
+ */
+export function getImpactPrivacyPolicy(participants: number): ImpactPrivacyPolicy {
+  const meetsThreshold =
+    Number.isFinite(participants) &&
+    participants >= MIN_PARTICIPANTS_FOR_DISTRIBUTION;
+
+  return {
+    showAggregates: meetsThreshold,
+    showLatestPracticeDetails: meetsThreshold,
+    showDemoSessionsNotice: meetsThreshold,
+  };
+}
+
+/**
+ * Determina si una fila de la comparativa entre entidades puede mostrar sus
+ * columnas numéricas (incluida la columna Sesiones).
+ */
+export function showEntityComparisonMetrics(
+  entitySessions: number,
+  participants: number
+): boolean {
+  return (
+    getImpactPrivacyPolicy(participants).showAggregates &&
+    Number.isFinite(entitySessions) &&
+    entitySessions >= MIN_SESSIONS_FOR_ENTITY_ROW
+  );
+}

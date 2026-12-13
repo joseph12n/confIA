@@ -1,15 +1,24 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { RoleHeader } from "@/components/RoleHeader";
 import "./globals.css";
 
-// Fuente vendorizada: el build ya no depende de descargar Google Fonts, que en
-// CI fallaba de forma intermitente dentro de `next/font` (TypeError en el loader).
-const plusJakarta = localFont({
-  src: "./fonts/plus-jakarta-sans-latin.woff2",
-  weight: "200 800",
+// Fuentes vendorizadas: el build no depende de descargar Google Fonts en CI.
+// Open Sans (texto y datos) + Jost (titulares, geométrica tipo Futura).
+const openSans = localFont({
+  src: "./fonts/open-sans-latin.woff2",
+  weight: "300 800",
   style: "normal",
-  variable: "--font-sans",
+  variable: "--font-open-sans",
+  display: "swap",
+});
+
+const jost = localFont({
+  src: "./fonts/jost-latin.woff2",
+  weight: "100 900",
+  style: "normal",
+  variable: "--font-jost",
   display: "swap",
 });
 
@@ -25,17 +34,26 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es-CO" className={plusJakarta.variable}>
-      <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#0F172A]">
-        <RoleHeader />
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
-        <footer className="border-t border-[#E2E8F0] bg-white py-4 text-xs text-[#475569]">
-          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+    <html lang="es-CO" className={`${openSans.variable} ${jost.variable}`}>
+      <body className="flex min-h-dvh flex-col bg-canvas font-sans text-ink">
+        <a
+          href="#contenido-principal"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-interactive"
+        >
+          Saltar al contenido principal
+        </a>
+        <MotionProvider>
+          <RoleHeader />
+          {/* Full-bleed: cada vista define su propio ancho (split, tablero o login). */}
+          <main id="contenido-principal" tabIndex={-1} className="flex-1">
+            {children}
+          </main>
+        </MotionProvider>
+        <footer className="border-t border-line bg-surface">
+          <div className="flex w-full flex-col gap-1 px-4 py-4 text-xs leading-relaxed text-muted sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
             <span>
-              ConfIA · Estrategia Cuidadores de la Confianza · Manual de
-              Servicio a la Ciudadanía v3 (Directiva 010 de 2025)
+              ConfIA · Estrategia Cuidadores de la Confianza · Manual de Servicio
+              a la Ciudadanía v3 (Directiva 010 de 2025)
             </span>
             <span>
               Privacidad por diseño (Ley 1581 de 2012): sin datos personales

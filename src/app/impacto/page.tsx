@@ -14,16 +14,178 @@ import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
 import {
   BASELINE_2026,
+  getImpactPrivacyPolicy,
   MIN_PARTICIPANTS_FOR_DISTRIBUTION,
+  showEntityComparisonMetrics,
 } from "@/lib/baseline-2026";
-import type { DashboardResponse, EvaluationEngine } from "@/lib/schemas";
+import type {
+  DashboardResponse,
+  EntityComparison,
+  EvaluationEngine,
+  LatestPractice,
+  PriorityGap,
+} from "@/lib/schemas";
 
 const ENGINE_LABELS: Record<EvaluationEngine, string> = {
   gemini: "Gemini",
   mock: "Simulado (sin IA)",
 };
 
-const HABIT_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
+const PRIVACY_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
+
+function LatestPracticeBanner({
+  latest,
+  showDetails,
+}: {
+  latest: LatestPractice;
+  showDetails: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-[#1E3A8A] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <Radio
+          className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A8A]"
+          aria-hidden="true"
+        />
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-[#1E3A8A]">
+            Última práctica registrada
+          </div>
+          <p className="mt-0.5 text-sm font-medium text-[#0F172A]">
+            {showDetails ? (
+              <>
+                {latest.serverName} ·{" "}
+                <span className="text-[#475569]">{latest.entityName}</span> —{" "}
+                {latest.scenarioTitle}
+              </>
+            ) : (
+              <>
+                <span className="text-[#475569]">{latest.entityName}</span> —{" "}
+                {latest.scenarioTitle}
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {showDetails ? (
+          <span className="tabular-nums rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-sm font-bold text-[#0F172A]">
+            {latest.overallScore.toFixed(1)} / 10
+          </span>
+        ) : (
+          <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#475569]">
+            Alias y puntaje ocultos (&lt; {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
+            participantes)
+          </span>
+        )}
+        <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#475569]">
+          Motor: {ENGINE_LABELS[latest.evaluationEngine]}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PriorityGapCard({
+  priorityGap,
+  showAggregates,
+}: {
+  priorityGap: PriorityGap;
+  showAggregates: boolean;
+}) {
+  return (
+    <div className="flex flex-col justify-between rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-5 lg:col-span-4">
+      {showAggregates ? (
+        <div>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#D97706]">
+            <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+            Brecha prioritaria detectada
+          </div>
+          <h2 className="mt-2 text-lg font-bold text-[#0F172A]">
+            {priorityGap.entityName}
+          </h2>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="rounded border border-[#FDE68A] bg-white px-2 py-0.5 text-xs font-semibold text-[#0F172A]">
+              Eje {priorityGap.axis}: {priorityGap.label}
+            </span>
+            <span className="tabular-nums text-sm font-bold text-[#DC2626]">
+              {priorityGap.averageScore.toFixed(1)} / 10
+            </span>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-[#0F172A]">
+            {priorityGap.recommendation}
+          </p>
+        </div>
+      ) : (
+        <div>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#D97706]">
+            <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+            Brecha prioritaria detectada
+          </div>
+          <h2 className="mt-2 text-lg font-bold text-[#0F172A]">
+            Muestra insuficiente para brecha prioritaria
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+            {PRIVACY_HIDDEN_NOTE}. La identificación de entidad y puntaje de
+            brecha se habilita desde {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
+            participantes distintos.
+          </p>
+        </div>
+      )}
+
+      <div className="mt-4 flex items-start gap-2 rounded-md border border-[#FDE68A] bg-white p-3 text-xs text-[#475569]">
+        <AlertTriangle
+          className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]"
+          aria-hidden="true"
+        />
+        <span>
+          Datos agregados en cumplimiento de la Ley 1581 de 2012 (sin PII
+          ciudadano ni cédulas de servidores).
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function EntityComparisonRow({
+  row,
+  participants,
+}: {
+  row: EntityComparison;
+  participants: number;
+}) {
+  const showRowMetrics = showEntityComparisonMetrics(row.sessions, participants);
+
+  return (
+    <tr>
+      <td className="px-4 py-3 font-medium text-[#0F172A]">
+        {row.entityName}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right text-[#475569]">
+        {showRowMetrics ? row.sessions : "—"}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right">
+        {showRowMetrics ? row.empathy.toFixed(1) : "—"}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right">
+        {showRowMetrics ? row.clarity.toFixed(1) : "—"}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right">
+        {showRowMetrics ? row.deescalation.toFixed(1) : "—"}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right font-semibold">
+        {showRowMetrics ? row.resolution.toFixed(1) : "—"}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right font-bold text-[#1E3A8A]">
+        {showRowMetrics ? row.average.toFixed(1) : "—"}
+      </td>
+      <td className="tabular-nums px-4 py-3 text-right text-[#D97706]">
+        {showRowMetrics ? `${row.alertRatePercent}%` : "—"}
+      </td>
+    </tr>
+  );
+}
 
 export default function ImpactoPage() {
   const [data, setData] = useState<DashboardResponse | null>(null);
@@ -68,9 +230,13 @@ export default function ImpactoPage() {
     );
   }
 
-  // Privacidad (Ley 1581): con pocos participantes, el conteo y la tasa de retorno
-  // describen a personas concretas igual que la distribución, así que se ocultan juntos.
-  const showHabitKpis = data.kpis.participants >= MIN_PARTICIPANTS_FOR_DISTRIBUTION;
+  // Bandera única de privacidad (Ley 1581, #64): sincroniza las 7 tarjetas con
+  // datos individuales para evitar inferencias cuando hay < 5 participantes.
+  const privacy = getImpactPrivacyPolicy(data.kpis.participants);
+  const showAggregates = privacy.showAggregates;
+  const hasMaskedEntityRow = data.entityComparison.some(
+    (row) => !showEntityComparisonMetrics(row.sessions, data.kpis.participants)
+  );
 
   return (
     <div className="space-y-6">
@@ -112,8 +278,8 @@ export default function ImpactoPage() {
         </h2>
       </div>
 
-      {/* Aviso de datos de demostración */}
-      {(data.kpis.demoSessions ?? 0) > 0 && (
+      {/* Aviso de datos de demostración (oculto bajo umbral para no filtrar conteos) */}
+      {privacy.showDemoSessionsNotice && (data.kpis.demoSessions ?? 0) > 0 && (
         <div className="flex items-start gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#475569]">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#475569]" aria-hidden="true" />
           <span>
@@ -125,50 +291,25 @@ export default function ImpactoPage() {
         </div>
       )}
 
-      {/* Banner Última práctica registrada */}
+      {/* Banner Última práctica registrada (Modo C3 bajo umbral) */}
       {data.latestPractice && (
-        <div className="flex flex-col gap-2 rounded-lg border border-[#1E3A8A] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <Radio
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A8A]"
-              aria-hidden="true"
-            />
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wide text-[#1E3A8A]">
-                Última práctica registrada
-              </div>
-              <p className="mt-0.5 text-sm font-medium text-[#0F172A]">
-                {data.latestPractice.serverName} ·{" "}
-                <span className="text-[#475569]">
-                  {data.latestPractice.entityName}
-                </span>{" "}
-                — {data.latestPractice.scenarioTitle}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="tabular-nums rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-sm font-bold text-[#0F172A]">
-              {data.latestPractice.overallScore.toFixed(1)} / 10
-            </span>
-            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#475569]">
-              Motor: {ENGINE_LABELS[data.latestPractice.evaluationEngine]}
-            </span>
-          </div>
-        </div>
+        <LatestPracticeBanner
+          latest={data.latestPractice}
+          showDetails={privacy.showLatestPracticeDetails}
+        />
       )}
 
-      {/* 4 KPIs con tabular-nums */}
+      {/* KPIs con tabular-nums */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
           <div className="text-xs font-semibold text-[#475569]">
             Sesiones evaluadas
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {data.kpis.totalSessions}
+            {showAggregates ? data.kpis.totalSessions : "—"}
           </div>
           <div className="mt-1 text-[11px] text-[#475569]">
-            Últimas 4 semanas
+            {showAggregates ? "Últimas 4 semanas" : PRIVACY_HIDDEN_NOTE}
           </div>
         </div>
 
@@ -177,11 +318,17 @@ export default function ImpactoPage() {
             Promedio de las entidades piloto
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {data.kpis.overallAverage.toFixed(1)}
-            <span className="text-sm font-normal text-[#475569]"> / 10</span>
+            {showAggregates ? (
+              <>
+                {data.kpis.overallAverage.toFixed(1)}
+                <span className="text-sm font-normal text-[#475569]"> / 10</span>
+              </>
+            ) : (
+              "—"
+            )}
           </div>
           <div className="mt-1 text-[11px] text-[#475569]">
-            4 ejes del Modelo de Servicio
+            {showAggregates ? "4 ejes del Modelo de Servicio" : PRIVACY_HIDDEN_NOTE}
           </div>
         </div>
 
@@ -202,10 +349,10 @@ export default function ImpactoPage() {
             Tasa de alertas (≥ 0.6)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#D97706]">
-            {data.kpis.alertRatePercent}%
+            {showAggregates ? `${data.kpis.alertRatePercent}%` : "—"}
           </div>
           <div className="mt-1 text-[11px] text-[#475569]">
-            Tono defensivo o sin ruta P2.9
+            {showAggregates ? "Tono defensivo o sin ruta P2.9" : PRIVACY_HIDDEN_NOTE}
           </div>
         </div>
 
@@ -214,17 +361,17 @@ export default function ImpactoPage() {
             Participantes (identidad anónima)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {showHabitKpis ? data.kpis.participants : "—"}
+            {showAggregates ? data.kpis.participants : "—"}
           </div>
           <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            {showHabitKpis ? (
+            {showAggregates ? (
               <>
                 1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
                 {data.kpis.sessionsDistribution.two} · 3+:{" "}
                 {data.kpis.sessionsDistribution.threePlus}
               </>
             ) : (
-              HABIT_HIDDEN_NOTE
+              PRIVACY_HIDDEN_NOTE
             )}
           </div>
         </div>
@@ -234,12 +381,12 @@ export default function ImpactoPage() {
             Vuelven (3+ prácticas)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#059669]">
-            {showHabitKpis ? `${data.kpis.repeatRatePercent}%` : "—"}
+            {showAggregates ? `${data.kpis.repeatRatePercent}%` : "—"}
           </div>
           <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            {showHabitKpis
+            {showAggregates
               ? `Línea base 2026: ${BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones`
-              : HABIT_HIDDEN_NOTE}
+              : PRIVACY_HIDDEN_NOTE}
           </div>
         </div>
       </div>
@@ -255,42 +402,21 @@ export default function ImpactoPage() {
               Fuente: {data.source === "database" ? "PostgreSQL" : "Mock Activo"}
             </span>
           </div>
-          <WeeklyEvolutionChart data={data.weeklyEvolution} />
+          {showAggregates ? (
+            <WeeklyEvolutionChart data={data.weeklyEvolution} />
+          ) : (
+            <div className="flex h-[300px] items-center justify-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-6 text-center text-sm text-[#475569]">
+              {PRIVACY_HIDDEN_NOTE}. La serie semanal por competencia se muestra
+              cuando haya al menos {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
+              participantes distintos.
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-5 lg:col-span-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#D97706]">
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-              Brecha prioritaria detectada
-            </div>
-            <h2 className="mt-2 text-lg font-bold text-[#0F172A]">
-              {data.priorityGap.entityName}
-            </h2>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="rounded border border-[#FDE68A] bg-white px-2 py-0.5 text-xs font-semibold text-[#0F172A]">
-                Eje {data.priorityGap.axis}: {data.priorityGap.label}
-              </span>
-              <span className="tabular-nums text-sm font-bold text-[#DC2626]">
-                {data.priorityGap.averageScore.toFixed(1)} / 10
-              </span>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-[#0F172A]">
-              {data.priorityGap.recommendation}
-            </p>
-          </div>
-
-          <div className="mt-4 flex items-start gap-2 rounded-md border border-[#FDE68A] bg-white p-3 text-xs text-[#475569]">
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]"
-              aria-hidden="true"
-            />
-            <span>
-              Datos agregados en cumplimiento de la Ley 1581 de 2012 (sin PII
-              ciudadano ni cédulas de servidores).
-            </span>
-          </div>
-        </div>
+        <PriorityGapCard
+          priorityGap={data.priorityGap}
+          showAggregates={showAggregates}
+        />
       </div>
 
       {/* Comparativa entre entidades */}
@@ -328,36 +454,23 @@ export default function ImpactoPage() {
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {data.entityComparison.map((row) => (
-                <tr key={row.entityId}>
-                  <td className="px-4 py-3 font-medium text-[#0F172A]">
-                    {row.entityName}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right text-[#475569]">
-                    {row.sessions}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right">
-                    {row.empathy.toFixed(1)}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right">
-                    {row.clarity.toFixed(1)}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right">
-                    {row.deescalation.toFixed(1)}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right font-semibold">
-                    {row.resolution.toFixed(1)}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right font-bold text-[#1E3A8A]">
-                    {row.average.toFixed(1)}
-                  </td>
-                  <td className="tabular-nums px-4 py-3 text-right text-[#D97706]">
-                    {row.alertRatePercent}%
-                  </td>
-                </tr>
+                <EntityComparisonRow
+                  key={row.entityId}
+                  row={row}
+                  participants={data.kpis.participants}
+                />
               ))}
             </tbody>
           </table>
         </div>
+        {hasMaskedEntityRow && (
+          <p className="mt-3 text-xs text-[#475569]">
+            Las filas con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} sesiones
+            (o con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes en
+            el tablero) muestran «—» en todas sus columnas numéricas por privacidad
+            (Ley 1581).
+          </p>
+        )}
       </div>
     </div>
   );
