@@ -1,66 +1,76 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   ConfIA · Sistema visual
-   Paleta: Marca Ciudad Bogotá (Manual de Marca, nov-2025).
-   Forma y densidad: referencia Invo (tarjetas redondeadas + sombras suaves).
-   Tipografía: Open Sans (texto y datos) + Jost (titulares, geométrica tipo Futura).
+   ConfIA · Sistema visual «Niebla Bogotá» v2
+   Paleta oficial: Manual de uso de Marca Ciudad Bogotá (oct-2024).
+   Lenguaje visual: vidrio esmerilado, niebla roja clara y píldoras táctiles.
+   Tipografía: Barlow Semi Condensed (marca 900 / voz 500) + Open Sans (cuerpo).
    --------------------------------------------------------------------------- */
 
 :root {
-  /* Neutros */
-  --confia-bg: #f4f4f4;
-  --confia-bg-subtle: #ececec;
+  /* Neutros y canvas */
+  --confia-bg: #f4f6fa;
+  --confia-bg-subtle: #ebeff6;
   --confia-surface: #ffffff;
-  --confia-surface-muted: #f8f9fb;
-  --confia-border: #e4e6ea;
-  --confia-border-strong: #d0d3d9;
-  --confia-text: #000000;
-  --confia-muted: #595a5c;
+  --confia-surface-muted: #f8fafc;
+  --confia-border: #e2e6ef;
+  --confia-border-strong: #c6cddb;
+  --confia-text: #1d1e1c;
+  --confia-muted: #575856;
 
-  /* Marca */
-  --confia-brand-red: #e3272a;
-  --confia-brand-red-hover: #c90b00;
-  --confia-blue: #225495;
-  --confia-blue-hover: #1a4070;
-  --confia-blue-soft: #eaf0f8;
-  --confia-accent: #f9d248;
-  --confia-accent-hover: #f0c22c;
+  /* Marca Bogotá v2 */
+  --confia-brand-red: #e4032e;
+  --confia-brand-red-hover: #bb0226;
+  --confia-red-25: #fff7f8;
+  --confia-red-50: #fdedf0;
+  --confia-red-100: #f8c7cd;
+
+  --confia-blue: #1d509d;
+  --confia-blue-hover: #163f7c;
+  --confia-blue-soft: #e8f0fa;
+  --confia-night-start: #102c56;
+  --confia-night-end: #0b1e3c;
+
+  --confia-accent: #fab62d;
+  --confia-accent-hover: #e6a729;
+  --confia-accent-soft: #feedcd;
   --confia-on-color: #ffffff;
 
-  /* Semántica de puntaje (escala 1.0–10.0) */
-  --confia-positive: #1f7a4d;
+  /* Semántica de puntaje (escala 1.0–10.0, contraste >= 4.5:1) */
+  --confia-positive: #156e43;
   --confia-positive-bg: #e6f4ec;
   --confia-positive-border: #bfe3cf;
   --confia-warning: #8a5a00;
-  --confia-warning-bg: #fdf3d3;
-  --confia-warning-border: #f0d89a;
-  --confia-critical: #c90b00;
-  --confia-critical-bg: #fbe9e9;
-  --confia-critical-border: #f2c9c9;
+  --confia-warning-bg: #feedcd;
+  --confia-warning-border: #f2cf7e;
+  --confia-critical: #bb0226;
+  --confia-critical-bg: #fdedf0;
+  --confia-critical-border: #f8c7cd;
 
   /* Series de datos (4 ejes FT-177) */
-  --confia-chart-empathy: #225495;
-  --confia-chart-clarity: #1f7a4d;
+  --confia-chart-empathy: #1d509d;
+  --confia-chart-clarity: #156e43;
   --confia-chart-deescalation: #8a5a00;
-  --confia-chart-resolution: #000000;
+  --confia-chart-resolution: #1d1e1c;
 
-  /* Forma */
-  --confia-radius-xs: 6px;
-  --confia-radius-sm: 10px;
-  --confia-radius-md: 14px;
-  --confia-radius-lg: 20px;
+  /* Forma (píldora en controles, radios generosos en contenedores) */
+  --confia-radius-xs: 8px;
+  --confia-radius-sm: 14px;
+  --confia-radius-md: 20px;
+  --confia-radius-lg: 24px;
   --confia-radius-xl: 28px;
 
-  /* Sombras suaves (nunca pesadas) */
-  --confia-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04),
-    0 8px 24px rgba(16, 24, 40, 0.06);
-  --confia-shadow-raised: 0 2px 4px rgba(16, 24, 40, 0.06),
-    0 16px 40px rgba(16, 24, 40, 0.1);
-  --confia-shadow-pop: 0 24px 64px rgba(16, 24, 40, 0.18);
+  /* Sombras teñidas de rojo (nunca rgba(0,0,0,…)) */
+  --confia-shadow-card: 0 1px 2px rgba(187, 2, 38, 0.05),
+    0 8px 24px rgba(187, 2, 38, 0.07);
+  --confia-shadow-raised: 0 2px 6px rgba(187, 2, 38, 0.06),
+    0 16px 40px rgba(187, 2, 38, 0.1);
+  --confia-shadow-pop: 0 24px 64px rgba(187, 2, 38, 0.16);
+  --confia-glow-potente: 0 8px 24px rgba(228, 3, 46, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 
-  /* Movimiento */
-  --confia-ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Movimiento (Emil Kowalski strong ease-out) */
+  --confia-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --confia-duration-fast: 120ms;
   --confia-duration-base: 240ms;
   --confia-duration-slow: 420ms;
@@ -68,7 +78,7 @@
 
 @theme inline {
   --font-sans: var(--font-open-sans), system-ui, sans-serif;
-  --font-display: var(--font-jost), var(--font-open-sans), system-ui, sans-serif;
+  --font-display: var(--font-barlow), var(--font-open-sans), system-ui, sans-serif;
 
   --color-canvas: var(--confia-bg);
   --color-canvas-subtle: var(--confia-bg-subtle);
@@ -81,11 +91,15 @@
 
   --color-primary: var(--confia-brand-red);
   --color-primary-hover: var(--confia-brand-red-hover);
+  --color-primary-soft: var(--confia-red-50);
+  --color-primary-border: var(--confia-red-100);
   --color-interactive: var(--confia-blue);
   --color-interactive-hover: var(--confia-blue-hover);
   --color-interactive-soft: var(--confia-blue-soft);
+  --color-night: var(--confia-night-start);
   --color-accent: var(--confia-accent);
   --color-accent-hover: var(--confia-accent-hover);
+  --color-accent-soft: var(--confia-accent-soft);
   --color-on-color: var(--confia-on-color);
 
   --color-positive: var(--confia-positive);
@@ -120,6 +134,8 @@
   html {
     background-color: var(--confia-bg);
     scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--confia-border-strong) transparent;
   }
 
   body {
@@ -130,16 +146,16 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Titulares en Jost: geométrica, con tracking levemente cerrado. */
+  /* Titulares en Barlow Semi Condensed */
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
   ::selection {
-    background-color: var(--confia-accent);
+    background-color: var(--confia-accent-soft);
     color: var(--confia-text);
   }
 
@@ -149,12 +165,74 @@
   }
 }
 
-/* Cifras: lining + tabulares en todo puntaje, KPI y contador (Datawrapper). */
+/* Cifras: lining + tabulares en todo puntaje, KPI y contador. */
 .tabular-nums {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Superficie base de tarjeta: radio medio, borde sutil y sombra suave. */
+/* Fondo Niebla Bogotá v2 (claro, sin rojo sólido de página). */
+.niebla-roja {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #fff7f8 40%,
+    #fdedf0 78%,
+    #f8c7cd 100%
+  );
+}
+
+/* Vidrio esmerilado con fallback obligatorio sin blur / transparencia reducida. */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-surface {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: var(--confia-border);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: var(--confia-border);
+  }
+}
+
+/* Tarjeta noche del ciudadano (azul Bogotá profundo). */
+.night-card {
+  background: linear-gradient(
+    160deg,
+    var(--confia-night-start) 0%,
+    var(--confia-night-end) 100%
+  );
+  color: var(--confia-on-color);
+}
+
+/* Botón primario POTENTE. */
+.btn-potente {
+  background: linear-gradient(180deg, #ef1a42 0%, var(--confia-brand-red) 100%);
+  box-shadow: var(--confia-glow-potente);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-potente:not(:disabled):hover {
+    background: linear-gradient(
+      180deg,
+      var(--confia-brand-red) 0%,
+      var(--confia-brand-red-hover) 100%
+    );
+    transform: translateY(-1px);
+  }
+}
+
+/* Superficie base de tarjeta. */
 .card-surface {
   background-color: var(--confia-surface);
   border: 1px solid var(--confia-border);
@@ -162,22 +240,13 @@
   box-shadow: var(--confia-shadow-card);
 }
 
-/* Carruseles horizontales sin barra visible (nav móvil, tiras de KPIs). */
+/* Carruseles horizontales sin barra visible. */
 .no-scrollbar {
   scrollbar-width: none;
 }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-.dot-grid {
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    rgba(34, 84, 149, 0.16) 1px,
-    transparent 0
-  );
-  background-size: 22px 22px;
 }
 
 @keyframes voicePulse {
@@ -209,7 +278,7 @@
   background-image: linear-gradient(
     90deg,
     var(--confia-bg-subtle) 0%,
-    #f7f7f7 50%,
+    #f7f9fc 50%,
     var(--confia-bg-subtle) 100%
   );
   background-size: 200% 100%;

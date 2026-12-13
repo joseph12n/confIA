@@ -27,12 +27,12 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex items-center justify-center rounded-xs transition-colors duration-150 ease-confia",
-        "disabled:cursor-not-allowed disabled:opacity-60",
-        size === "sm" ? "h-9 w-9" : "h-11 w-11",
+        "inline-flex items-center justify-center rounded-full transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-confia active:scale-[0.97]",
+        "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+        size === "sm" ? "h-10 w-10" : "h-11 w-11",
         variant === "surface"
           ? "border border-line bg-surface text-ink shadow-card hover:bg-surface-muted"
-          : "text-muted hover:bg-canvas-subtle hover:text-ink",
+          : "text-muted hover:bg-primary-soft hover:text-primary-hover",
         className,
       )}
       {...props}

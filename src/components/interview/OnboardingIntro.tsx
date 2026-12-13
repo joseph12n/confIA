@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CheckCircledIcon,
-  Cross1Icon,
-  ExclamationTriangleIcon,
-  InfoCircledIcon,
-  ReaderIcon,
-} from "@radix-ui/react-icons";
-import { MicIcon } from "@/components/interview/BoothIcons";
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Info,
+  Keyboard,
+  Mic,
+  X,
+} from "lucide-react";
+import { ParticleOrb } from "@/components/interview/ParticleOrb";
 import { Badge, Button, IconButton, controlClasses } from "@/components/ui";
 import { markOnboardingSeen } from "@/lib/onboarding";
 
@@ -173,7 +174,7 @@ export function OnboardingIntro({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-6">
       <div
         ref={dialogRef}
         role="dialog"
@@ -181,39 +182,45 @@ export function OnboardingIntro({
         aria-labelledby="onboarding-title"
         aria-describedby="onboarding-description"
         tabIndex={-1}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-lg bg-surface shadow-pop outline-none sm:rounded-lg"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-xl bg-surface shadow-pop outline-none sm:rounded-xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line bg-primary px-5 py-4 text-on-color">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-on-color">
-              Sesión introductoria
-            </p>
-            <h2 id="onboarding-title" className="mt-1 font-display text-xl font-semibold">
-              Antes de tu primera práctica
-            </h2>
-            <p id="onboarding-description" className="mt-1 text-sm text-on-color">
-              {STEPS.length} pasos · 1 minuto · puedes repetirla desde “¿Cómo
-              funciona?”
-            </p>
+        <div className="niebla-roja flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+          <div className="flex items-center gap-4">
+            <ParticleOrb
+              state={micStatus === "testing" ? "listening" : "idle"}
+              size={64}
+              className="shrink-0"
+            />
+            <div>
+              <h2
+                id="onboarding-title"
+                className="font-display text-2xl font-black tracking-tight text-ink"
+              >
+                Antes de tu primera práctica
+              </h2>
+              <p id="onboarding-description" className="mt-1 text-sm text-muted">
+                {STEPS.length} pasos · 1 minuto · puedes repetirla desde “¿Cómo funciona?”
+              </p>
+            </div>
           </div>
           <IconButton
             label="Saltar la sesión introductoria"
-            icon={<Cross1Icon className="h-4 w-4" aria-hidden="true" />}
+            icon={<X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
             onClick={finish}
-            className="text-on-color hover:bg-primary-hover"
+            variant="surface"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-muted px-6 py-3">
           {STEPS.map((label, index) => (
             <span
               key={label}
               className={
                 index === step
-                  ? "rounded-full bg-accent px-3 py-1 text-xs font-semibold text-ink"
+                  ? "rounded-full bg-primary px-3.5 py-1 text-xs font-semibold text-on-color"
                   : index < step
-                    ? "rounded-full bg-positive-bg px-3 py-1 text-xs font-semibold text-positive"
-                    : "rounded-full bg-canvas-subtle px-3 py-1 text-xs font-medium text-muted"
+                    ? "rounded-full bg-positive-bg px-3.5 py-1 text-xs font-semibold text-positive"
+                    : "rounded-full bg-surface px-3.5 py-1 text-xs font-medium text-muted border border-line"
               }
             >
               {index + 1}. {label}
@@ -221,7 +228,7 @@ export function OnboardingIntro({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5">
           <p className="sr-only" aria-live="polite">
             Paso {step + 1} de {STEPS.length}: {currentStep}
           </p>
@@ -229,16 +236,24 @@ export function OnboardingIntro({
           {step === 0 && (
             <div className="flex flex-col gap-4">
               <ul className="flex flex-col gap-3 text-sm leading-relaxed text-ink">
-                <li className="flex gap-2.5">
-                  <CheckCircledIcon className="mt-0.5 h-4 w-4 shrink-0 text-positive" aria-hidden="true" />
+                <li className="flex gap-3">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-positive"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>
                     Conversarás con un <strong>ciudadano bogotano simulado</strong> en 3–4
                     turnos, por voz (<em>es-CO</em>) o teclado. Es práctica, no una
                     evaluación laboral.
                   </span>
                 </li>
-                <li className="flex gap-2.5">
-                  <CheckCircledIcon className="mt-0.5 h-4 w-4 shrink-0 text-positive" aria-hidden="true" />
+                <li className="flex gap-3">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-positive"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>
                     Al final recibes un reporte de <strong>4 competencias</strong> y un
                     micro-hábito (la evaluación es independiente del chat). No uses
@@ -247,8 +262,12 @@ export function OnboardingIntro({
                   </span>
                 </li>
               </ul>
-              <div className="flex items-start gap-2 rounded-sm bg-interactive-soft p-3 text-xs leading-relaxed text-ink">
-                <InfoCircledIcon className="mt-0.5 h-4 w-4 shrink-0 text-interactive" aria-hidden="true" />
+              <div className="flex items-start gap-2.5 rounded-sm bg-interactive-soft p-3.5 text-xs leading-relaxed text-ink">
+                <Info
+                  className="mt-0.5 h-4 w-4 shrink-0 text-interactive"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>
                   Entidad activa: <strong>{entityName ?? "Atención ciudadana"}</strong>.
                 </span>
@@ -264,7 +283,11 @@ export function OnboardingIntro({
               <div className="rounded-md border border-line p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    <MicIcon className="h-4 w-4 text-interactive" aria-hidden="true" />
+                    <Mic
+                      className="h-4 w-4 text-primary"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     Voz en español (es-CO)
                   </p>
                   <Badge tone={micStatus === "ok" ? "positive" : "neutral"}>
@@ -296,7 +319,7 @@ export function OnboardingIntro({
                   )}
                   {micStatus === "error" && (
                     <span className="flex items-center gap-1 text-xs font-medium text-critical">
-                      <ExclamationTriangleIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                       No pudimos escucharte. Revisa el permiso o continúa con teclado.
                     </span>
                   )}
@@ -310,7 +333,11 @@ export function OnboardingIntro({
 
               <div className="rounded-md border border-line p-4">
                 <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <ReaderIcon className="h-4 w-4 text-interactive" aria-hidden="true" />
+                  <Keyboard
+                    className="h-4 w-4 text-interactive"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   Teclado
                 </p>
                 <label htmlFor="onboarding-keyboard-test" className="mt-2 block text-xs text-muted">
@@ -330,13 +357,12 @@ export function OnboardingIntro({
               </div>
             </div>
           )}
-
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-4">
           <button
             type="button"
-            className="text-xs font-medium text-muted underline underline-offset-2 hover:text-ink"
+            className="min-h-11 rounded-full px-3 text-xs font-semibold text-muted underline underline-offset-4 transition-colors hover:text-ink"
             onClick={finish}
           >
             Saltar intro
@@ -345,10 +371,10 @@ export function OnboardingIntro({
             {step > 0 && (
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 onClick={() => setStep((current) => current - 1)}
-                leadingIcon={<ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+                leadingIcon={<ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />}
               >
                 Atrás
               </Button>
@@ -363,7 +389,7 @@ export function OnboardingIntro({
               }}
               trailingIcon={
                 step === STEPS.length - 1 ? undefined : (
-                  <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 )
               }
             >
