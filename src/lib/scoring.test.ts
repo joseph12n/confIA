@@ -6,11 +6,47 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CompetencyKeySchema, type CompetencyScores } from "@/lib/schemas";
 import {
+  ALERT_THRESHOLD,
   computeOverallScore,
   computePillarScores,
+  isAlertActive,
   PILLAR_KEYS,
   PILLARS,
+  scaleRawScore,
 } from "@/lib/scoring";
+
+describe("scaleRawScore y isAlertActive (#79)", () => {
+  it("mapea exactamente los 5 niveles 0..4 de la rúbrica a 1.0..10.0", () => {
+    assert.equal(scaleRawScore(0), 1.0);
+    assert.equal(scaleRawScore(1), 3.3);
+    assert.equal(scaleRawScore(2), 5.5);
+    assert.equal(scaleRawScore(3), 7.8);
+    assert.equal(scaleRawScore(4), 10.0);
+  });
+
+  it("clampea puntajes fuera de rango (negativos y > 4) al intervalo 1.0..10.0", () => {
+    assert.equal(scaleRawScore(-1), 1.0);
+    assert.equal(scaleRawScore(-100), 1.0);
+    assert.equal(scaleRawScore(5), 10.0);
+    assert.equal(scaleRawScore(11), 10.0);
+  });
+
+  it("documenta comportamiento actual de scaleRawScore(NaN) (Hallazgo H1 en #79)", () => {
+    // Hallazgo H1 (#79): Math.min(4, Math.max(0, NaN)) devuelve NaN en vez de 1.0.
+    // Se fija como comportamiento actual para no tocar src/lib antes de reportarlo en #79.
+    assert.equal(Number.isNaN(scaleRawScore(Number.NaN)), true);
+  });
+
+  it("activa alertas únicamente a partir de ALERT_THRESHOLD (0.6)", () => {
+    assert.equal(ALERT_THRESHOLD, 0.6);
+    assert.equal(isAlertActive(0), false);
+    assert.equal(isAlertActive(0.59), false);
+    assert.equal(isAlertActive(0.599), false);
+    assert.equal(isAlertActive(0.6), true);
+    assert.equal(isAlertActive(0.61), true);
+    assert.equal(isAlertActive(1.0), true);
+  });
+});
 
 describe("PILLARS", () => {
   it("asigna cada competencia del contrato a exactamente un pilar", () => {
