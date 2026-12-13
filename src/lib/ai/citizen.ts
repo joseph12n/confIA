@@ -10,6 +10,9 @@ export const MAX_CITIZEN_REPLY_WORDS = 55;
 export const MIN_SERVER_TURNS_FOR_WRAP_UP = 3;
 
 const MARKDOWN_PATTERN = /[`*_~#>]+/g;
+const BRACKET_STAGE_PATTERN = /\[[^\]]*\]/g;
+const PAREN_STAGE_PATTERN =
+  /\((?:[^)]{0,90}(?:suspir|gesto|mirada|tono|golpe|brazos|voz|pausa|sonr|frunc|silencio|lenguaje|inclin|asient|muestra|cruza)[^)]{0,90})\)/gi;
 const BULLET_PATTERN = /(^|\s)[-•]\s+/g;
 const EMOJI_PATTERN = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\uFE0F|\u200D/gu;
 const TRAILING_CHARS = new Set([
@@ -63,6 +66,8 @@ function stripTrailingPunctuation(text: string): string {
 
 export function sanitizeCitizenReply(raw: string): string {
   return stripLinkSyntax(raw)
+    .replace(BRACKET_STAGE_PATTERN, " ")
+    .replace(PAREN_STAGE_PATTERN, " ")
     .replace(MARKDOWN_PATTERN, "")
     .replace(BULLET_PATTERN, "$1")
     .replace(EMOJI_PATTERN, "")

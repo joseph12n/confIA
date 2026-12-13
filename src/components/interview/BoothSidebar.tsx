@@ -1,6 +1,6 @@
 "use client";
 
-import { Cross1Icon, ListBulletIcon, PersonIcon } from "@radix-ui/react-icons";
+import { ListChecks, UserRound, X } from "lucide-react";
 import { Button, Card, Field, IconButton, controlClasses } from "@/components/ui";
 import type { Entity, Scenario } from "@/lib/schemas";
 
@@ -14,11 +14,11 @@ export interface BoothSidebarProps {
   onEntityChange: (entityId: string) => void;
   onScenarioChange: (scenarioId: string) => void;
   onServerNameChange: (value: string) => void;
-  /** Solo en móvil: cierra el drawer. */
+  /** Cierra el panel o drawer. */
   onClose?: () => void;
 }
 
-/** Columna izquierda de la cabina: configuración de la práctica y contexto del caso. */
+/** Panel de configuración de la práctica y ficha del escenario. */
 export function BoothSidebar({
   entities,
   scenarios,
@@ -35,25 +35,25 @@ export function BoothSidebar({
     <div className="flex flex-col gap-4">
       {onClose ? (
         <div className="flex items-center justify-between">
-          <p className="font-display text-lg font-semibold text-ink">
+          <p className="font-display text-xl font-bold text-ink">
             Configura tu práctica
           </p>
           <IconButton
             label="Cerrar configuración"
-            icon={<Cross1Icon className="h-4 w-4" aria-hidden="true" />}
+            icon={<X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
             onClick={onClose}
+            variant="surface"
           />
         </div>
       ) : null}
 
       <Card className="flex flex-col gap-4">
         <div>
-          <h1 className="font-display text-lg font-semibold text-ink">
-            Cabina de micro-práctica
-          </h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            Simula una atención real en ventanilla en 3–4 turnos y recibe
-            evaluación calibrada según el Manual de Servicio v3.
+          <h2 className="font-display text-lg font-bold text-ink">
+            Caso de ventanilla
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Elige la entidad y el caso. Practica en 3–4 turnos por voz o teclado.
           </p>
         </div>
 
@@ -72,7 +72,7 @@ export function BoothSidebar({
           </select>
         </Field>
 
-        <Field id="scenario-select" label="Escenario de ventanilla">
+        <Field id="scenario-select" label="Escenario">
           <select
             id="scenario-select"
             value={selectedScenarioId}
@@ -90,7 +90,7 @@ export function BoothSidebar({
         <Field
           id="server-alias"
           label="Alias de práctica (sin PII real)"
-          hint="Alias de demostración. No uses nombres reales, correos ni números de documento."
+          hint="No uses nombres reales, correos ni números de documento."
         >
           <input
             id="server-alias"
@@ -109,17 +109,18 @@ export function BoothSidebar({
       {activeScenario ? (
         <Card className="flex flex-col gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-interactive">
-              Contexto del caso
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-interactive">
+              Contexto del trámite
             </p>
-            <p className="mt-2 text-sm leading-relaxed text-ink">
+            <p className="mt-1.5 text-sm leading-relaxed text-ink">
               {activeScenario.tramiteContext}
             </p>
           </div>
 
-          <div className="flex items-start gap-2 rounded-sm bg-canvas-subtle p-3">
-            <PersonIcon
+          <div className="flex items-start gap-2.5 rounded-sm bg-surface-muted p-3">
+            <UserRound
               className="mt-0.5 h-4 w-4 shrink-0 text-interactive"
+              strokeWidth={1.5}
               aria-hidden="true"
             />
             <p className="text-xs leading-relaxed text-muted">
@@ -130,13 +131,17 @@ export function BoothSidebar({
 
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <ListBulletIcon className="h-4 w-4 text-interactive" aria-hidden="true" />
-              Puntos clave del protocolo
+              <ListChecks
+                className="h-4 w-4 text-primary"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              Puntos del protocolo
             </p>
             <ol className="mt-2 flex flex-col gap-2">
               {activeScenario.protocolPoints.map((point, index) => (
-                <li key={index} className="flex items-start gap-2.5 text-sm">
-                  <span className="tabular-nums mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-interactive-soft text-xs font-semibold text-interactive">
+                <li key={index} className="flex items-start gap-2.5 text-xs">
+                  <span className="tabular-nums mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">
                     {index + 1}
                   </span>
                   <span className="leading-relaxed text-muted">{point}</span>

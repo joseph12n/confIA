@@ -1,14 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Cross1Icon,
-  HeartIcon,
-  PauseIcon,
-  PersonIcon,
-  PlayIcon,
-  StopIcon,
-} from "@radix-ui/react-icons";
+import { Heart, Pause, Play, Square, UserRoundCheck, X } from "lucide-react";
 import { Button, Card, IconButton } from "@/components/ui";
 
 interface EmotionalPausePanelProps {
@@ -32,7 +25,9 @@ export function EmotionalPausePanel({
 }: EmotionalPausePanelProps) {
   const [isBreathing, setIsBreathing] = useState<boolean>(false);
   const [phaseIndex, setPhaseIndex] = useState<number>(0);
-  const [secondsLeft, setSecondsLeft] = useState<number>(BREATH_PHASES[0].durationSec);
+  const [secondsLeft, setSecondsLeft] = useState<number>(
+    BREATH_PHASES[0].durationSec
+  );
   const [cyclesCompleted, setCyclesCompleted] = useState<number>(0);
 
   useEffect(() => {
@@ -74,16 +69,17 @@ export function EmotionalPausePanel({
       role="region"
       aria-label="Protocolo de pausa y regulación emocional"
       surface="warning"
-      className="mx-4 mt-4 sm:mx-6"
+      className="mx-auto mt-3 w-full max-w-3xl"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <PauseIcon
+          <Pause
             className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            strokeWidth={1.5}
             aria-hidden="true"
           />
           <div>
-            <h2 className="font-display text-base font-semibold text-ink">
+            <h2 className="font-display text-base font-bold text-ink">
               Protocolo de pausa y regulación emocional
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -98,13 +94,15 @@ export function EmotionalPausePanel({
           label="Cerrar panel de pausa emocional"
           size="sm"
           onClick={onClose}
-          icon={<Cross1Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+          icon={<X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
         />
       </div>
 
       <div className="mt-4 flex flex-col gap-3 rounded-sm bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-ink">Respiración guiada 4-4-4</p>
+          <p className="text-sm font-semibold text-ink">
+            Respiración guiada 4-4-4
+          </p>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span className="font-semibold text-interactive">
               {isBreathing ? currentPhase.label : "Listo para iniciar"}
@@ -126,9 +124,13 @@ export function EmotionalPausePanel({
           onClick={toggleBreathing}
           leadingIcon={
             isBreathing ? (
-              <StopIcon className="h-3.5 w-3.5 text-critical" aria-hidden="true" />
+              <Square
+                className="h-3.5 w-3.5 text-critical"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
             ) : (
-              <PlayIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <Play className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
             )
           }
         >
@@ -155,7 +157,7 @@ export function EmotionalPausePanel({
           variant="interactive"
           size="sm"
           onClick={onResumeCalm}
-          leadingIcon={<HeartIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+          leadingIcon={<Heart className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />}
         >
           Retomar atención con calma
         </Button>
@@ -163,7 +165,9 @@ export function EmotionalPausePanel({
           variant="secondary"
           size="sm"
           onClick={onRequestHandoff}
-          leadingIcon={<PersonIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+          leadingIcon={
+            <UserRoundCheck className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+          }
         >
           Solicitar relevo respetuoso
         </Button>

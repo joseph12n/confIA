@@ -37,13 +37,13 @@ export function LessonProgress({
           return (
             <span
               key={index}
-              className="h-2.5 w-9 overflow-hidden rounded-full bg-canvas-subtle sm:w-12"
+              className="h-2.5 w-8 overflow-hidden rounded-full bg-primary-soft sm:w-10"
             >
               <motion.span
-                className="block h-full rounded-full bg-interactive"
+                className="block h-full rounded-full bg-primary"
                 initial={false}
                 animate={{ width: isFilled ? "100%" : "0%" }}
-                transition={{ duration: 0.42, ease: [0.2, 0, 0, 1] }}
+                transition={{ duration: 0.42, ease: [0.23, 1, 0.32, 1] }}
               />
             </span>
           );
