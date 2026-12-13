@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildTtsStylePrompt,
   buildWavFromPcm16,
+  cleanSpeechText,
   selectCitizenVoice,
   synthesizeCitizenSpeech,
 } from "../src/lib/ai/tts";
@@ -27,13 +28,15 @@ describe("tts helper", () => {
     assert.equal(selectCitizenVoice(undefined), "Aoede");
   });
 
-  it("limpia corchetes de acotación al construir la guía de estilo", () => {
-    const prompt = buildTtsStylePrompt(
-      "[Suspiro hondo] Buenos días, ¿me ayuda con esto?",
-      "high"
-    );
-    assert.ok(!prompt.includes("Suspiro hondo"));
-    assert.match(prompt, /Buenos días, ¿me ayuda con esto\?/);
+  it("omite instrucciones meta, corchetes, asteriscos y paréntesis de gesticulación", () => {
+    const raw =
+      "[Suspiro hondo] *alza la mano* Buenos días, ¿me ayuda con esto? (frunce el ceño, se pone enojado)";
+    const cleaned = cleanSpeechText(raw);
+    const prompt = buildTtsStylePrompt(raw);
+
+    assert.equal(cleaned, "Buenos días, ¿me ayuda con esto?");
+    assert.equal(prompt, "Buenos días, ¿me ayuda con esto?");
+    assert.ok(!/español|colombian|tono de|alza la mano|frunce|enojado/i.test(prompt));
   });
 
   it("retorna null de forma limpia cuando falta GEMINI_API_KEY", async () => {

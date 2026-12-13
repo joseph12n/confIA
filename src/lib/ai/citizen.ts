@@ -40,8 +40,9 @@ export const MIN_SERVER_TURNS_FOR_WRAP_UP = 3;
 
 const MARKDOWN_PATTERN = /[`*_~#>]+/g;
 const BRACKET_STAGE_PATTERN = /\[[^\]]*\]/g;
+const ASTERISK_STAGE_PATTERN = /\*[^*\n]{1,120}\*/g;
 const PAREN_STAGE_PATTERN =
-  /\((?:[^)]{0,90}(?:suspir|gesto|mirada|tono|golpe|brazos|voz|pausa|sonr|frunc|silencio|lenguaje|inclin|asient|muestra|cruza)[^)]{0,90})\)/gi;
+  /\([^()]{0,90}(?:suspir|gesto|mirada|tono|golpe|brazo|voz|pausa|sonr|frunc|ceño|silencio|lenguaje|inclin|asient|muestra|cruza|alza|levant|mano|cabeza|rostro|hombro|niega|enoj|molest|frustra|respira)[^()]{0,90}\)/gi;
 const BULLET_PATTERN = /(^|\s)[-•]\s+/g;
 const EMOJI_PATTERN = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\uFE0F|\u200D/gu;
 const TRAILING_CHARS = new Set([
@@ -96,6 +97,7 @@ function stripTrailingPunctuation(text: string): string {
 export function sanitizeCitizenReply(raw: string): string {
   return stripLinkSyntax(raw)
     .replace(BRACKET_STAGE_PATTERN, " ")
+    .replace(ASTERISK_STAGE_PATTERN, " ")
     .replace(PAREN_STAGE_PATTERN, " ")
     .replace(MARKDOWN_PATTERN, "")
     .replace(BULLET_PATTERN, "$1")

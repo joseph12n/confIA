@@ -10,11 +10,12 @@ const FEMALE_PERSONA_PATTERN =
 const MALE_PERSONA_PATTERN =
   /\b(don|señor|padre|papá|hombre|pensionado|joven|comerciante|usuario|ciudadano|álvaro|alvaro|carlos|josé|jose|luis|pedro|jorge|roberto)\b/i;
 
-const EMOTION_TONE_GUIDE: Record<EmotionLevel, string> = {
-  low: "calma, cercanía y agradecimiento amable",
-  medium: "inquietud cotidiana, prisa moderada pero respetuosa",
-  high: "frustración contenida y apremio, pero sin gritar ni insultar",
-};
+const BRACKET_STAGE_PATTERN = /\[[^\]]{1,120}\]/g;
+const ASTERISK_STAGE_PATTERN = /\*[^*\n]{1,120}\*/g;
+const UNDERSCORE_STAGE_PATTERN = /(^|\s)_[^_\n]{1,120}_(?=\s|[.,;!?]|$)/g;
+const PAREN_STAGE_PATTERN =
+  /\([^()]{0,90}(?:suspir|gesto|mirada|tono|golpe|brazo|voz|pausa|sonr|frunc|ceño|silencio|lenguaje|inclin|asient|muestra|cruza|alza|levant|mano|cabeza|rostro|hombro|niega|enoj|molest|frustra|respira|colombian|actuand)[^()]{0,90}\)/gi;
+const LOOSE_MARKDOWN_PATTERN = /[`*_#]+/g;
 
 interface GeminiTtsInlineData {
   mimeType?: string;
@@ -81,21 +82,24 @@ export function selectCitizenVoice(citizenPersona?: string): string {
   return "Aoede";
 }
 
-function cleanSpeechText(rawText: string): string {
+/**
+ * Limpia acotaciones escénicas, gesticulaciones narradas (`[...]`, `*...*`, `(...)`)
+ * y símbolos Markdown para que el TTS lea únicamente lo que responde la persona.
+ */
+export function cleanSpeechText(rawText: string): string {
   return rawText
-    .replace(/\[[^\]]{1,120}\]/g, " ")
+    .replace(BRACKET_STAGE_PATTERN, " ")
+    .replace(ASTERISK_STAGE_PATTERN, " ")
+    .replace(UNDERSCORE_STAGE_PATTERN, "$1 ")
+    .replace(PAREN_STAGE_PATTERN, " ")
+    .replace(LOOSE_MARKDOWN_PATTERN, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-/** Construye la instrucción breve para locución natural bogotana. */
-export function buildTtsStylePrompt(
-  text: string,
-  emotionLevel: EmotionLevel = "medium"
-): string {
-  const clean = cleanSpeechText(text);
-  const tone = EMOTION_TONE_GUIDE[emotionLevel];
-  return `Habla en español colombiano bogotano natural, expresivo y humano, con tono de ${tone}, ritmo conversacional claro y sin leer etiquetas: "${clean}"`;
+/** Devuelve únicamente el texto limpio hablado por el ciudadano, sin instrucciones meta. */
+export function buildTtsStylePrompt(text: string): string {
+  return cleanSpeechText(text);
 }
 
 function parseSampleRateFromMime(mimeType: string): number {
@@ -205,7 +209,7 @@ export async function synthesizeCitizenSpeech(params: {
 
   const apiKey = process.env.GEMINI_API_KEY!.trim();
   const voiceName = selectCitizenVoice(params.citizenPersona);
-  const prompt = buildTtsStylePrompt(clean, params.emotionLevel);
+  const prompt = clean;
   const primaryModel = process.env.GEMINI_TTS_MODEL?.trim() || PRIMARY_TTS_MODEL;
   const models =
     primaryModel === FALLBACK_TTS_MODEL
