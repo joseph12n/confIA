@@ -93,6 +93,23 @@ const NARRATION_FILE = path.resolve(
 );
 const NARRATION_TIMELINE = path.join(path.dirname(NARRATION_FILE), "timeline.json");
 
+/**
+ * Resuelve ffplay a una ruta absoluta antes de lanzarlo: evita depender de que
+ * PATH contenga solo directorios de confianza al crear el proceso.
+ */
+function resolveFfplay() {
+  const explicit = process.env.REHEARSAL_FFPLAY;
+  if (explicit && existsSync(explicit)) return explicit;
+  const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  for (const dir of dirs) {
+    const candidate = path.join(dir, "ffplay.exe");
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+const FFPLAY_PATH = resolveFfplay();
+
 /** Ventanas del guion en segundos desde el arranque de la narración. */
 const PACED_WINDOWS = {
   A1: { inicio: 28, fin: 58, etiqueta: "0:28–0:58" },
@@ -145,8 +162,8 @@ const TRANSCRIPT = 'div[aria-label="Transcripción de la práctica"]';
 
 const EDGE_CANDIDATES = [
   process.env.REHEARSAL_EDGE_PATH,
-  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-  "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  String.raw`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`,
+  String.raw`C:\Program Files\Microsoft\Edge\Application\msedge.exe`,
 ].filter((candidate) => typeof candidate === "string" && candidate.length > 0);
 
 const runStartedAt = new Date();
@@ -473,11 +490,16 @@ function startNarration() {
       return;
     }
 
+    if (!FFPLAY_PATH) {
+      fail("no se encontró ffplay.exe en PATH (define REHEARSAL_FFPLAY)");
+      return;
+    }
+
     paced.t0 = performance.now();
     let child;
     try {
       child = spawn(
-        "ffplay",
+        FFPLAY_PATH,
         ["-nodisp", "-autoexit", "-loglevel", "quiet", NARRATION_FILE],
         { stdio: "ignore", windowsHide: true }
       );
@@ -546,6 +568,8 @@ async function readNarrationMeta() {
 function recordPacedAct(key, { inicioReal, finReal, esperaSegundos, error = null }) {
   const window = PACED_WINDOWS[key];
   const desbordeSegundos = Math.max(0, Math.round((finReal - window.fin) * 100) / 100);
+  let estado = "falla";
+  if (!error) estado = desbordeSegundos > 0 ? "desborde" : "dentro";
   const entry = {
     titulo: ACTS[key].title,
     ventanaSegundos: { inicio: window.inicio, fin: window.fin, etiqueta: window.etiqueta },
@@ -556,7 +580,7 @@ function recordPacedAct(key, { inicioReal, finReal, esperaSegundos, error = null
     dentroDeVentana:
       !error && inicioReal >= window.inicio && finReal <= window.fin,
     desbordeSegundos,
-    estado: error ? "falla" : desbordeSegundos > 0 ? "desborde" : "dentro",
+    estado,
     error,
   };
   paced.actos[key] = entry;
@@ -1115,6 +1139,9 @@ function printPacedTable(actos, totalSegundos, verdict, reasons) {
       continue;
     }
     const fmt = (value) => `${value.toFixed(2)} s`;
+    let estadoLabel = "DESBORDE";
+    if (entry.dentroDeVentana) estadoLabel = "DENTRO";
+    else if (entry.estado === "falla") estadoLabel = "FALLA";
     console.log(
       row(
         config.title.slice(0, widthAct),
@@ -1122,7 +1149,7 @@ function printPacedTable(actos, totalSegundos, verdict, reasons) {
         fmt(entry.inicioReal),
         fmt(entry.finReal),
         fmt(entry.desbordeSegundos),
-        entry.dentroDeVentana ? "DENTRO" : entry.estado === "falla" ? "FALLA" : "DESBORDE"
+        estadoLabel
       )
     );
   }
@@ -1130,8 +1157,11 @@ function printPacedTable(actos, totalSegundos, verdict, reasons) {
   console.log("-".repeat(96));
   const total = totalSegundos == null ? null : Number(totalSegundos);
   const totalText = total == null ? "—" : `${total.toFixed(2)} s`;
-  const totalEstado =
-    total == null ? "" : total <= PACED_TOTAL_LIMIT ? `≤ ${PACED_TOTAL_LIMIT} s` : `> ${PACED_TOTAL_LIMIT} s`;
+  let totalEstado = "";
+  if (total != null) {
+    totalEstado =
+      total <= PACED_TOTAL_LIMIT ? `≤ ${PACED_TOTAL_LIMIT} s` : `> ${PACED_TOTAL_LIMIT} s`;
+  }
   console.log(
     row("CIERRE · TOTAL", `hasta ${PACED_CLOSING_UNTIL} s`, "", totalText, "", totalEstado).trimEnd()
   );
