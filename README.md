@@ -59,6 +59,8 @@ pnpm db:reset
 pnpm dev
 ```
 
+El compose exige `POSTGRES_PASSWORD` definida en `.env`; sin ella, `docker compose config` falla a propósito.
+
 ### Verificación rápida (TypeScript, Lint, Build y Smoke Tests)
 
 ```bash
