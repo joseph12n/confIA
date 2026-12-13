@@ -39,7 +39,7 @@ const ENGINE_LABELS: Record<EvaluationEngine, string> = {
   mock: "Simulado (sin IA)",
 };
 
-const HABIT_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
+const PRIVACY_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
 
 const SECTIONS = [
   { id: "resumen", label: "Resumen", icon: DashboardIcon },
@@ -216,7 +216,8 @@ export default function ImpactoPage() {
         ) : (
           <>
             <section id="resumen" className="flex scroll-mt-24 flex-col gap-4">
-              {(data.kpis.demoSessions ?? 0) > 0 ? (
+              {privacy.showDemoSessionsNotice &&
+              (data.kpis.demoSessions ?? 0) > 0 ? (
                 <Alert tone="info" title="Datos de demostración">
                   <span className="tabular-nums">{data.kpis.demoSessions}</span>{" "}
                   de las{" "}
@@ -232,8 +233,18 @@ export default function ImpactoPage() {
                   <div className="bg-surface p-5">
                     <Stat
                       label="Sesiones evaluadas"
-                      value={<CountUp value={data.kpis.totalSessions} />}
-                      hint="Últimas 4 semanas"
+                      value={
+                        privacy.showAggregates ? (
+                          <CountUp value={data.kpis.totalSessions} />
+                        ) : (
+                          "—"
+                        )
+                      }
+                      hint={
+                        privacy.showAggregates
+                          ? "Últimas 4 semanas"
+                          : PRIVACY_HIDDEN_NOTE
+                      }
                       icon={<BarChartIcon className="h-4 w-4" aria-hidden="true" />}
                     />
                   </div>
@@ -241,12 +252,20 @@ export default function ImpactoPage() {
                     <Stat
                       label="Promedio de las entidades piloto"
                       value={
-                        <>
-                          <CountUp value={data.kpis.overallAverage} decimals={1} />
-                          <span className="text-base font-normal text-muted"> / 10</span>
-                        </>
+                        privacy.showAggregates ? (
+                          <>
+                            <CountUp value={data.kpis.overallAverage} decimals={1} />
+                            <span className="text-base font-normal text-muted"> / 10</span>
+                          </>
+                        ) : (
+                          "—"
+                        )
                       }
-                      hint="4 ejes del Modelo de Servicio"
+                      hint={
+                        privacy.showAggregates
+                          ? "4 ejes del Modelo de Servicio"
+                          : PRIVACY_HIDDEN_NOTE
+                      }
                       icon={<TargetIcon className="h-4 w-4" aria-hidden="true" />}
                     />
                   </div>
@@ -262,9 +281,17 @@ export default function ImpactoPage() {
                     <Stat
                       label="Tasa de alertas (≥ 0.6)"
                       value={
-                        <CountUp value={data.kpis.alertRatePercent} suffix="%" />
+                        privacy.showAggregates ? (
+                          <CountUp value={data.kpis.alertRatePercent} suffix="%" />
+                        ) : (
+                          "—"
+                        )
                       }
-                      hint="Tono defensivo o sin ruta P2.9"
+                      hint={
+                        privacy.showAggregates
+                          ? "Tono defensivo o sin ruta P2.9"
+                          : PRIVACY_HIDDEN_NOTE
+                      }
                       tone="warning"
                       icon={
                         <ExclamationTriangleIcon
@@ -305,7 +332,7 @@ export default function ImpactoPage() {
                             {data.kpis.sessionsDistribution.threePlus}
                           </span>
                         ) : (
-                          HABIT_HIDDEN_NOTE
+                          PRIVACY_HIDDEN_NOTE
                         )
                       }
                       icon={<PersonIcon className="h-4 w-4" aria-hidden="true" />}
@@ -324,7 +351,7 @@ export default function ImpactoPage() {
                       hint={
                         showHabitKpis
                           ? `Línea base 2026: ${BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones`
-                          : HABIT_HIDDEN_NOTE
+                          : PRIVACY_HIDDEN_NOTE
                       }
                       tone="positive"
                       icon={<ReloadIcon className="h-4 w-4" aria-hidden="true" />}
@@ -401,7 +428,13 @@ export default function ImpactoPage() {
                   }
                 />
                 <div className="mt-4">
-                  <WeeklyEvolutionChart data={data.weeklyEvolution} />
+                  {privacy.showAggregates ? (
+                    <WeeklyEvolutionChart data={data.weeklyEvolution} />
+                  ) : (
+                    <p className="rounded-sm bg-canvas-subtle px-4 py-6 text-sm text-muted">
+                      {PRIVACY_HIDDEN_NOTE}
+                    </p>
+                  )}
                 </div>
               </Card>
 
@@ -418,20 +451,28 @@ export default function ImpactoPage() {
                     />
                     Brecha prioritaria detectada
                   </p>
-                  <h2 className="mt-3 font-display text-2xl font-semibold leading-tight">
-                    {data.priorityGap.entityName}
-                  </h2>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-on-color/15 px-2.5 py-0.5 text-xs font-semibold">
-                      Eje {data.priorityGap.axis}: {data.priorityGap.label}
-                    </span>
-                    <span className="tabular-nums text-sm font-bold">
-                      {data.priorityGap.averageScore.toFixed(1)} / 10
-                    </span>
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed opacity-90">
-                    {data.priorityGap.recommendation}
-                  </p>
+                  {privacy.showAggregates ? (
+                    <>
+                      <h2 className="mt-3 font-display text-2xl font-semibold leading-tight">
+                        {data.priorityGap.entityName}
+                      </h2>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-on-color/15 px-2.5 py-0.5 text-xs font-semibold">
+                          Eje {data.priorityGap.axis}: {data.priorityGap.label}
+                        </span>
+                        <span className="tabular-nums text-sm font-bold">
+                          {data.priorityGap.averageScore.toFixed(1)} / 10
+                        </span>
+                      </div>
+                      <p className="mt-4 text-sm leading-relaxed opacity-90">
+                        {data.priorityGap.recommendation}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-3 text-sm leading-relaxed opacity-90">
+                      {PRIVACY_HIDDEN_NOTE}
+                    </p>
+                  )}
                 </div>
 
                 <p className="mt-6 rounded-sm bg-on-color/10 p-3 text-xs leading-relaxed opacity-85">
@@ -520,6 +561,12 @@ export default function ImpactoPage() {
                     </tbody>
                   </table>
                 </div>
+                {!privacy.showAggregates ? (
+                  <p className="border-t border-line px-5 py-3 text-xs text-muted">
+                    Filas con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} sesiones
+                    muestran — por privacidad (Ley 1581).
+                  </p>
+                ) : null}
               </Card>
             </section>
 
