@@ -12,7 +12,7 @@
 
 **Documentos base:** [CONTEXTO-MAESTRO.md](CONTEXTO-MAESTRO.md) (N1–N13), [plan-maestro.md](plan-maestro.md) §9, [GUIA-DE-ESTILO.md](GUIA-DE-ESTILO.md), [URLS-ENTIDADES.md](URLS-ENTIDADES.md) §2.1, [QA-MATRIZ.md](QA-MATRIZ.md) §4.
 
-> **Regla de oro de este runbook:** el ensayo escribe en la base de producción (publica un escenario y evalúa una práctica) y **no se resetea nada**. El estado previo se fotografía en §2.2 y el residuo se declara en §2.3. `pnpm db:reset` está fuera de este procedimiento por decisión del dueño.
+> **Regla de oro de este runbook:** el ensayo escribe en la base de producción (publica un escenario y evalúa una práctica). Antes de la toma oficial se ejecuta `pnpm db:reset` + `pnpm db:demo-users` como piden la issue #14 y [PLAN-ENSAYOS-DEMO.md](PLAN-ENSAYOS-DEMO.md) §2.1; entre ensayos no se resetea y el residuo se declara en §2.3.
 
 ---
 
@@ -64,7 +64,7 @@ No se empieza a cronometrar hasta que las ocho casillas estén verificadas.
 - **Acto 3:** `Alcaldía · Impacto y brechas` (el tablero exige rol `admin`).
 - Navegador: Edge o Chrome actualizados, perfil limpio, sin extensiones que tapen la pantalla. El script de §4 usa Microsoft Edge vía `playwright-core`.
 
-### 2.2 Estado previo de la base (se anota, no se resetea)
+### 2.2 Estado previo de la base (se anota; el reset va antes de grabar)
 
 Se ejecuta una sola vez antes de cada ensayo, desde la raíz del repo. Solo lee: el `demo-login` emite una cookie de sesión y no escribe en PostgreSQL.
 
@@ -103,7 +103,7 @@ Lectura obligatoria del resultado:
 
 ### 2.3 Residuo esperado (no se limpia)
 
-Cada ensayo deja **1 escenario publicado** en Hábitat y **1 práctica evaluada**. Dos ensayos dejan 2 y 2. Es residuo legítimo de la demo y **no se borra ni se resetea**: la base de producción es la que se va a mostrar y su historial es parte de la evidencia. Si el catálogo de Hábitat queda con dos escenarios del mismo trámite, se asume y se menciona en las notas de §6; si el ruido incomoda antes de grabar, se consulta al dueño, nunca se ejecuta `db:reset`.
+Cada ensayo deja **1 escenario publicado** en Hábitat y **1 práctica evaluada**. Dos ensayos dejan 2 y 2. Es residuo legítimo de la demo y **no se borra entre ensayos**: la base de producción es la que se va a mostrar. Antes de grabar se hace el reset de [PLAN-ENSAYOS-DEMO.md](PLAN-ENSAYOS-DEMO.md) §2.1 (`pnpm db:reset` + `pnpm db:demo-users`) para dejar la Semana 4 liviana, como pide la issue #14.
 
 ---
 
@@ -137,11 +137,13 @@ URL recomendada (validada en [URLS-ENTIDADES.md](URLS-ENTIDADES.md) §2.1): `htt
 | Acto | Paso | Tiempo objetivo | Señal de que terminó |
 |---|---|---:|---|
 | 2 | Abrir `/` como *Servidor Público* y aceptar el caso que propone la cabina | 6 s | El ciudadano muestra su mensaje inicial y el compositor está listo |
-| 2 | Pulsar *Conversar*, decir el turno 1 y pulsar *Enviar ahora* | 17 s | El turno del servidor aparece en la conversación y el ciudadano responde |
-| 2 | Turno 2 por voz y *Enviar ahora* | 14 s | «Turnos del servidor» avanza y el segundo turno queda en la conversación |
-| 2 | Turno 3 por voz y *Enviar ahora* | 13 s | Tercer turno visible; el ciudadano responde |
-| 2 | Turno 4 por voz y *Enviar ahora* (máximo de la cabina) | 13 s | Cuarto turno visible; el campo se bloquea y queda *Finalizar y Evaluar*. Con 4 turnos el reporte cruza la meta 8.0 |
+| 2 | Pulsar *Conversar*, decir el turno 1 y pulsar *Enviar ahora* | 13 s | El turno del servidor aparece en la conversación y el ciudadano responde |
+| 2 | Turno 2 por voz y *Enviar ahora* | 11 s | «Turnos del servidor» avanza y el segundo turno queda en la conversación |
+| 2 | Turno 3 por voz y *Enviar ahora* | 10 s | Tercer turno visible; el ciudadano responde |
+| 2 | Turno 4 por voz y *Enviar ahora* (máximo de la cabina) | 10 s | Cuarto turno visible; el campo se bloquea y queda *Finalizar y Evaluar*. Con 4 turnos el reporte cruza la meta 8.0 |
 | 2 | Pulsar *Finalizar y Evaluar* | 10 s | Reporte con los 4 ejes (Contener, Hacer, Reaccionar, Solucionar), las 2 alertas y «Micro-hábito para tu próxima atención» |
+
+Los cuatro turnos son obligatorios: con tres el reporte queda debajo de 8.0 (#120). Cada respuesta se dice en 15 a 20 palabras para que el turno, incluida la réplica del ciudadano, quepa en 10–13 s; el total del acto 2 suma **60 s**.
 
 ### 3.4 Acto 3 — tablero de la Alcaldía (`/impacto`)
 
@@ -160,7 +162,7 @@ URL recomendada (validada en [URLS-ENTIDADES.md](URLS-ENTIDADES.md) §2.1): `htt
 
 ### 4.1 Qué hace y qué no
 
-`tests/rehearsal-timed.mjs` recorre los tres actos contra el deploy con Microsoft Edge, mide cada acto y escribe evidencia. Publica un escenario con el rol de entidad, practica por **teclado** con tres turnos (no puede pedir micrófono) y evalúa; después comprueba que el tablero expone esa misma sesión y que la relectura llega sin caché.
+`tests/rehearsal-timed.mjs` recorre los tres actos contra el deploy con Microsoft Edge, mide cada acto y escribe evidencia. Publica un escenario con el rol de entidad, practica por **teclado** con cuatro turnos (no puede pedir micrófono) y evalúa; después comprueba que el tablero expone esa misma sesión y que la relectura llega sin caché.
 
 Consecuencia que hay que decir en voz alta: **el ensayo automatizado no mide la latencia de la voz**. Certifica el flujo, el presupuesto de los actos 1 y 3 y que la escritura se refleja; el tiempo del acto 2 con voz es el del ensayo manual de §5.
 
@@ -180,16 +182,18 @@ Variables de entorno:
 |---|---|---|
 | `BASE_URL` | `https://confia-govtech.vercel.app` | Apuntar a otro deploy solo si se ensaya una preview; el ensayo oficial va contra producción |
 | `REHEARSAL_ARTIFACTS_DIR` | `artifacts/rehearsal` | Carpeta del JSON y las capturas |
-| `REHEARSAL_HEADLESS` | `true` | Dejar el valor por defecto para la corrida oficial; `false` abre Edge visible para ver dónde se atasca |
+| `REHEARSAL_HEADLESS` | `false` | Sin la variable, Edge se abre **visible**; para la corrida oficial exporta `true` (sin ventana). `false` sirve para ver dónde se atasca |
 | `REHEARSAL_EDGE_PATH` | vacío | Ruta explícita a `msedge.exe` si el canal de Edge no resuelve |
 
-Ejemplo de corrida visible contra producción:
+Ejemplo de corrida visible contra producción (diagnóstico):
 
 ```powershell
 $env:BASE_URL = "https://confia-govtech.vercel.app"
 $env:REHEARSAL_HEADLESS = "false"
 node tests/rehearsal-timed.mjs
 ```
+
+Para la corrida oficial: `$env:REHEARSAL_HEADLESS = "true"`.
 
 ### 4.3 Salida esperada
 
@@ -266,9 +270,10 @@ Es el ensayo que vale para el tiempo del acto 2. Se cronometra a mano, se graba 
 | Paso | Tiempo objetivo | Señal de que terminó | Tiempo real |
 |---|---:|---|---:|
 | Abrir `/` como Servidor Público y aceptar el caso propuesto | 6 s | Mensaje inicial del ciudadano visible | |
-| *Conversar* + turno 1 + *Enviar ahora* | 17 s | Turno del servidor en pantalla y respuesta del ciudadano | |
-| Turno 2 + *Enviar ahora* | 14 s | «Turnos del servidor» en 2 y segundo turno visible | |
-| Turno 3 + *Enviar ahora* | 13 s | Tercer turno visible y respuesta final del ciudadano | |
+| *Conversar* + turno 1 + *Enviar ahora* | 13 s | Turno del servidor en pantalla y respuesta del ciudadano | |
+| Turno 2 + *Enviar ahora* | 11 s | «Turnos del servidor» en 2 y segundo turno visible | |
+| Turno 3 + *Enviar ahora* | 10 s | Tercer turno visible y respuesta del ciudadano | |
+| Turno 4 + *Enviar ahora* (máximo de la cabina) | 10 s | Cuarto turno visible; el campo se bloquea y queda *Finalizar y Evaluar* | |
 | *Finalizar y Evaluar* | 10 s | Reporte con 4 ejes, alertas y micro-hábito | |
 | **Total acto 2** | **60 s** | | |
 
@@ -389,7 +394,7 @@ Orden de recortes (se aplica de arriba abajo hasta entrar en presupuesto):
 | Recorte | Ahorro | Cómo, en concreto | Qué se conserva |
 |---|---:|---|---|
 | Acto 1 de 45 a 30 s | 15 s | Eliminar la explicación previa y la lectura en voz alta de los 3 puntos: pegar URL, generar y publicar; decir «Origen: firecrawl» una vez y dejar el borrador 2 s en pantalla | URL, borrador y confirmación de publicación |
-| Acto 2 de 60 a 50 s | 10 s | Dos turnos en vez de tres (N2 exige mínimo 2), respuestas de 15 a 20 palabras y sin pausas de relleno | Conversación, evaluación y reporte completo |
+| Acto 2 de 60 a 50 s | 10 s | Respuestas de 15 a 20 palabras, sin pausas de relleno; no bajar de 4 turnos, porque el cuarto es el que lleva el reporte a ≥ 8.0 (#120) | Conversación, evaluación y reporte completo |
 | Acto 3 de 30 a 25 s | 5 s | No leer la comparativa completa: banner de última práctica y una sola cifra | Práctica nueva y actualización sin caché |
 | Cierre de 5 a 4 s | 1 s | Una frase, sin repetir el nombre del producto dos veces | Frase de cierre |
 | **Total** | **31 s** | De 140 s a 109 s | |
@@ -432,4 +437,4 @@ Qué se adjunta a la issue #14, como comentario al cerrar:
 - [ ] Tabla de §6 diligenciada con veredicto y notas.
 - [ ] Recortes de §8 aplicados solo si el total pasó de 140 s.
 - [ ] Evidencia adjunta a la issue #14.
-- [ ] Ningún `db:reset` ejecutado ni propuesto en el registro.
+- [ ] `pnpm db:reset` + `pnpm db:demo-users` ejecutados solo antes de grabar (§2.1 del plan de ensayos), nunca entre ensayos.
