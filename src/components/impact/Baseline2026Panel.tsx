@@ -1,4 +1,5 @@
-import { Database } from "lucide-react";
+import { ClockIcon } from "@radix-ui/react-icons";
+import { Card, SectionHeader } from "@/components/ui";
 import { BASELINE_2026 } from "@/lib/baseline-2026";
 
 /**
@@ -7,36 +8,39 @@ import { BASELINE_2026 } from "@/lib/baseline-2026";
  */
 export function Baseline2026Panel() {
   return (
-    <section
-      aria-labelledby="baseline-2026-title"
-      className="rounded-lg border border-[#E2E8F0] bg-white p-5"
-    >
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2
+    <Card padding="none" className="overflow-hidden">
+      <div className="border-b border-line px-5 py-4">
+        <SectionHeader
           id="baseline-2026-title"
-          className="flex items-center gap-2 text-base font-bold text-[#0F172A]"
-        >
-          <Database className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
-          Punto de partida 2026 · datos reales del programa
-        </h2>
-        <span className="text-xs text-[#475569]">{BASELINE_2026.period}</span>
+          eyebrow={BASELINE_2026.period}
+          title="Punto de partida 2026 · datos reales del programa"
+          description="Cifras agregadas del seguimiento del programa, sin datos personales."
+          actions={
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas-subtle text-interactive">
+              <ClockIcon className="h-4 w-4" aria-hidden="true" />
+            </span>
+          }
+        />
       </div>
 
-      <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
         {BASELINE_2026.stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-4"
-          >
-            <dt className="text-xs font-semibold text-[#475569]">{stat.label}</dt>
-            <dd className="mt-1 text-2xl font-bold text-[#0F172A]">{stat.value}</dd>
-            <dd className="mt-1 text-[11px] leading-snug text-[#475569]">{stat.detail}</dd>
+          <div key={stat.label} className="flex flex-col gap-1 bg-surface p-5">
+            <dd className="font-display text-3xl font-semibold leading-none text-ink">
+              {stat.value}
+            </dd>
+            <dt className="mt-1 text-sm font-semibold text-ink">{stat.label}</dt>
+            <dd className="text-xs leading-relaxed text-muted">{stat.detail}</dd>
           </div>
         ))}
       </dl>
 
-      <p className="mt-4 text-sm text-[#0F172A]">{BASELINE_2026.entityGap}</p>
-      <p className="mt-2 text-[11px] text-[#475569]">Fuente: {BASELINE_2026.source}</p>
-    </section>
+      <div className="border-t border-line px-5 py-4">
+        <p className="text-sm leading-relaxed text-ink">{BASELINE_2026.entityGap}</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          Fuente: {BASELINE_2026.source}
+        </p>
+      </div>
+    </Card>
   );
 }
