@@ -1,13 +1,13 @@
 # Contexto Operativo por Colaborador (Agent-Ready)
 
 > **Estado actual en `main`:** El proyecto Next.js 15 ya compila, tiene [`docs/CONTEXTO-MAESTRO.md`](CONTEXTO-MAESTRO.md) (necesidades **N1–N13**), contratos Zod (`src/lib/schemas.ts`), fórmulas (`src/lib/scoring.ts`), esquema/seed SQL (`db/schema.sql`, `db/seed.ts`), capa modular de **Google Gemini API** (`src/lib/ai/gemini-client.ts` + módulos separados por dueño), los **6 endpoints API respondiendo con mocks válidos**, las **3 vistas base** (`/`, `/entidades`, `/impacto`), CI en GitHub Actions y `tests/smoke-api.mjs`.
-> **Actualización de arquitectura (Auth Privacy-by-Design):** El MVP incluye registro y login sencillo por documento (validación lógica 6–10 dígitos + hash `HMAC-SHA256`) y contraseña (`scrypt`), con 3 cuentas demo de 1 clic en `/login`, acceso por rol real y botón *Cerrar sesión* en el header (ver Issue `#23`). La tabla analítica y `/impacto` siguen 100 % libres de PII expuesto.
+> **Auth fuera del MVP (vigencia #34):** no existen `src/lib/auth.ts` ni `src/app/login/**`; el acceso es anónimo con `participant_key`.
 
 ---
 
 ## Mapa de propiedad vigente (2026-12-12)
 
-Los bloques por persona de más abajo son el reparto original de la hora 0 y quedaron desfasados respecto de `main`. **Para cualquier archivo que no figure allí, manda esta tabla** (asignación del supervisor):
+Los bloques por persona de más abajo son el reparto de la hora 0. **Donde esta tabla y un bloque se crucen, manda esta tabla** (asignación del supervisor), y lo que no figure en ninguno de los dos se resuelve con el cierre del mapa de abajo:
 
 | Archivo | Dueño |
 |---|---|
@@ -58,7 +58,7 @@ npx skills add firecrawl/skills --skill firecrawl-build
 
 ## 1. Joseph (`@joseph12n`) — *Líder Técnico / IA / Cloud*
 
-- **Issues asignadas:** `#1`, `#2`, `#3`, `#23` (Auth por documento hash + rol)
+- **Issues asignadas:** `#1`, `#2`, `#3`
 - **Archivos propios:**
   - `src/app/layout.tsx`, `src/app/globals.css`, `src/components/RoleHeader.tsx`
   - `src/app/page.tsx`, `src/components/interview/InterviewBooth.tsx`, `src/components/interview/EvaluationReport.tsx`
@@ -134,7 +134,7 @@ Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm
   - Frontend e integración API (`#15`, coordinado con el dueño de cada vista para evitar conflictos): `src/components/RoleHeader.tsx`, `src/components/interview/*`, `src/app/entidades/page.tsx`, `src/app/impacto/page.tsx`, `src/components/impact/*`, `src/app/globals.css`.
   - QA y documentación: `tests/smoke-api.mjs`, `docs/PROMPT-FIGMA.md` y matriz de pruebas.
 - **Regla de coordinación (cero conflictos):**
-  - **No modificar** `src/lib/schemas.ts`, `db/*` ni `src/app/api/**` sin acordar primero con Juan Manuel (`@TheJuanRojasR`) o Juan Felipe (`@felipe97rg`).
+  - **No modificar** `db/*` ni `src/app/api/**` sin acordar primero con su dueño. Para `src/lib/schemas.ts` rige la fila del mapa: dueño Joseph y acuerdo previo de Juan Felipe y Juan Manuel.
   - Trabajar cada entrega en rama propia (`feat/kevin-ui-...` / `feat/kevin-qa-...`) y abrir PR hacia `main`.
 - **Prompt de inicio para copiar en tu agente (Antigravity / Codex / Claude Code):**
 
