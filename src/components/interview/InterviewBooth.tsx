@@ -9,6 +9,7 @@ import {
   ColumnsIcon,
   PauseIcon,
   PaperPlaneIcon,
+  QuestionMarkCircledIcon,
   RadiobuttonIcon,
   ReloadIcon,
   SpeakerLoudIcon,
@@ -21,6 +22,7 @@ import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { useSession } from "@/components/auth/use-session";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
+import { OnboardingIntro } from "@/components/interview/OnboardingIntro";
 import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
 import {
   Alert,
@@ -36,6 +38,7 @@ import {
   RESPECTFUL_HANDOFF_SCRIPT,
   TURN_SELECTOR_ACTIONS,
 } from "@/lib/non-verbal";
+import { hasSeenOnboarding } from "@/lib/onboarding";
 import type {
   ChatResponse,
   Entity,
@@ -146,6 +149,7 @@ export function InterviewBooth() {
   const isDesktop = useIsDesktop();
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
@@ -168,6 +172,15 @@ export function InterviewBooth() {
     () => transcript.filter((t) => t.role === "server").length,
     [transcript]
   );
+
+  const activeEntityName = useMemo(
+    () => entities.find((entity) => entity.id === selectedEntityId)?.name ?? null,
+    [entities, selectedEntityId]
+  );
+
+  useEffect(() => {
+    if (!hasSeenOnboarding()) setIsOnboardingOpen(true);
+  }, []);
 
   conversationalModeRef.current = conversationalMode;
   isSendingTurnRef.current = isSendingTurn;
@@ -830,6 +843,17 @@ export function InterviewBooth() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsOnboardingOpen(true)}
+              leadingIcon={
+                <QuestionMarkCircledIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              }
+            >
+              ¿Cómo funciona?
+            </Button>
+
+            <Button
               variant="secondary"
               size="sm"
               onClick={handleOpenPausePanel}
@@ -1092,6 +1116,12 @@ export function InterviewBooth() {
           </div>
         </form>
       </section>
+
+      <OnboardingIntro
+        open={isOnboardingOpen}
+        entityName={activeEntityName}
+        onClose={() => setIsOnboardingOpen(false)}
+      />
     </div>
   );
 }
