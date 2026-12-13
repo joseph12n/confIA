@@ -84,6 +84,33 @@ BASE_URL=http://127.0.0.1:3099 pnpm test:smoke
 
 ---
 
+## Deploy en Vercel (HTTPS para el micrófono)
+
+Chrome solo entrega el micrófono a la `Web Speech API` en un origen seguro, así que la demo tiene que correr en HTTPS; Vercel lo da por defecto.
+
+1. En Vercel: **Add New → Project** e importá `joseph12n/confIA` con la rama `main`.
+2. Framework preset **Next.js** (se detecta solo) y build `pnpm build`. No hace falta `vercel.json`: `output: "standalone"` de [`next.config.ts`](next.config.ts) solo cambia el artefacto para auto-hospedaje y no interfiere con el build de Vercel.
+3. Cargá en **Settings → Environment Variables** (Production, Preview y Development) las variables de [`.env.example`](.env.example):
+
+| Variable | Valor en Vercel |
+| :--- | :--- |
+| `DATABASE_URL` | Cadena PostgreSQL de Neon/Supabase (el SSL lo detecta solo [`db.ts`](src/lib/db.ts)) |
+| `GEMINI_API_KEY` | Clave de Google Gemini API |
+| `GEMINI_MODEL` | `gemini-2.5-flash` |
+| `FIRECRAWL_API_KEY` | Clave de Firecrawl |
+| `NEXT_PUBLIC_APP_ENV` | `production` |
+| `JWT_SECRET` / `AUTH_PEPPER` | 32 caracteres o más cada una; sin ellas `/api/auth/*` responde 503 |
+
+4. Deploy y verificación de la demo publicada:
+
+```bash
+BASE_URL=https://<tu-deploy>.vercel.app pnpm test:smoke
+```
+
+`POST /api/evaluate` y `POST /api/scenarios/generate` ya declaran `maxDuration = 30`, así que no hay que tocar timeouts desde Vercel. El `.env` local nunca se sube: Vercel solo lee las variables cargadas en el panel.
+
+---
+
 ## Arquitectura Institucional Alcaldía (Docker · Kubernetes · Azure)
 
 ```mermaid
@@ -112,7 +139,9 @@ flowchart LR
 | `GEMINI_API_KEY` | Ciudadano simulado, Evaluador calibrado, Coach y generador de escenarios | Para IA real |
 | `GEMINI_MODEL` | Modelo Gemini (por defecto `gemini-2.5-flash`) | Opcional |
 | `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales (créditos activos) | Para `/entidades` por URL |
-| `AUTH_SECRET` / `AUTH_PEPPER` | Firma de cookie `HttpOnly` y hash `HMAC-SHA256` del documento *(Issue Auth)* | Para `/login` y registro |
+| `AUTH_PEPPER` | Secreto del hash `HMAC-SHA256` del documento (nunca en claro) | Para `/login` y registro |
+| `JWT_SECRET` | Firma `HS256` de la cookie de sesión `HttpOnly` (mínimo 32 caracteres) | Para `/login` y registro |
+| `NEXT_PUBLIC_APP_ENV` | Entorno de la app (`development` / `production`) | Opcional |
 
 ### Configuración rápida de Firecrawl (créditos activos)
 
