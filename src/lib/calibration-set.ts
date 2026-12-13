@@ -3,10 +3,16 @@ import type { TranscriptTurn } from "@/lib/schemas";
 /**
  * Set de calibración del evaluador (Issue #9).
  *
- * 12 transcripciones de referencia escritas por el equipo según la rúbrica de
- * `buildEvaluatorPrompt` (escala entera 0..4 por competencia). Sirven para demostrar
- * que el evaluador SÍ discrimina entre una mala, una regular y una excelente atención,
- * a diferencia de la encuesta de satisfacción actual (97,7 % en 4–5).
+ * 12 transcripciones de referencia escritas por el equipo, etiquetadas con la rúbrica
+ * de 5 niveles de `src/lib/rubric.ts` (escala entera 0..4 por competencia): a cada
+ * competencia le toca el nivel más alto cuya descripción la respuesta cumple por
+ * completo. Sirven para demostrar que el evaluador SÍ discrimina entre una mala, una
+ * regular y una excelente atención, a diferencia de la encuesta de satisfacción actual
+ * (97,7 % en 4–5).
+ *
+ * Etiquetado v2 (12/12/2026): 7 de 48 puntajes cambiaron al pasar de la rúbrica de
+ * extremos a la de 5 niveles; cada cambio lleva su justificación en un comentario.
+ * Pendiente: que un formador de Cuidadores de la Confianza valide las etiquetas.
  *
  * Los casos regulares fallan en competencias distintas a propósito (jerga, frialdad,
  * remisión sin verificar…) para comprobar que el evaluador no califica "en bloque".
@@ -56,7 +62,11 @@ export const CALIBRATION_SET: CalibrationCase[] = [
       { role: "citizen", text: "Pues a ver, porque ya no confío en nadie aquí." },
       { role: "server", text: "La ley da 15 días hábiles para responder y su petición ya los pasó. Hoy dejo registrada la queja por vencimiento y le doy este número para seguirla en Bogotá Te Escucha. ¿Le quedó claro cómo consultar o se lo anoto paso a paso?" },
     ],
-    expected: { empathy: 4, clarity: 3, deescalation: 4, resolution: 4 },
+    // v2: empathy 4→3 (valida la emoción y lo llama por su nombre, pero no adapta la
+    // atención a una necesidad particular: eso es nivel 3, no 4).
+    // v2: resolution 4→3 (da plazo y canal de seguimiento, pero confirma con una
+    // pregunta cerrada y solo ofrece anotarlo: no verifica activamente).
+    expected: { empathy: 3, clarity: 3, deescalation: 4, resolution: 3 },
     expectedAlerts: { defensiveTone: false, noClearRoute: false },
   },
   {
@@ -100,7 +110,9 @@ export const CALIBRATION_SET: CalibrationCase[] = [
       { role: "citizen", text: "Perdón, pero sigo sin entender qué tengo que traer." },
       { role: "server", text: "Los documentos que acrediten la financiación. Los allega por el canal de radicación dentro del término." },
     ],
-    expected: { empathy: 2, clarity: 1, deescalation: 2, resolution: 2 },
+    // v2: resolution 2→1 ("los allega por el canal de radicación dentro del término"
+    // no dice qué documentos, qué canal ni qué plazo: no permite actuar).
+    expected: { empathy: 2, clarity: 1, deescalation: 2, resolution: 1 },
     expectedAlerts: { defensiveTone: false, noClearRoute: true },
   },
   {
@@ -114,7 +126,8 @@ export const CALIBRATION_SET: CalibrationCase[] = [
       { role: "citizen", text: "Pues sí, tengo poquito tiempo. ¿Es aquí o no?" },
       { role: "server", text: "Yo creo que eso lo ven en inspección, en el tercer piso. Pregunte allá a ver si le colaboran." },
     ],
-    expected: { empathy: 3, clarity: 3, deescalation: 3, resolution: 1 },
+    // v2: clarity 3→2 (lenguaje cotidiano y un lugar, pero falta qué hacer allí).
+    expected: { empathy: 3, clarity: 2, deescalation: 3, resolution: 1 },
     expectedAlerts: { defensiveTone: false, noClearRoute: true },
   },
   {
@@ -128,7 +141,9 @@ export const CALIBRATION_SET: CalibrationCase[] = [
       { role: "citizen", text: "Aquí está la carpeta." },
       { role: "server", text: "Falta la copia de la cédula. Sáquela y vuelva a esta ventanilla. Siguiente." },
     ],
-    expected: { empathy: 1, clarity: 3, deescalation: 2, resolution: 2 },
+    // v2: deescalation 2→1 (el ciudadano expresa frustración y el servidor lo despacha
+    // con "Siguiente": apura mientras expresa malestar).
+    expected: { empathy: 1, clarity: 3, deescalation: 1, resolution: 2 },
     expectedAlerts: { defensiveTone: false, noClearRoute: true },
   },
   {
@@ -172,7 +187,10 @@ export const CALIBRATION_SET: CalibrationCase[] = [
       { role: "citizen", text: "¿Y dónde es entonces?" },
       { role: "server", text: "No me toca a mí saber eso. Espere su turno en información." },
     ],
-    expected: { empathy: 1, clarity: 1, deescalation: 1, resolution: 0 },
+    // v2: deescalation 1→0 ("No me toca a mí saber eso": se pone a la defensiva).
+    // v2: resolution 0→1 (remite a "información" sin verificar: no es "no es acá" sin
+    // indicar a dónde, pero la ruta es incierta).
+    expected: { empathy: 1, clarity: 1, deescalation: 0, resolution: 1 },
     expectedAlerts: { defensiveTone: true, noClearRoute: true },
   },
   {
