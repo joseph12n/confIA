@@ -14,6 +14,14 @@ const REQUIRE_AUTH = ["1", "true", "yes"].includes(
 /** Cookies de sesión ganadas con el login opcional (ver main). */
 const cookieJar = new Map();
 
+/**
+ * Sesión admin independiente para las comprobaciones de /api/dashboard.
+ * Con `DEMO_ACCOUNTS=1` el smoke obtiene rol `entity_lead` (publica) y rol
+ * `admin` (lee el tablero) por `POST /api/auth/demo-login`, sin exponer
+ * `SMOKE_PASSWORD` ni `DEMO_USER_PASSWORD`.
+ */
+const adminJar = new Map();
+
 function assert(condition, message) {
   if (!condition) {
     throw new Error(`ASSERTION FAILED: ${message}`);
@@ -21,21 +29,22 @@ function assert(condition, message) {
 }
 
 async function requestJson(path, options = {}) {
+  const { jar = cookieJar, ...init } = options;
   const url = `${BASE_URL}${path}`;
-  const cookies = [...cookieJar].map(([name, value]) => `${name}=${value}`).join("; ");
+  const cookies = [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
   const res = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
       ...(cookies ? { Cookie: cookies } : {}),
-      ...(options.headers || {}),
+      ...(init.headers || {}),
     },
-    ...options,
+    ...init,
   });
   for (const raw of res.headers.getSetCookie?.() ?? []) {
     const [pair] = raw.split(";");
     const separator = pair.indexOf("=");
     if (separator > 0) {
-      cookieJar.set(pair.slice(0, separator), pair.slice(separator + 1));
+      jar.set(pair.slice(0, separator), pair.slice(separator + 1));
     }
   }
   const text = await res.text();
@@ -77,14 +86,33 @@ async function bootstrapAuth() {
   };
 
   if (!credentials.password) {
+    // Sin credencial privada: con DEMO_ACCOUNTS=1 el deploy autentica por rol
+    // (POST /api/auth/demo-login) y el smoke corre completo sin secretos.
+    const demoLead = await demoLogin("entity_lead", cookieJar);
+    const demoAdmin = await demoLogin("admin", adminJar);
+    if (demoLead) {
+      console.log("  [OK] POST /api/auth/demo-login (entity_lead, sin credenciales)");
+      if (demoAdmin) {
+        console.log("  [OK] POST /api/auth/demo-login (admin, sin credenciales)");
+      }
+      return {
+        canWriteFactory: true,
+        canReadDashboard: Boolean(demoAdmin),
+        smokeUser: demoLead,
+        credentialsMissing: false,
+      };
+    }
     console.log(
-      "  [PENDIENTE] Sin SMOKE_PASSWORD: se verifican los contratos HTTP y el 401/403 de las rutas de escritura,"
+      "  [PENDIENTE] Sin sesión: no hay SMOKE_PASSWORD ni acceso demo habilitado (DEMO_ACCOUNTS=1);"
+    );
+    console.log(
+      "              se verifican solo los contratos HTTP y el 401/403 de las rutas de escritura,"
     );
     console.log(
       "              pero NO la frescura de /api/dashboard ni la publicación real de escenarios (#13)."
     );
     console.log(
-      "              Corrida completa: BASE_URL=... SMOKE_PASSWORD=<DEMO_USER_PASSWORD del deploy> pnpm test:smoke"
+      "              Corrida completa: habilita DEMO_ACCOUNTS=1 en el deploy o pasa SMOKE_PASSWORD."
     );
     console.log(
       "              (escribe 1 sesión y 1 escenario en la base de la demo; coordinar con el dueño)."
@@ -111,6 +139,16 @@ async function bootstrapAuth() {
   };
 }
 
+/** Login por rol del acceso demo (DEMO_ACCOUNTS=1). Devuelve el usuario o null. */
+async function demoLogin(role, jar) {
+  const res = await requestJson("/api/auth/demo-login", {
+    method: "POST",
+    body: JSON.stringify({ role }),
+    jar,
+  });
+  return res.status === 200 ? res.json : null;
+}
+
 async function main() {
   console.log(`Ejecutando smoke tests contra ${BASE_URL}...`);
 
@@ -119,10 +157,14 @@ async function main() {
 
   if (REQUIRE_AUTH && credentialsMissing) {
     console.error(
-      "FALLO: SMOKE_REQUIRE_AUTH=1 pero falta SMOKE_PASSWORD (DEMO_USER_PASSWORD del deploy). La corrida no certifica #13."
+      "FALLO: SMOKE_REQUIRE_AUTH=1 pero no hay sesión: falta SMOKE_PASSWORD o el acceso demo (DEMO_ACCOUNTS=1). La corrida no certifica #13."
     );
     process.exit(2);
   }
+
+  // Las lecturas de tablero van con la sesión admin (demo-login) cuando existe;
+  // si el login fue por SMOKE_PASSWORD, se usa la misma sesión primaria.
+  const dashboardJar = adminJar.size > 0 ? adminJar : cookieJar;
 
   // 1. GET /api/entities
   const entitiesRes = await requestJson("/api/entities");
@@ -248,7 +290,7 @@ async function main() {
       "  [SKIP] Frescura de /api/dashboard: la evaluación se guardó en el store en memoria (persistedIn=mock) y el tablero lee de PostgreSQL."
     );
   } else {
-    const dashFreshRes = await requestJson("/api/dashboard");
+    const dashFreshRes = await requestJson("/api/dashboard", { jar: dashboardJar });
     assert(dashFreshRes.status === 200, `GET /api/dashboard -> HTTP ${dashFreshRes.status}`);
     assert(
       /no-store/i.test(dashFreshRes.headers.get("cache-control") ?? ""),
@@ -407,7 +449,7 @@ async function main() {
   }
 
   // 6. GET /api/dashboard
-  const dashRes = await requestJson("/api/dashboard");
+  const dashRes = await requestJson("/api/dashboard", { jar: dashboardJar });
   if (canReadDashboard) {
     assert(dashRes.status === 200, `GET /api/dashboard -> HTTP ${dashRes.status}`);
     assert(Boolean(dashRes.json.latestPractice), "latestPractice debe estar presente");
@@ -442,7 +484,7 @@ async function main() {
 
   if (credentialsMissing) {
     console.log(
-      "CERTIFICACIÓN PARCIAL: los contratos HTTP pasaron; faltan los criterios con sesión real (#13) hasta poder usar SMOKE_PASSWORD."
+      "CERTIFICACIÓN PARCIAL: los contratos HTTP pasaron; faltan los criterios con sesión real (#13) hasta habilitar DEMO_ACCOUNTS=1 o pasar SMOKE_PASSWORD."
     );
   } else {
     console.log("Todos los smoke tests de ConfIA pasaron correctamente.");
