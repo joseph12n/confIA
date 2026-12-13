@@ -141,6 +141,8 @@ export function InterviewBooth() {
 
   const speakRef = useRef<(text: string, onDone?: () => void) => void>(() => {});
   const startListeningRef = useRef<() => Promise<void>>(async () => {});
+  // AGENTS §4.7: el envío de un turno (formulario o dictado) corta la locución.
+  const cancelSpeechRef = useRef<() => void>(() => {});
 
   const clearHandsFreeTimer = useCallback(() => {
     if (handsFreeTimerRef.current !== null && typeof window !== "undefined") {
@@ -177,6 +179,7 @@ export function InterviewBooth() {
     setErrorMessage(null);
     setIsSendingTurn(true);
     setInputText("");
+    cancelSpeechRef.current();
 
     let resolvedAction = pendingNonVerbalRef.current;
     let resolvedVisualCue: string | undefined;
@@ -292,6 +295,7 @@ export function InterviewBooth() {
   speakRef.current = (text: string, onDone?: () => void) =>
     voice.speakText(text, onDone);
   startListeningRef.current = voice.startListening;
+  cancelSpeechRef.current = voice.cancelSpeech;
 
   useEffect(() => () => clearHandsFreeTimer(), [clearHandsFreeTimer]);
 
