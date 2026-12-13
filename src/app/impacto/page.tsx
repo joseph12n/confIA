@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  BarChartIcon,
-  ClockIcon,
-  Component1Icon,
-  DashboardIcon,
-  ExclamationTriangleIcon,
-  PersonIcon,
-  RadiobuttonIcon,
-  ReloadIcon,
-  TableIcon,
-  TargetIcon,
-} from "@radix-ui/react-icons";
+  AlertTriangle,
+  BarChart3,
+  Clock,
+  Layers,
+  LayoutDashboard,
+  Radio,
+  RefreshCw,
+  Table2,
+  Target,
+  UserRound,
+} from "lucide-react";
 import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
 import { CountUp } from "@/components/motion";
@@ -42,10 +42,10 @@ const ENGINE_LABELS: Record<EvaluationEngine, string> = {
 const HABIT_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
 
 const SECTIONS = [
-  { id: "resumen", label: "Resumen", icon: DashboardIcon },
-  { id: "brechas", label: "Brechas", icon: ExclamationTriangleIcon },
-  { id: "entidades", label: "Entidades", icon: TableIcon },
-  { id: "linea-base", label: "Línea base 2026", icon: ClockIcon },
+  { id: "resumen", label: "Resumen", icon: LayoutDashboard },
+  { id: "brechas", label: "Brechas", icon: AlertTriangle },
+  { id: "entidades", label: "Entidades", icon: Table2 },
+  { id: "linea-base", label: "Línea base 2026", icon: Clock },
 ] as const;
 
 function formatTimestamp(value: string): string {
@@ -131,13 +131,13 @@ export default function ImpactoPage() {
             href={`#${id}`}
             aria-current={isActive ? "true" : undefined}
             className={cn(
-              "flex min-h-11 shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors duration-150 ease-confia",
+              "flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
               isActive
-                ? "bg-interactive text-on-color"
-                : "text-muted hover:bg-canvas-subtle hover:text-ink",
+                ? "bg-primary text-on-color"
+                : "text-muted hover:bg-primary-soft hover:text-ink",
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             {label}
           </a>
         );
@@ -146,10 +146,10 @@ export default function ImpactoPage() {
   );
 
   return (
-    <div className="flex w-full flex-col lg:min-h-[calc(100dvh-4.0625rem)] lg:flex-row">
-      {/* Índice lateral del tablero (distribución tipo Invo) */}
-      <aside className="border-b border-line bg-surface px-4 py-3 lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0 lg:p-4">
-        <p className="hidden px-3 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted lg:block">
+    <div className="niebla-roja flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:flex-row">
+      {/* Índice lateral sobre vidrio */}
+      <aside className="glass-surface border-b border-primary-border/50 px-4 py-3 lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-4">
+        <p className="hidden px-3.5 pb-2 text-xs font-bold uppercase tracking-[0.12em] text-muted lg:block">
           Tablero
         </p>
         {sectionLinks}
@@ -158,10 +158,10 @@ export default function ImpactoPage() {
       <div className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-interactive">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-interactive">
               Alcaldía de Bogotá · Lectura en vivo
             </p>
-            <h1 className="mt-1 font-display text-3xl font-semibold text-ink">
+            <h1 className="mt-1 font-display text-3xl font-black tracking-tight text-ink sm:text-4xl">
               Impacto y brechas de confianza
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
@@ -186,7 +186,7 @@ export default function ImpactoPage() {
               disabled={isRefreshing}
               loading={isRefreshing}
               leadingIcon={
-                <ReloadIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               }
             >
               Actualizar datos
@@ -237,7 +237,7 @@ export default function ImpactoPage() {
                         showAggregates ? <CountUp value={data.kpis.totalSessions} /> : "—"
                       }
                       hint={showAggregates ? "Últimas 4 semanas" : HABIT_HIDDEN_NOTE}
-                      icon={<BarChartIcon className="h-4 w-4" aria-hidden="true" />}
+                      icon={<BarChart3 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                     />
                   </div>
                   <div className="bg-surface p-5">
@@ -254,7 +254,7 @@ export default function ImpactoPage() {
                         )
                       }
                       hint={showAggregates ? "4 ejes del Modelo de Servicio" : HABIT_HIDDEN_NOTE}
-                      icon={<TargetIcon className="h-4 w-4" aria-hidden="true" />}
+                      icon={<Target className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                     />
                   </div>
                   <div className="bg-surface p-5">
@@ -262,7 +262,7 @@ export default function ImpactoPage() {
                       label="Entidades piloto (FT-177)"
                       value={<CountUp value={data.kpis.activeEntities} />}
                       hint="Red CADE · Alcaldías · Hábitat"
-                      icon={<Component1Icon className="h-4 w-4" aria-hidden="true" />}
+                      icon={<Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                     />
                   </div>
                   <div className="bg-surface p-5">
@@ -278,8 +278,9 @@ export default function ImpactoPage() {
                       hint={showAggregates ? "Tono defensivo o sin ruta P2.9" : HABIT_HIDDEN_NOTE}
                       tone="warning"
                       icon={
-                        <ExclamationTriangleIcon
+                        <AlertTriangle
                           className="h-4 w-4"
+                          strokeWidth={1.5}
                           aria-hidden="true"
                         />
                       }
@@ -290,7 +291,7 @@ export default function ImpactoPage() {
 
               <Card padding="none" className="overflow-hidden">
                 <div className="flex flex-col gap-1 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <h2 className="font-display text-lg font-semibold text-ink">
+                  <h2 className="font-display text-lg font-bold text-ink">
                     Hábito de práctica
                   </h2>
                   <p className="text-xs text-muted">
@@ -319,7 +320,7 @@ export default function ImpactoPage() {
                           HABIT_HIDDEN_NOTE
                         )
                       }
-                      icon={<PersonIcon className="h-4 w-4" aria-hidden="true" />}
+                      icon={<UserRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                     />
                   </div>
                   <div className="bg-surface p-5">
@@ -338,25 +339,22 @@ export default function ImpactoPage() {
                           : HABIT_HIDDEN_NOTE
                       }
                       tone="positive"
-                      icon={<ReloadIcon className="h-4 w-4" aria-hidden="true" />}
+                      icon={<RefreshCw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                     />
                   </div>
                 </div>
               </Card>
 
               {data.latestPractice ? (
-                <Card className="relative flex flex-col gap-3 overflow-hidden pl-6 sm:flex-row sm:items-center sm:justify-between">
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-1.5 bg-primary"
-                  />
+                <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <RadiobuttonIcon
+                    <Radio
                       className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                      strokeWidth={1.5}
                       aria-hidden="true"
                     />
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
                         Última práctica registrada
                       </p>
                       <p className="mt-1 text-sm font-medium text-ink">
@@ -422,45 +420,47 @@ export default function ImpactoPage() {
                 </div>
               </Card>
 
-              {/* Tarjeta de acento: la brecha prioritaria */}
+              {/* Única tarjeta rojo sólido de la vista: Brecha prioritaria (§21) */}
               <Card
-                surface="interactive"
-                className="flex min-w-0 flex-col justify-between lg:col-span-4"
+                surface="primary"
+                className="flex min-w-0 flex-col justify-between shadow-raised lg:col-span-4"
               >
                 <div>
-                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] opacity-80">
-                    <ExclamationTriangleIcon
+                  <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-on-color/85">
+                    <AlertTriangle
                       className="h-4 w-4"
+                      strokeWidth={1.5}
                       aria-hidden="true"
                     />
                     Brecha prioritaria detectada
                   </p>
                   {showAggregates ? (
                     <>
-                      <h2 className="mt-3 font-display text-2xl font-semibold leading-tight">
+                      <h2 className="mt-3 font-display text-2xl font-black leading-tight text-on-color">
                         {data.priorityGap.entityName}
                       </h2>
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-on-color/15 px-2.5 py-0.5 text-xs font-semibold">
-                          Eje {data.priorityGap.axis}: {data.priorityGap.label}
+                      <p className="tabular-nums mt-3 font-display text-5xl font-black leading-none text-on-color">
+                        {data.priorityGap.averageScore.toFixed(1)}
+                        <span className="ml-1.5 text-lg font-medium text-on-color/80">
+                          / 10
                         </span>
-                        <span className="tabular-nums text-sm font-bold">
-                          {data.priorityGap.averageScore.toFixed(1)} / 10
-                        </span>
-                      </div>
-                      <p className="mt-4 text-sm leading-relaxed opacity-90">
+                      </p>
+                      <span className="mt-3 inline-flex rounded-full bg-on-color/20 px-3 py-1 text-xs font-semibold text-on-color">
+                        Eje {data.priorityGap.axis}: {data.priorityGap.label}
+                      </span>
+                      <p className="mt-4 text-sm leading-relaxed text-on-color/95">
                         {data.priorityGap.recommendation}
                       </p>
                     </>
                   ) : (
-                    <p className="mt-3 text-sm leading-relaxed opacity-90">
+                    <p className="mt-3 text-sm leading-relaxed text-on-color/95">
                       {HABIT_HIDDEN_NOTE}. La entidad y el puntaje de la brecha se
                       muestran desde {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes.
                     </p>
                   )}
                 </div>
 
-                <p className="mt-6 rounded-sm bg-on-color/10 p-3 text-xs leading-relaxed opacity-85">
+                <p className="mt-6 rounded-sm bg-on-color/15 p-3 text-xs leading-relaxed text-on-color/90">
                   Datos agregados en cumplimiento de la Ley 1581 de 2012 (sin PII
                   ciudadano ni cédulas de servidores).
                 </p>

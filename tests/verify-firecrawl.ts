@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     `peticiones=${noKey.calls.length}, resultado=${JSON.stringify(noKey.result)}`
   );
 
-  // Petición real al endpoint v1/scrape con el contrato que exige la issue #6.
+  // Petición real al endpoint v2/scrape con el contrato que exige la issue #6.
   const ok = await run(() => scrapeResponse("Trámite de ejemplo en la Alcaldía."));
   check(
     "éxito: devuelve el markdown",
@@ -84,7 +84,7 @@ async function main(): Promise<void> {
   );
   check(
     "petición: endpoint de Firecrawl",
-    ok.calls[0]?.url === "https://api.firecrawl.dev/v1/scrape" &&
+    ok.calls[0]?.url === "https://api.firecrawl.dev/v2/scrape" &&
       ok.calls[0]?.init.method === "POST",
     `${ok.calls[0]?.init.method} ${String(ok.calls[0]?.url)}`
   );
