@@ -100,11 +100,12 @@ BASE_URL=https://<deploy>.vercel.app pnpm test:smoke
 BASE_URL=https://<deploy>.vercel.app SMOKE_PASSWORD=<DEMO_USER_PASSWORD> pnpm test:smoke
 ```
 
+La primera corrida es la completa cuando el deploy tiene `DEMO_ACCOUNTS=1`: el script entra por `POST /api/auth/demo-login` con rol `entity_lead` (publica) y `admin` (lee el tablero), sin exponer ninguna contraseña. La segunda ruta (`SMOKE_PASSWORD`) queda para entornos sin acceso demo.
+
 En PowerShell:
 
 ```powershell
 $env:BASE_URL = "https://<deploy>.vercel.app"
-$env:SMOKE_PASSWORD = "<DEMO_USER_PASSWORD>"
 pnpm test:smoke
 ```
 
@@ -141,15 +142,18 @@ La suite corre contra un servidor vivo por HTTP, sin navegador, y termina con c�
 # Servidor local
 BASE_URL=http://127.0.0.1:3000 pnpm test:smoke
 
-# Deploy HTTPS con escritura autenticada
+# Deploy HTTPS: completo con DEMO_ACCOUNTS=1 (demo-login), sin contraseñas
+BASE_URL=https://<deploy> pnpm test:smoke
+
+# Alternativa en entornos sin acceso demo
 BASE_URL=https://<deploy> SMOKE_PASSWORD=<DEMO_USER_PASSWORD> pnpm test:smoke
 ```
 
-Variables: `BASE_URL` (por defecto `http://localhost:3000`), `SMOKE_PASSWORD` (contraseña de la cuenta de escritura) y `SMOKE_DOCUMENT` (documento; por defecto `99887766`, el rol `entity_lead`). Sin `SMOKE_PASSWORD`, las rutas de escritura no se ejercitan: la suite verifica que respondan 401/403 e imprime `[SKIP]` donde no hay nada que comprobar. Si el login está apagado (probe 503), las rutas de escritura se prueban abiertas, como en el modo demo anónimo.
+Variables: `BASE_URL` (por defecto `http://localhost:3000`) y `SMOKE_DOCUMENT` (documento; por defecto `99887766`, el rol `entity_lead`). La sesión se obtiene, en este orden, con `SMOKE_PASSWORD` o con `POST /api/auth/demo-login` (rol `entity_lead` para publicar y `admin` para el tablero) cuando `DEMO_ACCOUNTS=1`. Sin sesión posible, las rutas de escritura no se ejercitan: la suite verifica que respondan 401/403 e imprime `[SKIP]` donde no hay nada que comprobar. Si el login está apagado (probe 503), las rutas de escritura se prueban abiertas, como en el modo demo anónimo.
 
 | # | Check | Comando | Qué demuestra |
 |---|---|---|---|
-| 1 | Login opcional | `BASE_URL=... SMOKE_PASSWORD=... pnpm test:smoke` | `POST /api/auth/login` responde 200 con una cuenta sembrada y la sesión sirve para las rutas de escritura. Sin contraseña, esta línea no se imprime. |
+| 1 | Login opcional | `BASE_URL=... pnpm test:smoke` | La sesión se obtiene con `SMOKE_PASSWORD` o, si el deploy tiene `DEMO_ACCOUNTS=1`, con `POST /api/auth/demo-login` (roles `entity_lead` y `admin`), y sirve para las rutas de escritura y el tablero. Sin contraseña ni acceso demo, esta línea no se imprime. |
 | 2 | Catálogo | `BASE_URL=... pnpm test:smoke` | `GET /api/entities` responde 200, trae al menos 3 entidades priorizadas y 6 escenarios semilla, existe un escenario asociado a la primera entidad y la respuesta llega con `Cache-Control: no-store`. |
 | 3 | Turno del ciudadano | `BASE_URL=... pnpm test:smoke` | `POST /api/chat` respeta el contrato: `reply` no vacío, `emotionLevel` en `low`/`medium`/`high` y `shouldWrapUp` booleano. |
 | 4 | Evaluación | `BASE_URL=... pnpm test:smoke` | `POST /api/evaluate` responde 200 con los 4 puntajes en 1..10, `defensiveToneProb` en 0..1, `feedback.comparisons` como arreglo y la cookie anónima `confia_pid` con `HttpOnly`. |
@@ -172,7 +176,7 @@ Cobertura automatizada complementaria (no es `smoke-api.mjs`, pero sostiene los 
 
 La suite HTTP **no** cubre voz, anti-eco ni permisos de micrófono; el recorrido de navegador cubre L-01, H-01, L-03, T-01, C-01, H-02, P-04 y B-01, pero **no** envía turnos, no evalúa y no publica (escribirían en la base). Lo que sigue es la sección 4 y la pasada manual con micrófono de `docs/CHECKLIST-MICROFONO.md`.
 
-**Efecto secundario:** cada corrida con `SMOKE_PASSWORD` escribe en la base: una sesión evaluada (pasa a ser `latestPractice` del tablero) y un escenario nuevo ("Escenario de humo" o el título del borrador) que queda en el selector de la cabina. Contra el deploy de la demo eso altera lo que ve el jurado. Correr el smoke contra una base de staging, o ejecutar `pnpm db:reset` y `pnpm db:demo-users` después de la corrida de aceptación.
+**Efecto secundario:** cada corrida autenticada (demo-login o `SMOKE_PASSWORD`) escribe en la base: una sesión evaluada (pasa a ser `latestPractice` del tablero) y un escenario nuevo ("Escenario de humo" o el título del borrador) que queda en el selector de la cabina. Contra el deploy de la demo eso altera lo que ve el jurado. Correr el smoke contra una base de staging, o ejecutar `pnpm db:reset` y `pnpm db:demo-users` después de la corrida de aceptación.
 
 ---
 
