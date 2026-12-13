@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildDashboardResponse,
+  filterDashboardInput,
   isSeedSession,
   relativeWeekLabel,
   toWeeklyChartPoints,
@@ -191,5 +192,27 @@ describe("toWeeklyChartPoints", () => {
       points.map((p) => p.average === null),
       [true, true, true, false] // solo la Semana 4 tiene una práctica
     );
+  });
+});
+
+describe("filterDashboardInput", () => {
+  it("filtra por entidad, semana y motor preservando entidades completas", () => {
+    const sessions = [
+      session({ id: "s1", entityId: "e1", evaluationEngine: "gemini", createdAt: daysAgo(1) }),
+      session({ id: "s2", entityId: "e2", evaluationEngine: "mock", createdAt: daysAgo(10) }),
+    ];
+    const base = input(sessions);
+    const byEntity = filterDashboardInput(base, { entityId: "e1" });
+    assert.equal(byEntity.sessions.length, 1);
+    assert.equal(byEntity.sessions[0].id, "s1");
+    assert.equal(byEntity.entities.length, 3);
+
+    const byWeek = filterDashboardInput(base, { week: "Semana 3" });
+    assert.equal(byWeek.sessions.length, 1);
+    assert.equal(byWeek.sessions[0].id, "s2");
+
+    const byEngine = filterDashboardInput(base, { engine: "gemini" });
+    assert.equal(byEngine.sessions.length, 1);
+    assert.equal(byEngine.sessions[0].id, "s1");
   });
 });

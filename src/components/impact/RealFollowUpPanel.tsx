@@ -1,6 +1,7 @@
 "use client";
 
-import { Database, GraduationCap, Star, UserRound, UsersRound } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Database, ExternalLink, GraduationCap, Search, ShieldCheck, Star, UserRound, UsersRound } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -11,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card, SectionHeader, Stat } from "@/components/ui";
+import { Card, SectionHeader, Stat, controlClasses } from "@/components/ui";
 import { CHART_COLORS } from "@/lib/chart-theme";
 import {
   CERTIFICATION_SESSIONS,
@@ -72,10 +73,30 @@ function FunnelBar({
   );
 }
 
-export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
+type EntitySortKey = "people" | "attendances" | "certified";
+
+export function RealFollowUpPanel({
+  data,
+  powerBiUrl = null,
+}: Readonly<{
+  data: SeguimientoData;
+  powerBiUrl?: string | null;
+}>) {
   const { kpis, funnel } = data;
+  const [selectedMonth, setSelectedMonth] = useState<string>("all");
+  const [entityQuery, setEntityQuery] = useState<string>("");
+  const [entitySort, setEntitySort] = useState<EntitySortKey>("people");
+
   const funnelTotal = funnel.one + funnel.two + funnel.threePlus;
-  const chartData = data.monthly.map((m) => ({
+  const filteredMonthly = useMemo(
+    () =>
+      selectedMonth === "all"
+        ? data.monthly
+        : data.monthly.filter((m) => m.month === selectedMonth),
+    [data.monthly, selectedMonth]
+  );
+
+  const chartData = filteredMonthly.map((m) => ({
     month: m.month.slice(0, 3),
     fullMonth: m.month,
     newPeople: m.newPeople,
@@ -83,6 +104,31 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
     attendances: m.attendances,
     sessions: m.sessions,
   }));
+
+  const filteredEntities = useMemo(() => {
+    const q = entityQuery.trim().toLowerCase();
+    const matched = q
+      ? data.entities.rows.filter((row) =>
+          row.entity.toLowerCase().includes(q)
+        )
+      : data.entities.rows;
+
+    return [...matched].sort((a, b) => {
+      if (entitySort === "attendances") return b.attendances - a.attendances;
+      if (entitySort === "certified") {
+        return b.certifiedRatePercent - a.certifiedRatePercent;
+      }
+      return b.people - a.people;
+    });
+  }, [data.entities.rows, entityQuery, entitySort]);
+
+  const filteredCohorts = useMemo(
+    () =>
+      selectedMonth === "all"
+        ? data.cohorts
+        : data.cohorts.filter((c) => c.month === selectedMonth),
+    [data.cohorts, selectedMonth]
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -101,9 +147,27 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
               </>
             }
             actions={
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas-subtle text-interactive">
-                <Database className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {powerBiUrl ? (
+                  <a
+                    href={powerBiUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-interactive/30 bg-interactive-soft px-3 text-xs font-semibold text-interactive transition-colors hover:bg-interactive hover:text-on-color"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                    Abrir Power BI oficial
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-bg px-3 py-1 text-xs font-semibold text-positive">
+                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                    Dataset Power BI seudonimizado (Ley 1581)
+                  </span>
+                )}
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas-subtle text-interactive">
+                  <Database className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </span>
+              </div>
             }
           />
         </div>
@@ -172,6 +236,26 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
           <SectionHeader
             title="Personas por mes"
             description="Quienes llegan por primera vez frente a quienes vuelven."
+            actions={
+              <div className="w-44">
+                <label htmlFor="seguimiento-month-filter" className="sr-only">
+                  Filtrar por mes
+                </label>
+                <select
+                  id="seguimiento-month-filter"
+                  value={selectedMonth}
+                  onChange={(event) => setSelectedMonth(event.target.value)}
+                  className={controlClasses}
+                >
+                  <option value="all">Todos los meses</option>
+                  {data.monthly.map((m) => (
+                    <option key={m.month} value={m.month}>
+                      {m.month}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
           />
           <div className="mt-4 h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -266,7 +350,7 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {data.cohorts.map((row) => (
+                {filteredCohorts.map((row) => (
                   <tr key={row.month} className="hover:bg-surface-muted">
                     <td className="px-5 py-3 font-medium text-ink">{row.month}</td>
                     <td className="tabular-nums px-5 py-3 text-right text-muted">{fmt(row.newPeople)}</td>
@@ -286,11 +370,48 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
         </Card>
 
         <Card padding="none" className="min-w-0 overflow-hidden lg:col-span-7">
-          <div className="border-b border-line px-5 py-4">
+          <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
             <SectionHeader
               title="Certificación por entidad"
               description="Entidades con más servidores formados en 2026."
             />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-44">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
+                <label htmlFor="seguimiento-entity-search" className="sr-only">
+                  Buscar entidad
+                </label>
+                <input
+                  id="seguimiento-entity-search"
+                  type="search"
+                  value={entityQuery}
+                  onChange={(event) => setEntityQuery(event.target.value)}
+                  placeholder="Buscar entidad…"
+                  className={`${controlClasses} pl-8`}
+                />
+              </div>
+              <div className="w-40">
+                <label htmlFor="seguimiento-entity-sort" className="sr-only">
+                  Ordenar entidades
+                </label>
+                <select
+                  id="seguimiento-entity-sort"
+                  value={entitySort}
+                  onChange={(event) =>
+                    setEntitySort(event.target.value as EntitySortKey)
+                  }
+                  className={controlClasses}
+                >
+                  <option value="people">Más personas</option>
+                  <option value="attendances">Más asistencias</option>
+                  <option value="certified">Mayor % certif.</option>
+                </select>
+              </div>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] border-collapse text-left text-sm">
@@ -303,7 +424,7 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {data.entities.rows.map((row) => (
+                {filteredEntities.map((row) => (
                   <tr key={row.entity} className="hover:bg-surface-muted">
                     <td className="px-5 py-3 font-medium text-ink">{row.entity}</td>
                     <td className="tabular-nums px-5 py-3 text-right text-muted">{fmt(row.people)}</td>
@@ -313,6 +434,13 @@ export function RealFollowUpPanel({ data }: { data: SeguimientoData }) {
                     </td>
                   </tr>
                 ))}
+                {filteredEntities.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-5 py-6 text-center text-sm text-muted">
+                      Ninguna entidad coincide con “{entityQuery}”.
+                    </td>
+                  </tr>
+                ) : null}
               </tbody>
             </table>
           </div>

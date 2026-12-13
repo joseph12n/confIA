@@ -130,6 +130,44 @@ function competencyAverages(group: DashboardSessionInput[]) {
   };
 }
 
+export interface DashboardQueryFilters {
+  entityId?: string;
+  week?: string;
+  engine?: EvaluationEngine;
+}
+
+/**
+ * Filtra las sesiones por entidad, semana relativa o motor manteniendo la lista
+ * completa de entidades para los selectores del tablero.
+ */
+export function filterDashboardInput(
+  input: DashboardInput,
+  filters: DashboardQueryFilters
+): DashboardInput {
+  const now = input.now ?? new Date();
+  const hasEntity = Boolean(filters.entityId && filters.entityId !== "all");
+  const hasWeek = Boolean(filters.week && filters.week !== "all");
+  const hasEngine = Boolean(filters.engine);
+
+  if (!hasEntity && !hasWeek && !hasEngine) {
+    return input;
+  }
+
+  const filtered = input.sessions.filter((session) => {
+    if (hasEntity && session.entityId !== filters.entityId) return false;
+    if (hasEngine && session.evaluationEngine !== filters.engine) return false;
+    if (hasWeek && relativeWeekLabel(session.createdAt, now) !== filters.week) {
+      return false;
+    }
+    return true;
+  });
+
+  return {
+    ...input,
+    sessions: filtered,
+  };
+}
+
 export function buildDashboardResponse(input: DashboardInput): DashboardResponse {
   const now = input.now ?? new Date();
   const { entities, sessions, scenarioTitles } = input;

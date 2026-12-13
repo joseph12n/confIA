@@ -12,10 +12,11 @@ import {
 } from "recharts";
 import { CHART_COLORS } from "@/lib/chart-theme";
 import { toWeeklyChartPoints } from "@/lib/dashboard";
-import type { WeeklyPoint } from "@/lib/schemas";
+import type { CompetencyKey, WeeklyPoint } from "@/lib/schemas";
 
 interface WeeklyEvolutionChartProps {
-  data: WeeklyPoint[];
+  readonly data: WeeklyPoint[];
+  readonly highlightedCompetency?: CompetencyKey | "all";
 }
 
 const SERIES = [
@@ -33,7 +34,15 @@ const SERIES = [
   },
 ] as const;
 
-export function WeeklyEvolutionChart({ data }: WeeklyEvolutionChartProps) {
+export function WeeklyEvolutionChart({
+  data,
+  highlightedCompetency = "all",
+}: Readonly<WeeklyEvolutionChartProps>) {
+  const visibleSeries =
+    highlightedCompetency === "all"
+      ? SERIES
+      : SERIES.filter((series) => series.key === highlightedCompetency);
+
   return (
     <div className="h-[320px] w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -66,14 +75,14 @@ export function WeeklyEvolutionChart({ data }: WeeklyEvolutionChartProps) {
             labelStyle={{ color: CHART_COLORS.ink, fontWeight: 600 }}
           />
           <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-          {SERIES.map((series) => (
+          {visibleSeries.map((series) => (
             <Line
               key={series.key}
               type="monotone"
               dataKey={series.key}
               name={series.name}
               stroke={series.color}
-              strokeWidth={2}
+              strokeWidth={highlightedCompetency === series.key ? 3 : 2}
               dot={{ r: 4 }}
               activeDot={{ r: 6 }}
             />

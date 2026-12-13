@@ -15,6 +15,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
+import {
+  INITIAL_IMPACT_FILTERS,
+  ImpactFiltersBar,
+  type ImpactEntityOption,
+  type ImpactFiltersState,
+} from "@/components/impact/ImpactFiltersBar";
 import { RealFollowUpPanel } from "@/components/impact/RealFollowUpPanel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
 import { CountUp } from "@/components/motion";
@@ -78,49 +84,93 @@ function formatTimestamp(value: string): string {
   });
 }
 
+function resolvePowerBiUrl(): string | null {
+  const candidate = process.env.NEXT_PUBLIC_POWERBI_URL?.trim() ?? "";
+  return candidate.startsWith("https://") ? candidate : null;
+}
+
+function buildDashboardUrl(filters: ImpactFiltersState): string {
+  const params = new URLSearchParams();
+  if (filters.entityId !== "all") params.set("entityId", filters.entityId);
+  if (filters.week !== "all") params.set("week", filters.week);
+  if (filters.engine !== "all") params.set("engine", filters.engine);
+  const queryString = params.toString();
+  return queryString ? `/api/dashboard?${queryString}` : "/api/dashboard";
+}
+
+function scrollToSectionById(sectionId: string) {
+  document
+    .getElementById(sectionId)
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 export default function ImpactoPage() {
+  const powerBiUrl = resolvePowerBiUrl();
   const [data, setData] = useState<DashboardResponse | null>(null);
+  const [entityOptions, setEntityOptions] = useState<ImpactEntityOption[]>([]);
+  const [filters, setFilters] = useState<ImpactFiltersState>(INITIAL_IMPACT_FILTERS);
   const [seguimiento, setSeguimiento] = useState<SeguimientoData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>(SECTIONS[0].id);
 
-  const loadDashboard = useCallback(async (isManual = false) => {
-    if (isManual) setIsRefreshing(true);
-    void fetchSeguimiento().then(setSeguimiento);
-    try {
-      const res = await fetch("/api/dashboard", { cache: "no-store" });
-      if (res.status === 401) {
-        setData(null);
-        window.location.replace("/login?next=/impacto");
-        return;
+  const loadDashboard = useCallback(
+    async (
+      isManual = false,
+      activeFilters: ImpactFiltersState = INITIAL_IMPACT_FILTERS
+    ) => {
+      if (isManual) setIsRefreshing(true);
+      void fetchSeguimiento().then(setSeguimiento);
+      try {
+        const res = await fetch(buildDashboardUrl(activeFilters), {
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          setData(null);
+          window.location.replace("/login?next=/impacto");
+          return;
+        }
+        if (res.status === 403) {
+          setData(null);
+          window.location.replace("/");
+          return;
+        }
+        if (!res.ok) throw new Error("No se pudo consultar el tablero.");
+        const json = (await res.json()) as DashboardResponse;
+        setData(json);
+        setEntityOptions((current) =>
+          current.length > 0
+            ? current
+            : json.entityComparison.map((e) => ({
+                entityId: e.entityId,
+                entityName: e.entityName,
+              }))
+        );
+        setError(null);
+      } catch {
+        setError("Error cargando métricas en tiempo real.");
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-      if (res.status === 403) {
-        setData(null);
-        window.location.replace("/");
-        return;
-      }
-      if (!res.ok) throw new Error("No se pudo consultar el tablero.");
-      const json = (await res.json()) as DashboardResponse;
-      setData(json);
-      setError(null);
-    } catch {
-      setError("Error cargando métricas en tiempo real.");
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+    },
+    []
+  );
+
+  function handleFiltersChange(next: ImpactFiltersState) {
+    setFilters(next);
+    void loadDashboard(true, next);
+  }
 
   useEffect(() => {
-    loadDashboard(false);
+    void loadDashboard(false, INITIAL_IMPACT_FILTERS);
 
     function handlePageShow(event: PageTransitionEvent) {
       if (event.persisted) {
         setData(null);
         setIsLoading(true);
-        void loadDashboard(false);
+        void loadDashboard(false, INITIAL_IMPACT_FILTERS);
       }
     }
 
@@ -176,6 +226,11 @@ export default function ImpactoPage() {
             key={id}
             href={`#${id}`}
             aria-current={isActive ? "true" : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              setActiveSection(id);
+              scrollToSectionById(id);
+            }}
             className={cn(
               "flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
               isActive
@@ -193,8 +248,8 @@ export default function ImpactoPage() {
 
   return (
     <div className="niebla-roja flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:flex-row">
-      {/* Índice lateral sobre vidrio */}
-      <aside className="glass-surface border-b border-primary-border/50 px-4 py-3 lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-4">
+      {/* Índice lateral sticky que acompaña el scroll en móvil y escritorio */}
+      <aside className="glass-surface sticky top-14 z-30 border-b border-primary-border/50 px-4 py-2.5 backdrop-blur-md sm:top-16 lg:z-10 lg:h-[calc(100dvh-4rem)] lg:w-60 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-4">
         <p className="hidden px-3.5 pb-2 text-xs font-bold uppercase tracking-[0.12em] text-muted lg:block">
           Tablero
         </p>
@@ -228,7 +283,7 @@ export default function ImpactoPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => loadDashboard(true)}
+              onClick={() => void loadDashboard(true, filters)}
               disabled={isRefreshing}
               loading={isRefreshing}
               leadingIcon={
@@ -262,7 +317,19 @@ export default function ImpactoPage() {
           </Card>
         ) : (
           <>
-            <section id="resumen" className="flex scroll-mt-24 flex-col gap-4">
+            <ImpactFiltersBar
+              filters={filters}
+              entityOptions={entityOptions}
+              powerBiUrl={powerBiUrl}
+              hasSeguimiento={seguimiento !== null}
+              onChange={handleFiltersChange}
+              onJumpToSeguimiento={() => {
+                setActiveSection("seguimiento");
+                scrollToSectionById("seguimiento");
+              }}
+            />
+
+            <section id="resumen" className="flex scroll-mt-28 flex-col gap-4 lg:scroll-mt-24">
               {privacy.showDemoSessionsNotice && (data.kpis.demoSessions ?? 0) > 0 ? (
                 <Alert tone="info" title="Datos oficiales integrados · Alcaldía de Bogotá">
                   Integra los registros históricos del programa{" "}
@@ -441,7 +508,7 @@ export default function ImpactoPage() {
 
             <section
               id="brechas"
-              className="grid scroll-mt-24 gap-6 lg:grid-cols-12"
+              className="grid scroll-mt-28 gap-6 lg:scroll-mt-24 lg:grid-cols-12"
             >
               <Card className="min-w-0 lg:col-span-8">
                 <SectionHeader
@@ -456,7 +523,10 @@ export default function ImpactoPage() {
                 />
                 <div className="mt-4">
                   {showAggregates ? (
-                    <WeeklyEvolutionChart data={data.weeklyEvolution} />
+                    <WeeklyEvolutionChart
+                      data={data.weeklyEvolution}
+                      highlightedCompetency={filters.competency}
+                    />
                   ) : (
                     <p className="rounded-sm bg-canvas-subtle p-4 text-sm text-muted">
                       {HABIT_HIDDEN_NOTE}.
@@ -512,7 +582,7 @@ export default function ImpactoPage() {
               </Card>
             </section>
 
-            <section id="entidades" className="scroll-mt-24">
+            <section id="entidades" className="scroll-mt-28 lg:scroll-mt-24">
               <Card padding="none" className="overflow-hidden">
                 <div className="border-b border-line px-5 py-4">
                   <SectionHeader
@@ -530,16 +600,40 @@ export default function ImpactoPage() {
                         <th scope="col" className="px-5 py-3 text-right font-semibold">
                           Sesiones
                         </th>
-                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                        <th
+                          scope="col"
+                          className={cn(
+                            "px-5 py-3 text-right font-semibold",
+                            filters.competency === "empathy" ? "bg-interactive-soft text-interactive" : ""
+                          )}
+                        >
                           Empatía
                         </th>
-                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                        <th
+                          scope="col"
+                          className={cn(
+                            "px-5 py-3 text-right font-semibold",
+                            filters.competency === "clarity" ? "bg-interactive-soft text-interactive" : ""
+                          )}
+                        >
                           Claridad
                         </th>
-                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                        <th
+                          scope="col"
+                          className={cn(
+                            "px-5 py-3 text-right font-semibold",
+                            filters.competency === "deescalation" ? "bg-interactive-soft text-interactive" : ""
+                          )}
+                        >
                           Tensión
                         </th>
-                        <th scope="col" className="px-5 py-3 text-right font-semibold">
+                        <th
+                          scope="col"
+                          className={cn(
+                            "px-5 py-3 text-right font-semibold",
+                            filters.competency === "resolution" ? "bg-interactive-soft text-interactive" : ""
+                          )}
+                        >
                           Resolución P2.9
                         </th>
                         <th scope="col" className="px-5 py-3 text-right font-semibold">
@@ -565,16 +659,36 @@ export default function ImpactoPage() {
                           <td className="tabular-nums px-5 py-4 text-right text-muted">
                             {showRowMetrics ? row.sessions : "—"}
                           </td>
-                          <td className="tabular-nums px-5 py-4 text-right">
+                          <td
+                            className={cn(
+                              "tabular-nums px-5 py-4 text-right",
+                              filters.competency === "empathy" ? "bg-interactive-soft/60 font-bold text-interactive" : ""
+                            )}
+                          >
                             {showRowMetrics ? row.empathy.toFixed(1) : "—"}
                           </td>
-                          <td className="tabular-nums px-5 py-4 text-right">
+                          <td
+                            className={cn(
+                              "tabular-nums px-5 py-4 text-right",
+                              filters.competency === "clarity" ? "bg-interactive-soft/60 font-bold text-interactive" : ""
+                            )}
+                          >
                             {showRowMetrics ? row.clarity.toFixed(1) : "—"}
                           </td>
-                          <td className="tabular-nums px-5 py-4 text-right">
+                          <td
+                            className={cn(
+                              "tabular-nums px-5 py-4 text-right",
+                              filters.competency === "deescalation" ? "bg-interactive-soft/60 font-bold text-interactive" : ""
+                            )}
+                          >
                             {showRowMetrics ? row.deescalation.toFixed(1) : "—"}
                           </td>
-                          <td className="tabular-nums px-5 py-4 text-right font-semibold">
+                          <td
+                            className={cn(
+                              "tabular-nums px-5 py-4 text-right font-semibold",
+                              filters.competency === "resolution" ? "bg-interactive-soft/60 font-bold text-interactive" : ""
+                            )}
+                          >
                             {showRowMetrics ? row.resolution.toFixed(1) : "—"}
                           </td>
                           <td className="tabular-nums px-5 py-4 text-right font-bold text-interactive">
@@ -606,12 +720,12 @@ export default function ImpactoPage() {
             </section>
 
             {seguimiento ? (
-              <section id="seguimiento" className="scroll-mt-24">
-                <RealFollowUpPanel data={seguimiento} />
+              <section id="seguimiento" className="scroll-mt-28 lg:scroll-mt-24">
+                <RealFollowUpPanel data={seguimiento} powerBiUrl={powerBiUrl} />
               </section>
             ) : null}
 
-            <section id="linea-base" className="scroll-mt-24">
+            <section id="linea-base" className="scroll-mt-28 lg:scroll-mt-24">
               <Baseline2026Panel />
             </section>
           </>
