@@ -131,11 +131,6 @@ function ChangePasswordForm({ onClose, onChanged }: ChangePasswordFormProps) {
         event.preventDefault();
         onClose();
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
       aria-labelledby="change-password-title"
       className="m-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-[#E2E8F0] bg-white p-5 backdrop:bg-[#0F172A]/40"
     >
