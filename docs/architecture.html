@@ -2,6 +2,7 @@
 <html lang="es" data-theme="dark" data-preset="classic">
 <head>
   <meta charset="UTF-8">
+  <title>Arquitectura — confIA</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
   <meta name="generator" content="archify 3.3.5">
@@ -169,7 +170,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </style>
   <style>
     /* ==========================================================
-       THEME VARIABLES — switch by toggling [data-theme] on <html>
+       THEME VARIABLES — switch by toggling [data-theme] on the root element
        ========================================================== */
     :root,
     [data-theme="dark"] {
@@ -9137,7 +9138,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var t0 = Math.min.apply(null, spans.map(function (span) { return span.start; }));
         var t1 = Math.max.apply(null, spans.map(function (span) { return span.end; }));
         if (!(t1 > t0)) return 0;
-        var ruler = spans.reduce(function (best, span) { return span.end - span.start > best.end - best.start ? span : best; });
+        var ruler = spans.reduce(function (best, span) { return span.end - span.start > best.end - best.start ? span : best; }, spans[0]);
         var pxPerUnit = ruler.width / Math.max(ruler.end - ruler.start, 1e-9);
         var x0 = ruler.x - (ruler.start - t0) * pxPerUnit;
         var lead = 0.35;
