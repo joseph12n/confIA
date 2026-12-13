@@ -23,6 +23,8 @@ const ENGINE_LABELS: Record<EvaluationEngine, string> = {
   mock: "Simulado (sin IA)",
 };
 
+const HABIT_HIDDEN_NOTE = `Oculto por privacidad: menos de ${MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes`;
+
 export default function ImpactoPage() {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -65,6 +67,10 @@ export default function ImpactoPage() {
       </div>
     );
   }
+
+  // Privacidad (Ley 1581): con pocos participantes, el conteo y la tasa de retorno
+  // describen a personas concretas igual que la distribución, así que se ocultan juntos.
+  const showHabitKpis = data.kpis.participants >= MIN_PARTICIPANTS_FOR_DISTRIBUTION;
 
   return (
     <div className="space-y-6">
@@ -208,20 +214,17 @@ export default function ImpactoPage() {
             Participantes (identidad anónima)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#0F172A]">
-            {data.kpis.participants}
+            {showHabitKpis ? data.kpis.participants : "—"}
           </div>
           <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            {data.kpis.participants >= MIN_PARTICIPANTS_FOR_DISTRIBUTION ? (
+            {showHabitKpis ? (
               <>
                 1 práctica: {data.kpis.sessionsDistribution.one} · 2:{" "}
                 {data.kpis.sessionsDistribution.two} · 3+:{" "}
                 {data.kpis.sessionsDistribution.threePlus}
               </>
             ) : (
-              <>
-                Distribución oculta con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION}{" "}
-                participantes
-              </>
+              HABIT_HIDDEN_NOTE
             )}
           </div>
         </div>
@@ -231,10 +234,12 @@ export default function ImpactoPage() {
             Vuelven (3+ prácticas)
           </div>
           <div className="tabular-nums mt-1 text-2xl font-bold text-[#059669]">
-            {data.kpis.repeatRatePercent}%
+            {showHabitKpis ? `${data.kpis.repeatRatePercent}%` : "—"}
           </div>
           <div className="tabular-nums mt-1 text-[11px] text-[#475569]">
-            Línea base 2026: {BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones
+            {showHabitKpis
+              ? `Línea base 2026: ${BASELINE_2026.threePlusRatePercent}% llegó a 3+ sesiones`
+              : HABIT_HIDDEN_NOTE}
           </div>
         </div>
       </div>
