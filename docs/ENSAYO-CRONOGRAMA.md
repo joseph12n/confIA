@@ -317,12 +317,11 @@ presentador.
 | 7 | Cierre | 4.19 s | 1:07.65 | 1:11.84 |
 | — | **Total** | **71.84 s** | | |
 
-**Hallazgo:** la narración cubre el **51 % de los 2:20**. Las líneas del guion son cortas y
-dejan silencios de 4 a 17 s dentro de cada ventana. Antes de grabar hay que decidir una de
-dos cosas:
-
-1. **Ampliar el guion** hasta ~2:05–2:15 de voz (≈ 140 palabras más, repartidas por escena).
-2. **Aceptar un video más corto** (~1:15–1:20) con la narración actual y música de fondo.
+**Decisión (2026-12-13):** la narración cubre el **51 % de los 2:20** y así se queda. No se
+amplía el guion: los silencios de 4 a 17 s por escena son intencionales y se llenan con
+**música de fondo (con licencia) y animaciones del software** (zoom, spotlight, contadores,
+transiciones). El ensayo 2 usa el TTS como metrónomo para verificar que cada acto entra en su
+ventana.
 
 Artefactos en `artifacts/rehearsal/narracion/`: `vo-01…vo-07.mp3`, `narracion-completa.mp3`,
 `timeline.json` y `cues.md`. Regenerar:
@@ -331,6 +330,11 @@ Artefactos en `artifacts/rehearsal/narracion/`: `vo-01…vo-07.mp3`, `narracion-
 pip install edge-tts
 edge-tts --voice es-CO-SalomeNeural --rate=-4% --text "<línea de la escena>" --write-media vo-01-hero.mp3
 ```
+
+**Para el video:** `narracion-completa.mp3` es una lectura continua de 71,84 s, no una pista
+de 2:18. En Remotion hay que colocar cada `vo-0N` en el **inicio objetivo de su escena**
+(0, 10, 28, 58, 88, 110 y 130 s) y cubrir el resto con música y animación del software. El
+master solo sirve para escuchar el tono y el ritmo de la voz.
 
 ---
 
@@ -341,7 +345,7 @@ Se completa al terminar cada pasada, sin redondear a la baja. El total es la sum
 | Ensayo | Fecha | Entorno | Acto 1 | Acto 2 | Acto 3 | Cierre | Total | Resultado | Notas |
 |---|---|---|---:|---:|---:|---:|---:|---|---|
 | 1 — Automatizado (`rehearsal-timed.mjs`, 4 turnos) | 2026-12-13 | Producción | 6.31 s | 8.65 s | 3.66 s | — | 18.62 s (23.62 s con cierre) | PASA | Nivel «Nivel superado (≥ 8.0)»; sesión `2bb0b48e…`; escenario `3c2527a1…`; 13/13 señales |
-| 2 — Manual con voz | | Producción | | | | | | | |
+| 2 — Narrado con TTS (`REHEARSAL_PACED=true`) | 2026-12-13 | Producción | 5.52 s | 8.08 s | 3.06 s | — | **138.01 s** | PASA | Actos dentro de sus ventanas (28–58, 58–88, 110–130 s); 14/14 señales; sesión `6ebf0b30…`; la voz del master termina a 1:11 y el resto es silencio intencional |
 
 Cómo decidir el resultado:
 
