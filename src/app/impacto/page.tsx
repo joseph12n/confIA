@@ -546,6 +546,17 @@ export default function ImpactoPage() {
                     </tbody>
                   </table>
                 </div>
+                {/* Nota de #72, perdida al fusionar #75: explica las filas con «—». */}
+                {data.entityComparison.some(
+                  (row) => !showEntityComparisonMetrics(row.sessions, data.kpis.participants)
+                ) ? (
+                  <p className="border-t border-line px-5 py-3 text-xs text-muted">
+                    Las filas con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} sesiones (o
+                    con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes en el
+                    tablero) muestran «—» en todas sus columnas por privacidad (Ley 1581 de
+                    2012).
+                  </p>
+                ) : null}
               </Card>
             </section>
 
