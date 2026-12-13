@@ -37,6 +37,9 @@
  *
  * Medición: `performance.now()` en cada paso. El acto 2 se automatiza por
  * teclado (sin micrófono): certifica el flujo, no la voz ni el anti-eco.
+ * Envía los 4 turnos que admite la cabina (`MAX_SERVER_TURNS` en
+ * src/components/interview/InterviewBooth.tsx); al 4.º el campo se bloquea y
+ * queda disponible *Finalizar y Evaluar*.
  */
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -84,11 +87,16 @@ const ACTS = {
 const HABITAT_URL =
   "https://habitatbogota.gov.co/transparencia/tramites-y-servicios/acompanamiento-en-servicios-publicos";
 
-/** Tres turnos de teclado, sin micrófono, con trato digno y cierre explícito. */
+/**
+ * Cuatro turnos de teclado (el máximo de la cabina), sin micrófono, con trato
+ * digno, acción concreta y cierre explícito. Cada turno recibe respuesta del
+ * ciudadano antes de enviar el siguiente.
+ */
 const TURNS = [
   "Buenos días, don Álvaro. Gracias por esperar y lamento mucho que lo hayan devuelto sin explicarle. Revisemos juntos su carpeta ahora mismo.",
   "Lo que falta es únicamente la copia del documento de identidad; no necesita volver mañana ni hacer otra fila. Hoy mismo le radico la solicitud y le entrego el número de caso.",
   "Le confirmo el paso a seguir: con este radicado tendrá respuesta en cinco días hábiles. ¿Le queda alguna duda antes de despedirnos?",
+  "Y para que quede tranquilo: le dejo por escrito el número de radicado y el nombre de la persona que lo atendió, para que no tenga que repetir su historia. Si en esos cinco días hábiles no recibe respuesta, vuelve con este papel y lo atiendo yo mismo, sin fila.",
 ];
 
 /** Selector de la tarjeta de accesos demo del jurado (login/page.tsx). */
@@ -576,12 +584,12 @@ async function act2(browser) {
     });
   }
   signal(
-    "A2: los 3 turnos reciben respuesta del ciudadano",
+    `A2: los ${TURNS.length} turnos reciben respuesta del ciudadano`,
     turnsWithReply === TURNS.length,
     `${turnsWithReply}/${TURNS.length}`
   );
 
-  await step("A2", "captura de los 3 turnos", async () => {
+  await step("A2", `captura de los ${TURNS.length} turnos`, async () => {
     await shot(page, "04-acto2-turnos.png");
     return { transcript: await lastCitizenText(page) };
   });
@@ -645,6 +653,23 @@ async function act2(browser) {
       `reporte: ${shownScore ?? "—"} · API: ${expectedScore ?? "—"}`
     );
 
+    // Píldora de nivel: "Nivel superado (≥ 8.0)" o "Faltan X pts · Reintentar nivel".
+    // Se registra para no depender de la captura, que se sobrescribe entre corridas.
+    const levelText = (
+      await page
+        .getByText(/Nivel superado|Faltan \d+(?:[.,]\d+)? pts/i)
+        .first()
+        .innerText()
+        .catch(() => "")
+    )
+      .replace(/\s+/g, " ")
+      .trim();
+    signal(
+      "A2: el reporte indica el estado del nivel",
+      levelText.length > 0,
+      levelText || "sin píldora de nivel"
+    );
+
     await shot(page, "05-acto2-reporte.png");
     return {
       status: response.status(),
@@ -652,6 +677,7 @@ async function act2(browser) {
       axes,
       overallScore: payload?.overallScore ?? null,
       shownScore,
+      levelText,
     };
   });
 
