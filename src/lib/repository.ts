@@ -1,3 +1,4 @@
+import type { UserRole } from "@/lib/auth/jwt";
 import { query } from "@/lib/db";
 import type { DashboardInput, DashboardSessionInput } from "@/lib/dashboard";
 import type {
@@ -117,6 +118,7 @@ export interface NewPracticeSession {
   evaluationEngine: EvaluationEngine;
   feedback: CoachFeedback;
   participantKey?: string | null;
+  userId?: string | null;
 }
 
 /**
@@ -130,9 +132,9 @@ export async function insertPracticeSession(
        entity_id, scenario_id, server_name, transcript_json,
        score_empathy, score_clarity, score_deescalation, score_resolution,
        flag_defensive_prob, flag_no_route_prob, evaluation_engine, feedback_json,
-       participant_key
+       participant_key, user_id
      )
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)
      RETURNING id, created_at`,
     [
       session.entityId,
@@ -148,6 +150,7 @@ export async function insertPracticeSession(
       session.evaluationEngine,
       JSON.stringify(session.feedback),
       session.participantKey ?? null,
+      session.userId ?? null,
     ]
   );
 
@@ -235,4 +238,172 @@ export async function loadDashboardInputFromDatabase(now = new Date()): Promise<
   });
 
   return { source: "database", entities: entityRows, scenarioTitles, sessions, now };
+}
+
+export interface AuthUserRecord {
+  id: string;
+  documentHash: string;
+  passwordHash: string;
+  displayAlias: string;
+  entityId: string | null;
+  role: UserRole;
+  mustChangePassword: boolean;
+}
+
+export interface ProvisionedUserInput {
+  documentHash: string;
+  passwordHash: string;
+  displayAlias: string;
+  entityId: string | null;
+  role: UserRole;
+}
+
+interface AuthUserRow {
+  id: string;
+  document_hash: string;
+  password_hash: string;
+  display_alias: string;
+  entity_id: string | null;
+  role: UserRole;
+  must_change_password: boolean;
+}
+
+function toAuthUser(row: AuthUserRow): AuthUserRecord {
+  return {
+    id: row.id,
+    documentHash: row.document_hash,
+    passwordHash: row.password_hash,
+    displayAlias: row.display_alias,
+    entityId: row.entity_id,
+    role: row.role,
+    mustChangePassword: row.must_change_password,
+  };
+}
+
+export async function findUserByDocumentHash(
+  documentHash: string
+): Promise<AuthUserRecord | null> {
+  const rows = await query<AuthUserRow>(
+    `SELECT id, document_hash, password_hash, display_alias, entity_id, role, must_change_password
+       FROM users
+      WHERE document_hash = $1
+      LIMIT 1`,
+    [documentHash]
+  );
+  const row = rows[0];
+  return row ? toAuthUser(row) : null;
+}
+
+export async function findUserById(id: string): Promise<AuthUserRecord | null> {
+  if (!isUuid(id)) return null;
+
+  const rows = await query<AuthUserRow>(
+    `SELECT id, document_hash, password_hash, display_alias, entity_id, role, must_change_password
+       FROM users
+      WHERE id = $1
+      LIMIT 1`,
+    [id]
+  );
+  const row = rows[0];
+  return row ? toAuthUser(row) : null;
+}
+
+export async function updateUserPassword(
+  id: string,
+  passwordHash: string
+): Promise<void> {
+  await query(
+    `UPDATE users
+        SET password_hash = $2, must_change_password = FALSE, updated_at = NOW()
+      WHERE id = $1`,
+    [id, passwordHash]
+  );
+}
+
+export async function insertProvisionedUsers(
+  users: ProvisionedUserInput[]
+): Promise<string[]> {
+  const inserted: string[] = [];
+
+  for (const user of users) {
+    const rows = await query<{ id: string }>(
+      `INSERT INTO users (document_hash, password_hash, display_alias, entity_id, role, must_change_password)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
+       ON CONFLICT (document_hash) DO NOTHING
+       RETURNING id`,
+      [user.documentHash, user.passwordHash, user.displayAlias, user.entityId, user.role]
+    );
+    if (rows.length > 0) {
+      inserted.push(user.documentHash);
+    }
+  }
+
+  return inserted;
+}
+
+export interface UserProgressRecord {
+  sessions: number;
+  averageScore: number;
+  streakDays: number;
+  points: number;
+}
+
+export function computeStreakDays(days: string[], now: Date): number {
+  if (days.length === 0) return 0;
+
+  const dayMs = 86_400_000;
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const lastDay = Date.parse(`${days[0]}T00:00:00Z`);
+
+  if (Math.round((todayUtc - lastDay) / dayMs) > 1) return 0;
+
+  let streak = 1;
+  for (let index = 1; index < days.length; index += 1) {
+    const previous = Date.parse(`${days[index - 1]}T00:00:00Z`);
+    const current = Date.parse(`${days[index]}T00:00:00Z`);
+    if (Math.round((previous - current) / dayMs) !== 1) break;
+    streak += 1;
+  }
+
+  return streak;
+}
+
+interface UserProgressRow {
+  sessions: number;
+  average_score: string;
+  points: number;
+}
+
+interface UserDayRow {
+  day: string;
+}
+
+export async function loadUserProgress(
+  userId: string,
+  now = new Date()
+): Promise<UserProgressRecord> {
+  const [totals] = await query<UserProgressRow>(
+    `SELECT COUNT(*)::int AS sessions,
+            COALESCE(ROUND(AVG((score_empathy + score_clarity + score_deescalation + score_resolution) / 4)::numeric, 1), 0)::text AS average_score,
+            COALESCE(SUM(CASE WHEN ((score_empathy + score_clarity + score_deescalation + score_resolution) / 4) >= 7.5 THEN 15 ELSE 10 END), 0)::int AS points
+       FROM practice_sessions
+      WHERE user_id = $1`,
+    [userId]
+  );
+
+  const dayRows = await query<UserDayRow>(
+    `SELECT DISTINCT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+       FROM practice_sessions
+      WHERE user_id = $1
+      ORDER BY day DESC
+      LIMIT 90`,
+    [userId]
+  );
+
+  return {
+    sessions: totals?.sessions ?? 0,
+    averageScore: Number(totals?.average_score ?? 0),
+    streakDays: computeStreakDays(dayRows.map((row) => row.day), now),
+    points: totals?.points ?? 0,
+  };
 }

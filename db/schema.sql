@@ -61,3 +61,21 @@ CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_id ON practice_sessions(
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_created_at ON practice_sessions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_entity_created ON practice_sessions(entity_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_participant_key ON practice_sessions(participant_key);
+
+-- Autenticación (#52): usuarios aprovisionados por script, nunca por auto-registro.
+-- El documento se guarda solo como HMAC-SHA256 con AUTH_PEPPER, jamás en claro.
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_hash TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  display_alias TEXT NOT NULL,
+  entity_id UUID REFERENCES entities(id),
+  role TEXT NOT NULL CHECK (role IN ('server', 'entity_lead', 'admin')),
+  must_change_password BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id);
+
+CREATE INDEX IF NOT EXISTS idx_practice_sessions_user_id ON practice_sessions(user_id);
