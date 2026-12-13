@@ -78,12 +78,9 @@ y reescribe su contraseña en cada ejecución, así que el entorno es reproducib
 La contraseña sale de `DEMO_USER_PASSWORD` (`.env.local`); **nunca** está escrita
 en el código ni se commitea.
 
-Con `DEMO_ACCOUNTS=1` (y `DEMO_USER_PASSWORD` definida) la vista `/login` muestra
-los **tres accesos de 1 clic** para el jurado. Los botones no simulan sesión:
-piden las cuentas a `GET /api/auth/demo-accounts` (endpoint de desarrollo que
-responde 404 en producción o si el flag está apagado) y luego envían documento y
-contraseña al `POST /api/auth/login` real, así que el flujo, el hash y los roles
-son los mismos que en el formulario.
+Con `DEMO_ACCOUNTS=1` y `NEXT_PUBLIC_APP_ENV` distinto de `"production"` (por ejemplo `demo` en Vercel durante la hackatón), la vista `/login` muestra
+los **tres accesos de 1 clic** para el jurado. Los botones no simulan sesión ni reciben contraseñas en el cliente:
+piden la lista de roles a `GET /api/auth/demo-accounts` (responde 404 si `NEXT_PUBLIC_APP_ENV=production` o si el flag está apagado) y autentican del lado servidor en `POST /api/auth/demo-login`, emitiendo la misma cookie `HttpOnly` contra las cuentas sembradas en PostgreSQL por `pnpm db:demo-users`.
 
 ## Esquema
 

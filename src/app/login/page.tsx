@@ -14,7 +14,6 @@ interface DemoAccountOption {
 }
 
 interface DemoAccess {
-  password: string;
   accounts: DemoAccountOption[];
 }
 
@@ -24,7 +23,6 @@ function isDemoAccess(value: unknown): value is DemoAccess {
   }
   const candidate = value as Record<string, unknown>;
   return (
-    typeof candidate.password === "string" &&
     Array.isArray(candidate.accounts) &&
     candidate.accounts.every((account) => {
       if (typeof account !== "object" || account === null) {
@@ -48,9 +46,8 @@ export default function LoginPage() {
   const [demoAccess, setDemoAccess] = useState<DemoAccess | null>(null);
   const [demoLoadingRole, setDemoLoadingRole] = useState<string | null>(null);
 
-  // Acceso rápido solo si el servidor lo habilita (DEMO_ACCOUNTS=1, fuera de
-  // producción). Las credenciales se piden al backend en runtime: nunca están
-  // escritas en el bundle.
+  // Acceso rápido solo si el servidor lo habilita (DEMO_ACCOUNTS=1 fuera de
+  // producción real). La sesión se emite en servidor vía POST /api/auth/demo-login.
   useEffect(() => {
     let isActive = true;
 
@@ -68,29 +65,27 @@ export default function LoginPage() {
     };
   }, []);
 
-  async function authenticate(
-    normalizedDocument: string,
-    passwordValue: string
+  async function submitAuthRequest(
+    endpoint: string,
+    payload: Record<string, string>,
+    fallbackError: string
   ): Promise<void> {
     setErrorMessage(null);
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({
-          document: normalizedDocument,
-          password: passwordValue,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
+        const body = (await response.json().catch(() => null)) as {
           role?: unknown;
         } | null;
-        const role = isUserRole(payload?.role) ? payload.role : "server";
+        const role = isUserRole(body?.role) ? body.role : "server";
         const requestedNext = new URLSearchParams(window.location.search).get(
           "next"
         );
@@ -101,9 +96,7 @@ export default function LoginPage() {
       }
 
       const apiError = await readApiError(response);
-      setErrorMessage(
-        apiError ?? "No fue posible iniciar sesión. Intenta de nuevo."
-      );
+      setErrorMessage(apiError ?? fallbackError);
     } catch {
       setErrorMessage(
         "No fue posible conectar con el servidor. Intenta de nuevo."
@@ -133,7 +126,11 @@ export default function LoginPage() {
       return;
     }
 
-    await authenticate(normalizedDocument, password);
+    await submitAuthRequest(
+      "/api/auth/login",
+      { document: normalizedDocument, password },
+      "No fue posible iniciar sesión. Intenta de nuevo."
+    );
   }
 
   async function handleDemoClick(account: DemoAccountOption) {
@@ -141,10 +138,12 @@ export default function LoginPage() {
       return;
     }
 
-    setDocument(account.document);
-    setPassword(demoAccess.password);
     setDemoLoadingRole(account.role);
-    await authenticate(account.document, demoAccess.password);
+    await submitAuthRequest(
+      "/api/auth/demo-login",
+      { role: account.role },
+      "No fue posible iniciar sesión demo. Intenta de nuevo."
+    );
   }
 
   return (
@@ -259,9 +258,9 @@ export default function LoginPage() {
             </h2>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-[#475569]">
-            Un clic por rol. Son cuentas reales de la base: entran por el mismo{" "}
+            Un clic por rol. Son cuentas reales de la base: inician sesión vía{" "}
             <code className="rounded bg-white px-1 py-0.5 text-[10px]">
-              /api/auth/login
+              /api/auth/demo-login
             </code>{" "}
             y cada rol ve solo su vista.
           </p>
