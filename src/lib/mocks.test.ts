@@ -6,8 +6,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { evaluateHeuristically } from "@/lib/mocks";
-import type { TranscriptTurn } from "@/lib/schemas";
+import { evaluateHeuristically, generateMockScenarioDraft } from "@/lib/mocks";
+import { ScenarioDraftSchema, type TranscriptTurn } from "@/lib/schemas";
 
 type Expected = {
   scores: [empathy: number, clarity: number, deescalation: number, resolution: number];
@@ -121,5 +121,58 @@ describe("evaluateHeuristically: bordes", () => {
     ]);
     assert.ok(result.rawScores.empathy <= 1);
     assert.ok(result.defensiveToneProb < 0.6);
+  });
+});
+
+describe("generateMockScenarioDraft: usa el protocolo pegado (sin IA)", () => {
+  const entityId = "11111111-1111-4111-8111-111111111102"; // Alcaldías Locales
+  const draftFrom = (rawText: string) =>
+    ScenarioDraftSchema.parse(generateMockScenarioDraft({ entityId, sourceType: "text", rawText }));
+
+  it("reconoce población, trámite y acciones del protocolo", () => {
+    const draft = draftFrom(
+      "Protocolo de atención a personas campesinas en la Alcaldía Local de Sumapaz: saludar por el nombre, verificar si requiere acompañamiento, explicar en lenguaje sencillo los requisitos del registro de predios rurales y confirmar al final que la persona entendió los pasos y los tiempos de respuesta."
+    );
+    assert.match(draft.citizenPersona, /campesino/);
+    assert.equal(draft.title, "Atención a persona campesina: registro de predios rurales en Alcaldías Locales");
+    assert.match(draft.initialMessage, /con el registro de predios rurales/);
+    assert.deepEqual(draft.protocolPoints, [
+      "Saludar por el nombre.",
+      "Verificar si requiere acompañamiento.",
+      "Confirmar al final que la persona entendió los pasos y los tiempos de respuesta.",
+    ]);
+  });
+
+  it("siempre incluye la confirmación P2.9, aunque el protocolo no la mencione", () => {
+    const draft = draftFrom(
+      "Atención a población migrante venezolana con PPT para la solicitud de afiliación al régimen subsidiado. Informar que el PPT es documento válido; orientar sobre los pasos en la EPS; evitar pedir cédula colombiana."
+    );
+    assert.match(draft.citizenPersona, /migrante/);
+    assert.match(draft.initialMessage, /PPT/);
+    assert.equal(draft.protocolPoints[0], "Informar que el PPT es documento válido.");
+    assert.match(draft.protocolPoints[2], /P2\.9/);
+  });
+
+  it("detecta la población aunque el texto venga sin tildes", () => {
+    const draft = draftFrom("Atencion a comunidad indigena para la inscripcion de nacimientos: hablar despacio y confirmar que entendio.");
+    assert.match(draft.citizenPersona, /indígena/);
+  });
+
+  it("sin población ni acciones, usa el perfil y los puntos genéricos, pero nombra el trámite", () => {
+    const draft = draftFrom(
+      "El trámite del certificado de residencia se solicita en línea con el documento de identidad y un recibo de servicios públicos."
+    );
+    assert.match(draft.citizenPersona, /Claudia Marcela Díaz/);
+    assert.match(draft.title, /certificado de residencia en Alcaldías Locales$/);
+    assert.match(draft.protocolPoints[2], /P2\.9/);
+  });
+
+  it("desde una URL sin texto devuelve un borrador válido", () => {
+    const draft = ScenarioDraftSchema.parse(
+      generateMockScenarioDraft({ entityId, sourceType: "url", sourceUrl: "https://www.habitatbogota.gov.co/" })
+    );
+    assert.equal(draft.sourceMode, "mock");
+    assert.equal(draft.sourceUrl, "https://www.habitatbogota.gov.co/");
+    assert.equal(draft.protocolPoints.length, 3);
   });
 });

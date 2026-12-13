@@ -1,0 +1,36 @@
+# Contexto de build mínimo para ConfIA.
+# El stage `builder` hace `COPY . .` (ver Dockerfile): sin este archivo el contexto
+# arrastra `node_modules`, el `.next` local y, sobre todo, un `.env` con secretos
+# o los JSON de aprovisionamiento de usuarios (`db/users.*`), que quedarían
+# copiados en capas de imagen de las que no se pueden borrar después.
+
+# Secretos y entorno
+.env
+.env.*
+db/users.*
+
+# Dependencias y artefactos de build
+node_modules
+.next
+out
+build
+coverage
+.vercel
+*.tsbuildinfo
+
+# Git y tooling de agente
+.git
+.github
+.atl
+.archify
+
+# Logs y sistema
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Documentación que no participa del build
+docs/*.json
+*.md
