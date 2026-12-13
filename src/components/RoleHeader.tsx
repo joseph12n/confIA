@@ -53,7 +53,7 @@ export function RoleHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-primary-hover bg-primary">
       <div className="flex w-full items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -64,10 +64,10 @@ export function RoleHeader() {
             <BrandMark className="h-6 w-6" />
           </span>
           <span className="min-w-0">
-            <span className="block font-display text-xl font-semibold leading-none text-ink">
+            <span className="block font-display text-xl font-semibold leading-none text-on-color">
               ConfIA
             </span>
-            <span className="mt-1 hidden truncate text-xs text-muted lg:block">
+            <span className="mt-1 hidden truncate text-xs text-on-color lg:block">
               Cuidadores de la Confianza · Alcaldía de Bogotá
             </span>
           </span>
@@ -91,14 +91,14 @@ export function RoleHeader() {
                 className={cn(
                   "relative isolate flex min-h-11 shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors duration-150 ease-confia",
                   isActive
-                    ? "text-on-color"
-                    : "text-muted hover:bg-canvas-subtle hover:text-ink",
+                    ? "text-ink"
+                    : "text-on-color hover:bg-primary-hover hover:text-on-color",
                 )}
               >
                 {isActive ? (
                   <motion.span
                     layoutId="role-active-indicator"
-                    className="absolute inset-0 -z-10 rounded-sm bg-interactive"
+                    className="absolute inset-0 -z-10 rounded-sm bg-accent"
                     transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
                   />
                 ) : null}
@@ -113,7 +113,7 @@ export function RoleHeader() {
                   aria-hidden="true"
                   className={cn(
                     "hidden text-xs font-normal xl:inline",
-                    isActive ? "text-on-color/80" : "text-muted",
+                    isActive ? "text-ink/70" : "text-on-color",
                   )}
                 >
                   · {hint}
@@ -124,7 +124,7 @@ export function RoleHeader() {
         </nav>
       </div>
 
-      <div className="w-full px-4 pb-3 sm:px-6 lg:px-8">
+      <div className="w-full border-t border-primary-hover bg-surface px-4 pb-3 pt-2 sm:px-6 lg:px-8">
         <SessionControls onBeforeNavigate={cancelSpeechOnRouteChange} />
       </div>
     </header>

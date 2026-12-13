@@ -48,7 +48,7 @@ Para avanzar en paralelo sin conflictos de merge durante las 24 horas de hackat�
 | **Scoring único** | Usar `scaleRawScore()` (`Math.round((1 + (raw / 4) * 9) * 10) / 10`) y `ALERT_THRESHOLD = 0.6` desde `src/lib/scoring.ts`. |
 | **Sin caché en lecturas** | `GET /api/dashboard` y `GET /api/entities` mantienen `export const dynamic = 'force-dynamic'` y fetch con `cache: 'no-store'`. |
 | **Timeouts Serverless** | `POST /api/evaluate` y `POST /api/scenarios/generate` mantienen `export const maxDuration = 30`. |
-| **Sistema visual** | Paleta Marca Ciudad Bogotá (`#E3272A`, `#225495`, `#F9D248`, `#000000`), fondo `#F4F4F4`, cards `#FFFFFF` redondeadas con sombra suave, `Open Sans` + `Jost`, iconos `@radix-ui/react-icons` y `tabular-nums` en cifras. Cero gradientes neón. Tokens en `src/app/globals.css`; no usar hex sueltos en componentes. |
+| **Sistema visual** | Paleta Marca Ciudad Bogotá (`#E3272A`, `#225495`, `#F9D248`, `#000000`) con reparto **60‑30‑10**: rojo estructural ≈60 % (header, paneles y marco), neutros ≈30 % (tarjetas y superficies de trabajo), acentos ≈10 % (azul interacción/datos, amarillo destaque). Cards `#FFFFFF` redondeadas con sombra suave, `Open Sans` + `Jost`, iconos `@radix-ui/react-icons` y `tabular-nums` en cifras. Texto largo siempre sobre neutro; sobre rojo, blanco/negro con contraste AA. Cero gradientes neón. Tokens en `src/app/globals.css`; no usar hex sueltos en componentes. |
 
 ---
 

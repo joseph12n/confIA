@@ -761,7 +761,7 @@ export function InterviewBooth() {
   };
 
   return (
-    <div className="flex w-full flex-col lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
+    <div className="flex w-full flex-col bg-primary lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
       <CollapsiblePanel
         id="booth-sidebar"
         label="Configuración y contexto del caso"
@@ -782,7 +782,7 @@ export function InterviewBooth() {
       {/* Columna derecha: cabina conversacional */}
       <section
         aria-label="Cabina conversacional"
-        className="flex min-w-0 flex-1 flex-col bg-canvas"
+        className="flex min-w-0 flex-1 flex-col bg-primary"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-3">
@@ -865,11 +865,6 @@ export function InterviewBooth() {
                 setTtsEnabled((value) => !value);
               }}
               aria-pressed={ttsEnabled}
-              aria-label={
-                ttsEnabled
-                  ? "Desactivar lectura en voz alta"
-                  : "Activar lectura en voz alta"
-              }
               leadingIcon={
                 ttsEnabled ? (
                   <SpeakerLoudIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -908,7 +903,7 @@ export function InterviewBooth() {
         {/* Orbe de partículas: estado del agente */}
         <div className="flex flex-col items-center gap-1 px-4 pt-4">
           <ParticleOrb state={orbState} size={120} />
-          <p aria-live="polite" className="text-center text-xs font-medium text-muted">
+          <p aria-live="polite" className="text-center text-xs font-medium text-on-color">
             {voiceStatusMessage ?? ORB_STATUS[orbState]}
           </p>
         </div>
@@ -919,7 +914,7 @@ export function InterviewBooth() {
           aria-live="polite"
           aria-relevant="additions text"
           aria-label="Transcripción de la práctica"
-          className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6"
+          className="mx-3 my-3 flex-1 space-y-3 overflow-y-auto rounded-md border border-line bg-surface px-4 py-4 shadow-card sm:mx-6"
         >
           {transcript.map((turn, index) => {
             const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);

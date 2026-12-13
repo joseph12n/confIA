@@ -390,7 +390,7 @@ export default function EntidadesPage() {
   );
 
   return (
-    <div className="flex w-full flex-col lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
+    <div className="flex w-full flex-col bg-primary lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
       <CollapsiblePanel
         id="factory-panel"
         label="Origen del protocolo"
@@ -403,7 +403,7 @@ export default function EntidadesPage() {
 
       <section
         aria-label="Vista previa editable del escenario"
-        className="flex min-w-0 flex-1 flex-col bg-canvas"
+        className="flex min-w-0 flex-1 flex-col bg-primary"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">

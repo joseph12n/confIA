@@ -120,7 +120,7 @@ export function CollapsiblePanel({
         initial={false}
         animate={{ width: isOpen ? width : 0 }}
         transition={TRANSITION}
-        className="hidden shrink-0 overflow-hidden border-r border-line bg-surface lg:block"
+        className="hidden shrink-0 overflow-hidden border-r border-primary-hover bg-primary lg:block"
       >
         <div
           className="h-full overflow-y-auto p-5"
