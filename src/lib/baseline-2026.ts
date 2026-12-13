@@ -42,4 +42,16 @@ export const BASELINE_2026 = {
   ] satisfies BaselineStat[],
   entityGap:
     "La certificación varía de 92 % a 2–3 % según la entidad: depende más de cómo convoca cada una que del contenido.",
+  /**
+   * % de servidores con 3+ sesiones en 2026 (1.621 de 5.773; regla de certificación
+   * inferida). Referencia para el KPI `repeatRatePercent` de /impacto.
+   * Fuente: docs/CONTEXTO-MAESTRO.md.
+   */
+  threePlusRatePercent: 28,
 } as const;
+
+/**
+ * Por debajo de este número de participantes, /impacto no muestra la distribución
+ * 1 / 2 / 3+: con tan pocas personas, un conteo de 1 apunta a alguien concreto.
+ */
+export const MIN_PARTICIPANTS_FOR_DISTRIBUTION = 5;

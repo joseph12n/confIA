@@ -1,7 +1,7 @@
 # Contexto Operativo por Colaborador (Agent-Ready)
 
 > **Estado actual en `main`:** El proyecto Next.js 15 ya compila, tiene [`docs/CONTEXTO-MAESTRO.md`](CONTEXTO-MAESTRO.md) (necesidades **N1–N13**), contratos Zod (`src/lib/schemas.ts`), fórmulas (`src/lib/scoring.ts`), esquema/seed SQL (`db/schema.sql`, `db/seed.ts`), capa modular de **Google Gemini API** (`src/lib/ai/gemini-client.ts` + módulos separados por dueño), los **6 endpoints API respondiendo con mocks válidos**, las **3 vistas base** (`/`, `/entidades`, `/impacto`), CI en GitHub Actions y `tests/smoke-api.mjs`.
-> **Auth fuera del MVP (vigencia #34):** no existen `src/lib/auth.ts` ni `src/app/login/**`; el acceso es anónimo con `participant_key`.
+> **Acceso fuera del MVP (vigencia #34):** no existe autenticación por documento; el acceso es anónimo con `participant_key` y el rol se elige en el header.
 
 ---
 
@@ -21,8 +21,7 @@ Los bloques por persona de más abajo son el reparto de la hora 0. **Donde esta 
 | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | **Joseph**; todo cambio de dependencia requiere aviso a los cuatro antes del PR |
 | `tsconfig.json`, `next.config.ts`, `postcss.config.mjs`, `eslint.config.mjs`, `.env.example`, `.gitignore` | Joseph |
 | `Dockerfile`, `docker-compose.yml`, `README.md` | Joseph |
-| `src/lib/auth.ts` | **no existe**: fuera del MVP (vigencia #34) |
-| `src/app/login/**` | **no existe**: fuera del MVP (vigencia #34) |
+| Módulo y ruta de autenticación por documento | **no existen**: fuera del MVP (vigencia #34) |
 
 Regla: si un PR toca un archivo de esta tabla o de los bloques de abajo sin coordinación previa, se comenta y no se bloquea; si toca `schemas.ts`, `scoring.ts` o `src/app/api/**` sin ser su dueño, se devuelve. Un archivo ausente de todo el mapa se reporta como **sin dueño declarado**, que no es lo mismo que "fuera de propiedad".
 
@@ -142,11 +141,11 @@ Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm
 Lee AGENTS.md, CONTRIBUTING.md, docs/CONTEXTO-MAESTRO.md, docs/PROMPT-FIGMA.md y docs/CONTEXTO-COLABORADORES.md (sección Kevin).
 Mis issues asignadas en joseph12n/confIA son #12, #13, #14 y #15.
 Mi rol cubre Diseño en Figma -> Frontend React/Tailwind + Integración con los endpoints API + QA/Video:
-- Diseño/UI: sigue docs/PROMPT-FIGMA.md (incluyendo Frame 0 /login con registro + 3 botones demo de 1 clic + header autenticado con Cerrar sesión), los tokens GOV.UK + Linear (#F8FAFC, #FFFFFF, borde #E2E8F0, #1E3A8A, #D97706, tabular-nums) y src/lib/schemas.ts.
+- Diseño/UI: sigue docs/PROMPT-FIGMA.md (4 frames, sin pantalla de acceso: el acceso es anónimo y el rol se elige en el header), los tokens GOV.UK + Linear (#F8FAFC, #FFFFFF, borde #E2E8F0, #1E3A8A, #D97706, tabular-nums) y src/lib/schemas.ts.
 - NO edites src/app/api/**, db/** ni src/lib/schemas.ts sin coordinar con su dueño.
 
 Arranquemos en rama feat/kevin-frontend-apis con:
-1. Usar docs/PROMPT-FIGMA.md para estructurar/validar los 5 frames en Figma (/login, / cabina, / reporte, /entidades, /impacto) y trasladar mejoras visuales e integración limpia a los componentes (Issue #15).
+1. Usar docs/PROMPT-FIGMA.md para estructurar/validar los 4 frames en Figma (/ cabina, / reporte, /entidades, /impacto) y trasladar mejoras visuales e integración limpia a los componentes (Issue #15).
 2. Validar 2-3 URLs oficiales reales de Bogotá con Firecrawl (Issue #12).
 3. Ampliar tests/smoke-api.mjs para verificar flujo E2E (sesión evaluada -> latestPractice en /api/dashboard; escenario publicado -> /api/entities) y ejecutar checklist QA en Chrome HTTPS (Issue #13).
 4. Al finalizar corre pnpm typecheck && pnpm lint && pnpm build y verifica con pnpm test:smoke antes de abrir PR hacia main.
