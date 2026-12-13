@@ -83,6 +83,30 @@ export function relativeWeekLabel(createdAt: string, now: Date): string | null {
   return WEEK_LABELS[WEEK_LABELS.length - 1 - weeksAgo];
 }
 
+/** Punto del gráfico semanal: `null` donde la semana no tuvo prácticas. */
+export type WeeklyChartPoint = Omit<WeeklyPoint, CompetencyKey | "average"> &
+  Record<CompetencyKey | "average", number | null>;
+
+/**
+ * El contrato (`WeeklyPointSchema`) exige números, así que una semana sin prácticas
+ * llega con puntajes 0. Graficados tal cual, la línea cae a 0 como si esa semana se
+ * hubiera atendido pésimo. Aquí se cambian por `null` para que Recharts deje un hueco.
+ */
+export function toWeeklyChartPoints(points: WeeklyPoint[]): WeeklyChartPoint[] {
+  return points.map((point) =>
+    point.sessions > 0
+      ? point
+      : {
+          ...point,
+          empathy: null,
+          clarity: null,
+          deescalation: null,
+          resolution: null,
+          average: null,
+        }
+  );
+}
+
 function avg(nums: number[]): number {
   if (nums.length === 0) return 0;
   return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;

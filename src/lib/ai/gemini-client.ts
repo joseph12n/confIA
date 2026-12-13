@@ -2,8 +2,38 @@ import type { ZodSchema } from "zod";
 
 const GEMINI_TIMEOUT_MS = 12_000;
 
+/** Tope de tokens de salida por llamada: acota generaciones largas. */
+const DEFAULT_MAX_OUTPUT_TOKENS = 800;
+
+/** Presupuesto de tokens por proceso; al agotarse se degrada a mock. */
+const DEFAULT_TOKEN_BUDGET = 50_000;
+
+let tokensUsed = 0;
+let budgetWarningLogged = false;
+
+function positiveNumber(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** Presupuesto de tokens configurado (`GEMINI_TOKEN_BUDGET`), 50k por defecto. */
+export function getGeminiTokenBudget(): number {
+  return positiveNumber(process.env.GEMINI_TOKEN_BUDGET, DEFAULT_TOKEN_BUDGET);
+}
+
+/** Tokens consumidos en este proceso, para logs y reportes de estado. */
+export function getGeminiTokensUsed(): number {
+  return tokensUsed;
+}
+
+/** Reinicia el contador; pensado para pruebas. */
+export function resetGeminiTokenCounter(): void {
+  tokensUsed = 0;
+  budgetWarningLogged = false;
+}
+
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 }
 
 export function isGeminiConfigured(): boolean {
@@ -38,6 +68,11 @@ interface GeminiGenerateContentResponse {
       parts?: Array<{ text?: string }>;
     };
   }>;
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    totalTokenCount?: number;
+  };
 }
 
 /**
@@ -69,7 +104,7 @@ function logAttempt(attempt: number, reason: string): void {
 
 /** Resultado de un intento: seguir, reintentar, o detenerse sin más intentos. */
 type AttemptOutcome =
-  | { status: "success"; text: string }
+  | { status: "success"; text: string; totalTokens: number }
   | { status: "retry"; reason: string }
   | { status: "stop"; reason: string };
 
@@ -123,6 +158,10 @@ async function requestOnce(params: {
         generationConfig: {
           responseMimeType: "application/json",
           temperature: params.temperature,
+          maxOutputTokens: positiveNumber(
+            process.env.GEMINI_MAX_OUTPUT_TOKENS,
+            DEFAULT_MAX_OUTPUT_TOKENS
+          ),
         },
       }),
     });
@@ -140,13 +179,16 @@ async function requestOnce(params: {
       };
     }
 
-    const text = extractText(
-      (await response.json()) as GeminiGenerateContentResponse
-    );
+    const data = (await response.json()) as GeminiGenerateContentResponse;
+    const text = extractText(data);
     if (!text) {
       return { status: "retry", reason: "respuesta sin texto" };
     }
-    return { status: "success", text };
+    return {
+      status: "success",
+      text,
+      totalTokens: data.usageMetadata?.totalTokenCount ?? 0,
+    };
   } catch (err) {
     // El abort lo decide la señal, no el tipo de error que lance `fetch`.
     const reason = controller.signal.aborted
@@ -175,6 +217,17 @@ export async function callGeminiJson<T>(params: {
     return null;
   }
 
+  const budget = getGeminiTokenBudget();
+  if (tokensUsed >= budget) {
+    if (!budgetWarningLogged) {
+      console.error(
+        `[gemini-client] Presupuesto agotado (${tokensUsed}/${budget} tokens): se degrada a mock hasta reiniciar el proceso.`
+      );
+      budgetWarningLogged = true;
+    }
+    return null;
+  }
+
   const apiKey = process.env.GEMINI_API_KEY!.trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     getGeminiModel()
@@ -199,6 +252,11 @@ export async function callGeminiJson<T>(params: {
       logAttempt(attempt, outcome.reason);
       continue;
     }
+
+    tokensUsed += outcome.totalTokens;
+    console.error(
+      `[gemini-usage] +${outcome.totalTokens} tokens (acumulado ${tokensUsed}/${budget})`
+    );
 
     try {
       return parseJsonSafe(outcome.text, params.schema);

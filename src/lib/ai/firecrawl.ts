@@ -1,6 +1,6 @@
 export const FIRECRAWL_MAX_CHARS = 7000;
 
-const FIRECRAWL_ENDPOINT = "https://api.firecrawl.dev/v1/scrape";
+const FIRECRAWL_ENDPOINT = "https://api.firecrawl.dev/v2/scrape";
 const FIRECRAWL_TIMEOUT_MS = 10_000;
 
 export function isFirecrawlConfigured(): boolean {

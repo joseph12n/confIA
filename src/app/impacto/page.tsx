@@ -110,11 +110,12 @@ export default function ImpactoPage() {
     return () => observer.disconnect();
   }, [data]);
 
-  // Privacidad (Ley 1581): con pocos participantes, el conteo y la tasa de retorno
-  // describen a personas concretas igual que la distribución, así que se ocultan juntos.
-  const showHabitKpis =
-    (data?.kpis.participants ?? 0) >= MIN_PARTICIPANTS_FOR_DISTRIBUTION;
+  // Privacidad (Ley 1581, #64): con menos de MIN_PARTICIPANTS_FOR_DISTRIBUTION
+  // participantes, cualquier conteo, promedio o tasa describe a personas concretas.
+  // Una sola política para todo el tablero, para que ninguna tarjeta se desincronice.
   const privacy = getImpactPrivacyPolicy(data?.kpis.participants ?? 0);
+  const showAggregates = privacy.showAggregates;
+  const showHabitKpis = showAggregates;
 
   const sectionLinks = (
     <nav
@@ -216,7 +217,7 @@ export default function ImpactoPage() {
         ) : (
           <>
             <section id="resumen" className="flex scroll-mt-24 flex-col gap-4">
-              {(data.kpis.demoSessions ?? 0) > 0 ? (
+              {privacy.showDemoSessionsNotice && (data.kpis.demoSessions ?? 0) > 0 ? (
                 <Alert tone="info" title="Datos de demostración">
                   <span className="tabular-nums">{data.kpis.demoSessions}</span>{" "}
                   de las{" "}
@@ -232,8 +233,10 @@ export default function ImpactoPage() {
                   <div className="bg-surface p-5">
                     <Stat
                       label="Sesiones evaluadas"
-                      value={<CountUp value={data.kpis.totalSessions} />}
-                      hint="Últimas 4 semanas"
+                      value={
+                        showAggregates ? <CountUp value={data.kpis.totalSessions} /> : "—"
+                      }
+                      hint={showAggregates ? "Últimas 4 semanas" : HABIT_HIDDEN_NOTE}
                       icon={<BarChartIcon className="h-4 w-4" aria-hidden="true" />}
                     />
                   </div>
@@ -241,12 +244,16 @@ export default function ImpactoPage() {
                     <Stat
                       label="Promedio de las entidades piloto"
                       value={
-                        <>
-                          <CountUp value={data.kpis.overallAverage} decimals={1} />
-                          <span className="text-base font-normal text-muted"> / 10</span>
-                        </>
+                        showAggregates ? (
+                          <>
+                            <CountUp value={data.kpis.overallAverage} decimals={1} />
+                            <span className="text-base font-normal text-muted"> / 10</span>
+                          </>
+                        ) : (
+                          "—"
+                        )
                       }
-                      hint="4 ejes del Modelo de Servicio"
+                      hint={showAggregates ? "4 ejes del Modelo de Servicio" : HABIT_HIDDEN_NOTE}
                       icon={<TargetIcon className="h-4 w-4" aria-hidden="true" />}
                     />
                   </div>
@@ -262,9 +269,13 @@ export default function ImpactoPage() {
                     <Stat
                       label="Tasa de alertas (≥ 0.6)"
                       value={
-                        <CountUp value={data.kpis.alertRatePercent} suffix="%" />
+                        showAggregates ? (
+                          <CountUp value={data.kpis.alertRatePercent} suffix="%" />
+                        ) : (
+                          "—"
+                        )
                       }
-                      hint="Tono defensivo o sin ruta P2.9"
+                      hint={showAggregates ? "Tono defensivo o sin ruta P2.9" : HABIT_HIDDEN_NOTE}
                       tone="warning"
                       icon={
                         <ExclamationTriangleIcon
@@ -401,7 +412,13 @@ export default function ImpactoPage() {
                   }
                 />
                 <div className="mt-4">
-                  <WeeklyEvolutionChart data={data.weeklyEvolution} />
+                  {showAggregates ? (
+                    <WeeklyEvolutionChart data={data.weeklyEvolution} />
+                  ) : (
+                    <p className="rounded-sm bg-canvas-subtle p-4 text-sm text-muted">
+                      {HABIT_HIDDEN_NOTE}.
+                    </p>
+                  )}
                 </div>
               </Card>
 
@@ -418,20 +435,29 @@ export default function ImpactoPage() {
                     />
                     Brecha prioritaria detectada
                   </p>
-                  <h2 className="mt-3 font-display text-2xl font-semibold leading-tight">
-                    {data.priorityGap.entityName}
-                  </h2>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-on-color/15 px-2.5 py-0.5 text-xs font-semibold">
-                      Eje {data.priorityGap.axis}: {data.priorityGap.label}
-                    </span>
-                    <span className="tabular-nums text-sm font-bold">
-                      {data.priorityGap.averageScore.toFixed(1)} / 10
-                    </span>
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed opacity-90">
-                    {data.priorityGap.recommendation}
-                  </p>
+                  {showAggregates ? (
+                    <>
+                      <h2 className="mt-3 font-display text-2xl font-semibold leading-tight">
+                        {data.priorityGap.entityName}
+                      </h2>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-on-color/15 px-2.5 py-0.5 text-xs font-semibold">
+                          Eje {data.priorityGap.axis}: {data.priorityGap.label}
+                        </span>
+                        <span className="tabular-nums text-sm font-bold">
+                          {data.priorityGap.averageScore.toFixed(1)} / 10
+                        </span>
+                      </div>
+                      <p className="mt-4 text-sm leading-relaxed opacity-90">
+                        {data.priorityGap.recommendation}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-3 text-sm leading-relaxed opacity-90">
+                      {HABIT_HIDDEN_NOTE}. La entidad y el puntaje de la brecha se
+                      muestran desde {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes.
+                    </p>
+                  )}
                 </div>
 
                 <p className="mt-6 rounded-sm bg-on-color/10 p-3 text-xs leading-relaxed opacity-85">
@@ -520,6 +546,17 @@ export default function ImpactoPage() {
                     </tbody>
                   </table>
                 </div>
+                {/* Nota de #72, perdida al fusionar #75: explica las filas con «—». */}
+                {data.entityComparison.some(
+                  (row) => !showEntityComparisonMetrics(row.sessions, data.kpis.participants)
+                ) ? (
+                  <p className="border-t border-line px-5 py-3 text-xs text-muted">
+                    Las filas con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} sesiones (o
+                    con menos de {MIN_PARTICIPANTS_FOR_DISTRIBUTION} participantes en el
+                    tablero) muestran «—» en todas sus columnas por privacidad (Ley 1581 de
+                    2012).
+                  </p>
+                ) : null}
               </Card>
             </section>
 
