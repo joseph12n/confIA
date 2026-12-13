@@ -1,6 +1,6 @@
 # Prompt Maestro para Figma — ConfIA (GovTech Hackathon 2026)
 
-> **Para qué sirve:** Copia y pega el **Prompt Maestro** de abajo directamente en **Figma AI / Figma Make** (o en tu asistente de diseño) para generar las **5 pantallas/estados** (incluyendo `/login` + acceso demo y el header autenticado por rol) de **ConfIA** con estética cívica sobria (**GOV.UK + Linear**) y alineación exacta con los contratos de la API (`src/lib/schemas.ts`).
+> **Para qué sirve:** Copia y pega el **Prompt Maestro** de abajo directamente en **Figma AI / Figma Make** (o en tu asistente de diseño) para generar las **4 pantallas/estados** (sin `/login`: el acceso es anónimo y el rol se elige en el header) de **ConfIA** con estética cívica sobria (**GOV.UK + Linear**) y alineación exacta con los contratos de la API (`src/lib/schemas.ts`).
 
 ---
 
@@ -29,7 +29,7 @@ ESTÉTICA Y REGLAS ESTRICTAS:
 - Estilo cívico institucional sobrio inspirado en GOV.UK + Linear: máxima claridad editorial, cero gradientes neón, cero sombras pesadas y CERO cards anidadas dentro de otras cards.
 - Tipografía: Plus Jakarta Sans, usando tabular-nums obligatorio en todos los puntajes, contadores de turnos, KPIs y tablas.
 - Paleta exacta: fondo #F8FAFC, superficies #FFFFFF con borde 1px #E2E8F0, texto #0F172A y #475569, acento primario #1E3A8A, énfasis cívico #D97706, estados semánticos #059669/#ECFDF5 (sólido >= 7.5), #D97706/#FFFBEB (intermedio 5.0-7.4) y #DC2626/#FEF2F2 (crítico < 5.0 o alerta >= 0.6).
-- Privacidad por diseño (Ley 1581 de 2012): el login solicita documento de identidad (6 a 10 dígitos) y contraseña, pero advierte explícitamente que el documento se protege con hash criptográfico irreversible y nunca se muestra en tableros ni exportaciones. No pedir correos ni teléfonos.
+- Privacidad por diseño (Ley 1581 de 2012): **no se piden datos personales**. No hay login ni documento; el navegador recibe una cookie anónima (`confia_pid`, UUID opaco) que solo agrupa prácticas para medir hábito. No diseñar campos de documento, correo, teléfono ni contraseña.
 
 ESTRUCTURA GLOBAL EN VISTAS AUTENTICADAS (Frames 1–4):
 - Header blanco con borde inferior #E2E8F0:
@@ -37,24 +37,9 @@ ESTRUCTURA GLOBAL EN VISTAS AUTENTICADAS (Frames 1–4):
   - Derecha (sin selector libre de rol): badge/pill con el rol y entidad autenticados (ej. "Servidor Público · Red CADE", "Líder de Entidad · Hábitat" o "Alcaldía de Bogotá"), nombre visible del usuario y botón discreto "Cerrar sesión".
 - Footer discreto recordando Manual de Servicio v3 (Directiva 010 de 2025) y "Privacidad por diseño (Ley 1581 de 2012): documento protegido por hash; tablero 100 % agregado".
 
-DISEÑA 5 PANTALLAS / ESTADOS EN FRAMES SEPARADOS:
+DISEÑA 4 PANTALLAS / ESTADOS EN FRAMES SEPARADOS:
 
-0) FRAME 0 — "/login" (Acceso y Registro Seguro por Rol):
-Layout limpio centrado sobre fondo #F8FAFC (sin header de app o solo marca ConfIA arriba):
-- Card principal blanca (max-width 480px, borde 1px #E2E8F0):
-  - Encabezado institucional: escudo #1E3A8A, "ConfIA · Cuidadores de la Confianza", subtítulo "Ingreso seguro para servidores y líderes de entidad".
-  - Selector de 2 pestañas: "Iniciar sesión" (activa) y "Crear cuenta".
-  - En pestaña "Iniciar sesión":
-    - Input "Documento de identidad" (6 a 10 dígitos, placeholder "Ej. 1020304050", sin puntos ni espacios).
-    - Input "Contraseña" (mín. 8 caracteres).
-    - Botón primario ancho completo (#1E3A8A): "Ingresar".
-  - En pestaña "Crear cuenta" (mostrar también un mini-frame o estado de esta pestaña):
-    - "Documento de identidad" (6–10 dígitos), "Contraseña" (mín. 8 caracteres, al menos 1 letra y 1 número), "Confirmar contraseña", "Nombre visible / Alias", select "Entidad distrital" (Red CADE, Alcaldías Locales, Secretaría del Hábitat), select "Rol" (Servidor Público, Líder de Entidad, Alcaldía de Bogotá), input "Código institucional de entidad (opcional)" (ej. CADE-2026) y checkbox obligatorio "Autorizo tratamiento bajo Ley 1581 de 2012 (documento almacenado únicamente como hash irreversible)".
-  - Aviso discreto de privacidad en #F8FAFC con ícono candado: "Tu documento se valida y guarda como hash criptográfico (HMAC-SHA256); jamás aparece en el tablero de impacto."
-  - Bloque inferior "Acceso rápido para demo / jurado" con 3 botones secundarios en fila/columna que llenan credenciales demo de 1 clic:
-    1. "Demo Servidor Público (Red CADE)" -> entra a /
-    2. "Demo Líder de Entidad (Hábitat)" -> entra a /entidades
-    3. "Demo Alcaldía de Bogotá" -> entra a /impacto
+*(No hay Frame 0 `/login`: fuera del MVP por vigencia #34. El acceso es anónimo con `participant_key` y el rol se elige en el header de la aplicación.)*
 
 1) FRAME 1 — "/" (Rol: Servidor Público · Cabina de Micro-Práctica):
 Layout de 12 columnas (4 izquierda / 8 derecha):
@@ -112,9 +97,6 @@ Cuando pases el diseño de Figma a código React/Tailwind en Next.js, conecta ú
 
 | Pantalla / Acción | Endpoint | Método | Regla obligatoria |
 | :--- | :--- | :--- | :--- |
-| Ingresar con documento + contraseña (o demo) | `/api/auth/login` *(planificado)* | `POST` | Valida documento (6–10 dígitos); setea cookie `HttpOnly` y redirige según rol |
-| Registrar cuenta con documento + código opcional | `/api/auth/register` *(planificado)* | `POST` | Documento hasheado (`HMAC-SHA256`), contraseña `scrypt`, nunca texto plano |
-| Obtener sesión activa / cerrar sesión | `/api/auth/me`, `/api/auth/logout` *(planificado)* | `GET` / `POST` | Header muestra rol/entidad autenticado + botón *Cerrar sesión* |
 | Cargar entidades y escenarios en `/` y `/entidades` | `/api/entities` | `GET` | Usar `cache: "no-store"` |
 | Enviar turno del servidor y recibir respuesta del ciudadano | `/api/chat` | `POST` | Validar con `ChatRequestSchema` / `ChatResponseSchema`; cancelar TTS antes de hablar |
 | Finalizar entrevista (turno 3–4) y obtener reporte | `/api/evaluate` | `POST` | Soportar `feedback.degraded === true` sin ocultar los 4 puntajes |
