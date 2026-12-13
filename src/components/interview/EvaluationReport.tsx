@@ -1,289 +1,247 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Info, RotateCcw, Sparkles } from "lucide-react";
+import {
+  ExclamationTriangleIcon,
+  MagicWandIcon,
+  ResetIcon,
+} from "@radix-ui/react-icons";
+import { AnimatedBar, CountUp, Stagger, StaggerItem } from "@/components/motion";
+import { Alert, Badge, Button, Card, SectionHeader } from "@/components/ui";
 import type { CompetencyKey, EvaluateResponse } from "@/lib/schemas";
-import { COMPETENCY_META, getScoreBand } from "@/lib/scoring";
+import { COMPETENCY_META, getScoreBand, type ScoreBand } from "@/lib/scoring";
+import { cn } from "@/lib/cn";
 
 interface EvaluationReportProps {
   evaluation: EvaluateResponse;
   onReset: () => void;
 }
 
-const BAND_STYLES = {
-  positive: {
-    badge: "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]",
-    bar: "bg-[#059669]",
-    label: "Sólido",
-  },
-  intermediate: {
-    badge: "bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]",
-    bar: "bg-[#D97706]",
-    label: "En desarrollo",
-  },
-  critical: {
-    badge: "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]",
-    bar: "bg-[#DC2626]",
-    label: "Brecha crítica",
-  },
-} as const;
+const BAND_META: Record<
+  ScoreBand,
+  { label: string; badge: "positive" | "warning" | "critical"; bar: "positive" | "warning" | "critical" }
+> = {
+  positive: { label: "Sólido", badge: "positive", bar: "positive" },
+  intermediate: { label: "En desarrollo", badge: "warning", bar: "warning" },
+  critical: { label: "Brecha crítica", badge: "critical", bar: "critical" },
+};
+
+const COMPETENCY_KEYS: CompetencyKey[] = [
+  "empathy",
+  "clarity",
+  "deescalation",
+  "resolution",
+];
 
 export function EvaluationReport({
   evaluation,
   onReset,
 }: EvaluationReportProps) {
   const overallBand = getScoreBand(evaluation.overallScore);
-  const competencyKeys: CompetencyKey[] = [
-    "empathy",
-    "clarity",
-    "deescalation",
-    "resolution",
-  ];
 
   return (
     <section
       aria-label="Reporte del Evaluador de Confianza"
-      className="space-y-6 rounded-lg border border-[#E2E8F0] bg-white p-6"
+      className="flex flex-col gap-6"
     >
-      <div className="flex flex-col gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <Card padding="lg" className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#475569]">
+            <Badge tone="interactive">
               Evaluador:{" "}
               {evaluation.evaluationEngine === "gemini"
                 ? "Gemini (Calibrado)"
-                : "Mock local"}
-            </span>
-            <span className="text-xs text-[#475569]">
+                : "Simulado (sin IA)"}
+            </Badge>
+            <span className="text-xs text-muted">
               {evaluation.entityName} · {evaluation.serverName}
             </span>
           </div>
-          <h2 className="mt-1.5 text-xl font-bold text-[#0F172A]">
-            Resultado de Micro-Práctica
+          <h2 className="mt-3 font-display text-2xl font-semibold text-ink sm:text-3xl">
+            Resultado de tu micro-práctica
           </h2>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             {evaluation.feedback.summary}
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-right">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
-              Puntaje Global
-            </div>
-            <div className="tabular-nums text-2xl font-bold text-[#0F172A]">
-              {evaluation.overallScore.toFixed(1)}
-              <span className="text-sm font-normal text-[#475569]"> / 10</span>
-            </div>
-            <span
-              className={`mt-1 inline-block rounded border px-2 py-0.5 text-[11px] font-semibold ${BAND_STYLES[overallBand].badge}`}
-            >
-              {BAND_STYLES[overallBand].label}
-            </span>
+        <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+          <div className="text-left sm:text-right">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              Puntaje global
+            </p>
+            <p className="font-display text-4xl font-semibold leading-none text-ink">
+              <CountUp value={evaluation.overallScore} decimals={1} />
+              <span className="text-base font-normal text-muted"> / 10</span>
+            </p>
+            <Badge tone={BAND_META[overallBand].badge} className="mt-2">
+              {BAND_META[overallBand].label}
+            </Badge>
           </div>
-
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={onReset}
-            className="inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+            leadingIcon={<ResetIcon className="h-4 w-4" aria-hidden="true" />}
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Nueva práctica
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      {/* Aviso de coach degradado: el backend marca feedback.degraded cuando el
-          Coach cualitativo falló. Los 4 puntajes y las 2 alertas son válidos; lo
-          que falta es el detalle cualitativo, y el reporte debe decirlo. */}
-      {evaluation.feedback.degraded && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-start gap-3 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-4"
-        >
-          <Info
-            className="mt-0.5 h-5 w-5 shrink-0 text-[#475569]"
-            aria-hidden="true"
-          />
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
-              Detalle del coach no disponible
+      {evaluation.feedback.degraded ? (
+        <Alert tone="warning" title="El coach cualitativo no estuvo disponible">
+          Los 4 puntajes y las 2 alertas son válidos; el detalle comparativo y el
+          micro-hábito se generaron con el respaldo local.
+        </Alert>
+      ) : null}
+
+      <Stagger className="flex flex-col gap-6">
+        <StaggerItem>
+          <Card padding="none" className="overflow-hidden">
+            <div className="border-b border-line px-5 py-4">
+              <SectionHeader
+                title="4 ejes del Modelo de Servicio"
+                description="FT-177 · Manual de Servicio a la Ciudadanía v3"
+              />
             </div>
-            <p className="mt-1 text-sm text-[#0F172A]">
-              El coach cualitativo no respondió en este intento, así que no hay
-              comparativa ni micro-hábito personalizado. Tus 4 puntajes y las 2
-              alertas sí son válidos y completos.
-            </p>
-          </div>
-        </div>
-      )}
+            <div className="grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+              {COMPETENCY_KEYS.map((key) => {
+                const meta = COMPETENCY_META[key];
+                const score = evaluation.scores[key];
+                const band = getScoreBand(score);
 
-      {/* 4 Competencias alineadas a FT-177 y Manual v3 */}
-      <div>
-        <h3 className="text-sm font-semibold text-[#0F172A]">
-          4 Ejes del Modelo de Servicio (FT-177 · Manual v3)
-        </h3>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {competencyKeys.map((key) => {
-            const meta = COMPETENCY_META[key];
-            const score = evaluation.scores[key];
-            const band = getScoreBand(score);
-            const widthPct = Math.min(100, Math.max(10, score * 10));
+                return (
+                  <div key={key} className="flex flex-col gap-2 p-5">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-interactive">
+                      Eje {meta.axis}
+                    </p>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="text-sm font-semibold text-ink">
+                        {meta.shortLabel}
+                      </p>
+                      <p className="font-display text-2xl font-semibold text-ink">
+                        <CountUp value={score} decimals={1} />
+                      </p>
+                    </div>
+                    <AnimatedBar
+                      value={score * 10}
+                      label={`${meta.shortLabel}: ${score.toFixed(1)} de 10`}
+                      tone={BAND_META[band].bar}
+                    />
+                    <p className="text-xs leading-relaxed text-muted">
+                      {meta.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </StaggerItem>
 
-            return (
-              <div
-                key={key}
-                className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1E3A8A]">
-                    Eje {meta.axis}
-                  </span>
-                  <span
-                    className={`tabular-nums rounded border px-1.5 py-0.5 text-xs font-bold ${BAND_STYLES[band].badge}`}
-                  >
-                    {score.toFixed(1)}
-                  </span>
-                </div>
-                <div className="mt-1 text-sm font-semibold text-[#0F172A]">
-                  {meta.shortLabel}
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-                  <div
-                    className={`h-full ${BAND_STYLES[band].bar}`}
-                    style={{ width: `${widthPct}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-                  {meta.description}
-                </p>
+        <StaggerItem className="grid gap-4 sm:grid-cols-2">
+          <Alert
+            tone={evaluation.flags.defensiveToneActive ? "critical" : "positive"}
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                Alerta tono defensivo
+                <span className="tabular-nums text-xs font-normal text-muted">
+                  (p = {evaluation.flags.defensiveToneProb.toFixed(2)})
+                </span>
+              </span>
+            }
+          >
+            {evaluation.flags.defensiveToneActive
+              ? "Detectado riesgo de respuesta cortante o transferencia de culpa."
+              : "Sin tono defensivo ni evasión de responsabilidad."}
+          </Alert>
+
+          <Alert
+            tone={evaluation.flags.noClearRouteActive ? "critical" : "positive"}
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                Alerta confirmación P2.9 / ruta clara
+                <span className="tabular-nums text-xs font-normal text-muted">
+                  (p = {evaluation.flags.noClearRouteProb.toFixed(2)})
+                </span>
+              </span>
+            }
+          >
+            {evaluation.flags.noClearRouteActive
+              ? "Faltó confirmar comprensión del ciudadano o entregar paso accionable."
+              : "Ruta concreta entregada y comprensión ciudadana confirmada."}
+          </Alert>
+        </StaggerItem>
+
+        {evaluation.feedback.comparisons.length > 0 ? (
+          <StaggerItem>
+            <Card padding="none" className="overflow-hidden">
+              <div className="border-b border-line px-5 py-4">
+                <SectionHeader
+                  title="Lo que dijiste vs. Cómo decirlo mejor"
+                  description="Comparaciones reales de esta sesión."
+                />
               </div>
-            );
-          })}
-        </div>
-      </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                  <thead className="border-b border-line bg-surface-muted text-xs uppercase tracking-[0.12em] text-muted">
+                    <tr>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Lo que dijiste
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Cómo decirlo mejor
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Por qué funciona
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {evaluation.feedback.comparisons.map((item, index) => (
+                      <tr key={index} className="align-top">
+                        <td className="px-5 py-4 text-muted">
+                          &ldquo;{item.said}&rdquo;
+                        </td>
+                        <td className="px-5 py-4 font-medium text-ink">
+                          &ldquo;{item.better}&rdquo;
+                        </td>
+                        <td className="px-5 py-4 text-xs leading-relaxed text-muted">
+                          {item.why}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </StaggerItem>
+        ) : null}
 
-      {/* 2 Alertas binarias (>= 0.6) */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div
-          className={`flex items-start gap-3 rounded-md border p-3.5 ${
-            evaluation.flags.defensiveToneActive
-              ? "border-[#FECACA] bg-[#FEF2F2]"
-              : "border-[#A7F3D0] bg-[#ECFDF5]"
-          }`}
-        >
-          {evaluation.flags.defensiveToneActive ? (
-            <AlertTriangle
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#DC2626]"
+        <StaggerItem>
+          <div
+            className={cn(
+              "flex items-start gap-3 rounded-md border border-accent bg-accent/20 p-5",
+            )}
+          >
+            <MagicWandIcon
+              className="mt-0.5 h-5 w-5 shrink-0 text-ink"
               aria-hidden="true"
             />
-          ) : (
-            <CheckCircle2
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#059669]"
-              aria-hidden="true"
-            />
-          )}
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
-              <span>Alerta tono defensivo</span>
-              <span className="tabular-nums text-xs font-medium text-[#475569]">
-                (p = {evaluation.flags.defensiveToneProb.toFixed(2)})
-              </span>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink">
+                Micro-hábito para tu próxima atención
+              </p>
+              <p className="mt-1 text-sm font-medium leading-relaxed text-ink">
+                {evaluation.feedback.microHabit}
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-[#475569]">
-              {evaluation.flags.defensiveToneActive
-                ? "Detectado riesgo de respuesta cortante o transferencia de culpa."
-                : "Sin tono defensivo ni evasión de responsabilidad."}
-            </p>
           </div>
-        </div>
+        </StaggerItem>
+      </Stagger>
 
-        <div
-          className={`flex items-start gap-3 rounded-md border p-3.5 ${
-            evaluation.flags.noClearRouteActive
-              ? "border-[#FECACA] bg-[#FEF2F2]"
-              : "border-[#A7F3D0] bg-[#ECFDF5]"
-          }`}
-        >
-          {evaluation.flags.noClearRouteActive ? (
-            <AlertTriangle
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#DC2626]"
-              aria-hidden="true"
-            />
-          ) : (
-            <CheckCircle2
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#059669]"
-              aria-hidden="true"
-            />
-          )}
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
-              <span>Alerta confirmación P2.9 / ruta clara</span>
-              <span className="tabular-nums text-xs font-medium text-[#475569]">
-                (p = {evaluation.flags.noClearRouteProb.toFixed(2)})
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-[#475569]">
-              {evaluation.flags.noClearRouteActive
-                ? "Faltó confirmar comprensión del ciudadano o entregar paso accionable."
-                : "Ruta concreta entregada y comprensión ciudadana confirmada."}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabla comparativa: Lo que dijiste vs Cómo decirlo mejor */}
-      {evaluation.feedback.comparisons.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-[#0F172A]">
-            Lo que dijiste vs. Cómo decirlo mejor
-          </h3>
-          <div className="mt-2 overflow-x-auto rounded-md border border-[#E2E8F0]">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs uppercase text-[#475569]">
-                <tr>
-                  <th className="px-4 py-2.5 font-semibold">Lo que dijiste</th>
-                  <th className="px-4 py-2.5 font-semibold">
-                    Cómo decirlo mejor
-                  </th>
-                  <th className="px-4 py-2.5 font-semibold">Por qué funciona</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                {evaluation.feedback.comparisons.map((item, idx) => (
-                  <tr key={idx} className="align-top">
-                    <td className="px-4 py-3 text-[#475569]">
-                      &ldquo;{item.said}&rdquo;
-                    </td>
-                    <td className="px-4 py-3 font-medium text-[#0F172A]">
-                      &ldquo;{item.better}&rdquo;
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[#475569]">
-                      {item.why}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Micro-hábito accionable */}
-      <div className="flex items-start gap-3 rounded-md border border-[#FDE68A] bg-[#FFFBEB] p-4">
-        <Sparkles
-          className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]"
-          aria-hidden="true"
-        />
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-[#D97706]">
-            Micro-hábito para tu próxima atención
-          </div>
-          <p className="mt-1 text-sm font-medium text-[#0F172A]">
-            {evaluation.feedback.microHabit}
-          </p>
-        </div>
-      </div>
+      <p className="flex items-center gap-2 text-xs text-muted">
+        <ExclamationTriangleIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        Resultado de práctica simulada: no certifica ni evalúa ciudadanos reales.
+      </p>
     </section>
   );
 }
