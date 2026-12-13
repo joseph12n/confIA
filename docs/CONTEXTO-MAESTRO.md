@@ -11,12 +11,16 @@
 
 **Regla de conflicto:** producto → este documento; técnica → `AGENTS.md`; evidencia → insumos. Si dos documentos discrepan en una cifra, gana la fuente primaria y se corrige el resto.
 
-> **Nota de vigencia (#34, dic-2026):** para el MVP la identificación es un
-> `participant_key` anónimo (cookie opaca `confia_pid`, UUID sin firma y sin
-> privilegios), no un login por documento. La issue **#23** (`document_hash`,
-> `scrypt`, `/login`) queda **fuera del MVP** y se retomará post-hackathon con
-> SSO institucional. Donde este documento mencione login o `document_hash`,
-> léase como histórico.
+> **Nota de vigencia (#34 + #52/#54, dic-2026):** el identificador anónimo
+> `participant_key` (cookie opaca `confia_pid`, sin firma y sin privilegios)
+> sigue vigente y operativo como respaldo demo. Adicionalmente, el dueño autorizó
+> para la demo un **login básico con JWT (`HS256`)** (**#52** y **#54**) por
+> documento (`document_hash` `HMAC-SHA256`, nunca texto plano) y contraseña
+> creada únicamente por script (`scrypt`, con alertas no bloqueantes para
+> cambiarla) para seccionar usuarios y mostrar métricas/puntos personales en su
+> entorno privado. `/impacto` mantiene únicamente agregados por entidad sin PII
+> ni rankings individuales; el SSO institucional queda para evolución
+> post-hackathon.
 
 ## 0.1 Estado actual del repo (referencia)
 

@@ -2,11 +2,16 @@
 
 Este archivo define las reglas arquitectónicas, visuales, de propiedad de archivos y de flujo Git para cualquier asistente (Antigravity, Codex, OpenCode, Claude Code) que trabaje en **ConfIA** durante la **GovTech Hackathon 2026**.
 
-> **Decisión vigente (#34, dic-2026):** el MVP identifica al servidor con un
-> `participant_key` anónimo (cookie opaca `confia_pid`, sin PII ni privilegios).
-> El login por documento (**#23**, `document_hash`/`scrypt`) queda **fuera del
-> MVP**. No implementes `/login` ni `document_hash`; donde este archivo los
-> mencione, trátalos como históricos.
+> **Decisión vigente (#34 + #52/#54, dic-2026):** el respaldo anónimo
+> (`participant_key` vía cookie opaca `confia_pid`, sin PII ni privilegios)
+> sigue vigente y operativo. Adicionalmente, el dueño autorizó para la demo un
+> **login básico con JWT (`HS256`)** (**#52** / **#54**) por documento
+> (`document_hash` `HMAC-SHA256`, nunca texto plano) y contraseña aprovisionada
+> únicamente por script (`scrypt`, con alertas no bloqueantes para cambiarla),
+> con el fin de seccionar usuarios y mostrar métricas/puntos personales en su
+> entorno privado. `/impacto` mantiene estrictamente agregados por entidad sin
+> PII ni rankings individuales; el SSO institucional queda para evolución
+> post-hackathon.
 
 ---
 
