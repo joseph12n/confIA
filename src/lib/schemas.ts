@@ -8,6 +8,8 @@ import { NON_VERBAL_ACTION_IDS } from "@/lib/non-verbal";
  * Ley 1581 de 2012: nunca modelar cédula, correo, teléfono ni PII real.
  */
 
+export const MAX_SERVER_TURNS = 10;
+
 export const CompetencyKeySchema = z.enum([
   "empathy",
   "clarity",
@@ -15,6 +17,21 @@ export const CompetencyKeySchema = z.enum([
   "resolution",
 ]);
 export type CompetencyKey = z.infer<typeof CompetencyKeySchema>;
+
+export const ConversationClosureReasonSchema = z.enum([
+  "resolved",
+  "abandoned",
+  "max_turns",
+]);
+export type ConversationClosureReason = z.infer<
+  typeof ConversationClosureReasonSchema
+>;
+
+export const CitizenReviewSchema = z.object({
+  outcome: ConversationClosureReasonSchema,
+  comment: z.string().trim().min(5).max(240),
+});
+export type CitizenReview = z.infer<typeof CitizenReviewSchema>;
 
 export const EmotionLevelSchema = z.enum(["low", "medium", "high"]);
 export type EmotionLevel = z.infer<typeof EmotionLevelSchema>;
@@ -69,7 +86,7 @@ export type TranscriptTurn = z.infer<typeof TranscriptTurnSchema>;
 export const ChatRequestSchema = z.object({
   entityId: z.string().min(1),
   scenarioId: z.string().min(1),
-  transcript: z.array(TranscriptTurnSchema).min(1).max(20),
+  transcript: z.array(TranscriptTurnSchema).min(1).max(26),
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 
@@ -79,6 +96,8 @@ export const ChatResponseSchema = z.object({
   shouldWrapUp: z.boolean(),
   turnQuality: TurnQualitySchema.optional(),
   turnCue: z.string().max(100).optional(),
+  closureReason: ConversationClosureReasonSchema.optional(),
+  citizenReview: z.string().max(240).optional(),
 });
 export type ChatResponse = z.infer<typeof ChatResponseSchema>;
 
@@ -148,8 +167,9 @@ export const EvaluateRequestSchema = z.object({
     .refine((value) => !/[\w.+-]+@[\w-]+\.[\w.-]+/.test(value), {
       message: "Usa un alias demo: no incluyas correos electrónicos.",
     }),
-  transcript: z.array(TranscriptTurnSchema).min(2).max(24),
+  transcript: z.array(TranscriptTurnSchema).min(2).max(28),
   cameraSummary: CameraSummaryInputSchema.optional(),
+  citizenReview: CitizenReviewSchema.optional(),
 });
 export type EvaluateRequest = z.infer<typeof EvaluateRequestSchema>;
 
@@ -166,6 +186,7 @@ export const EvaluateResponseSchema = z.object({
   evaluationEngine: EvaluationEngineSchema,
   feedback: CoachFeedbackSchema,
   nonVerbalAssessment: NonVerbalAssessmentSchema.optional(),
+  citizenReview: CitizenReviewSchema.optional(),
   createdAt: z.string(),
   persistedIn: z.enum(["database", "mock"]),
 });

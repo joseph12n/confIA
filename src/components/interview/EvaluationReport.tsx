@@ -217,6 +217,27 @@ export function EvaluationReport({
         </div>
       </Card>
 
+      {evaluation.citizenReview ? (
+        <Alert
+          tone={
+            evaluation.citizenReview.outcome === "abandoned"
+              ? "critical"
+              : evaluation.citizenReview.outcome === "resolved"
+                ? "positive"
+                : "info"
+          }
+          title={
+            evaluation.citizenReview.outcome === "abandoned"
+              ? "Reseña ciudadana · El ciudadano desistió de la atención"
+              : evaluation.citizenReview.outcome === "resolved"
+                ? "Reseña ciudadana · Atención resuelta anticipadamente"
+                : "Reseña ciudadana · Cierre tras 10 iteraciones"
+          }
+        >
+          “{evaluation.citizenReview.comment}”
+        </Alert>
+      ) : null}
+
       {evaluation.feedback.degraded ? (
         <Alert tone="warning" title="El coach cualitativo no estuvo disponible">
           Los 4 puntajes y las 2 alertas son válidos; el detalle comparativo y el

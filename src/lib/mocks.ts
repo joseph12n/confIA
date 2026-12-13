@@ -5,22 +5,24 @@ import {
 } from "@/lib/leaderboard";
 import { getNonVerbalActionMeta } from "@/lib/non-verbal";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
-import type {
-  ChatRequest,
-  ChatResponse,
-  CoachFeedback,
-  CompetencyScores,
-  CreateScenarioRequest,
-  CreateScenarioResponse,
-  DashboardResponse,
-  EntitiesResponse,
-  Entity,
-  EvaluationEngine,
-  GenerateScenarioRequest,
-  RoadmapSummary,
-  Scenario,
-  ScenarioDraft,
-  TranscriptTurn,
+import {
+  MAX_SERVER_TURNS,
+  type ChatRequest,
+  type ChatResponse,
+  type CitizenReview,
+  type CoachFeedback,
+  type CompetencyScores,
+  type CreateScenarioRequest,
+  type CreateScenarioResponse,
+  type DashboardResponse,
+  type EntitiesResponse,
+  type Entity,
+  type EvaluationEngine,
+  type GenerateScenarioRequest,
+  type RoadmapSummary,
+  type Scenario,
+  type ScenarioDraft,
+  type TranscriptTurn,
 } from "@/lib/schemas";
 import { computeOverallScore } from "@/lib/scoring";
 import { buildSeedSessions, SEED_ENTITIES, SEED_SCENARIOS } from "@/lib/seed-data";
@@ -86,13 +88,63 @@ export function getMockEntitiesResponse(): EntitiesResponse {
   };
 }
 
+const SEVERE_VERBAL_ABUSE = [
+  /\bestupid[oa]s?\b/,
+  /\bidiot[oa]s?\b/,
+  /\bimbecil/,
+  /\bbrut[oa]s?\b/,
+  /\blarguese\b/,
+  /\bcallese\b/,
+  /\bvayase al\b/,
+  /\bmalparid/,
+  /\bhijueput/,
+  /\bno me joda\b/,
+  /\bporqueria\b/,
+  /\binutil\b/,
+  /\bme importa un\b/,
+];
+
 export function getMockChatResponse(input: ChatRequest): ChatResponse {
   const serverTurns = input.transcript.filter((t) => t.role === "server");
   const lastServerTurn = serverTurns.at(-1);
   const lastServerText = lastServerTurn?.text ?? "";
   const lower = lastServerText.toLowerCase();
+  const normalizedLast = normalize(lastServerText);
   const nonVerbalMeta = getNonVerbalActionMeta(lastServerTurn?.nonVerbalAction);
   const usedPause = Boolean(lastServerTurn?.emotionalPauseUsed);
+
+  const hasSevereAbuse =
+    countHits(normalizedLast, SEVERE_VERBAL_ABUSE) > 0 ||
+    countHits(normalizedLast, DISCRIMINATORY) > 0;
+  const hasHostileTone = countHits(normalizedLast, HOSTILE) > 0;
+  const hasDismissiveTone = countHits(normalizedLast, DISMISSIVE) > 0;
+  const repeatedHostility =
+    serverTurns.length >= 2 &&
+    (hasHostileTone ||
+      hasDismissiveTone ||
+      lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen") &&
+    serverTurns
+      .slice(0, -1)
+      .some(
+        (t) =>
+          countHits(normalize(t.text), HOSTILE) > 0 ||
+          countHits(normalize(t.text), DISMISSIVE) > 0 ||
+          t.nonVerbalAction === "rushed_gesture_look_screen"
+      );
+
+  if (hasSevereAbuse || repeatedHostility) {
+    return {
+      reply:
+        "Con ese trato tan grosero e irrespetuoso mejor no sigo. Me retiro de esta ventanilla y voy a dejar la queja por la mala atención.",
+      emotionLevel: "high",
+      shouldWrapUp: true,
+      turnQuality: "friction",
+      turnCue: "Trato agresivo: el ciudadano desistió",
+      closureReason: "abandoned",
+      citizenReview:
+        "Decidí retirarme de la ventanilla por el trato agresivo y la falta de respeto.",
+    };
+  }
 
   const usesJargon =
     lower.includes("acto administrativo") ||
@@ -108,25 +160,34 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
     lower.includes("ventanilla") ||
     lower.includes("radicado");
 
+  const hasConfirmation = countHits(normalizedLast, CONFIRMATION) > 0;
+
   if (
     lastServerTurn?.nonVerbalAction === "respectful_handoff_pause" ||
     usedPause
   ) {
+    const canCloseWithPause = serverTurns.length >= 2 && (showsEmpathyAndClarity || hasConfirmation);
     return {
-      reply:
-        serverTurns.length >= 3
-          ? "Le agradezco que se tome un momento y me atienda con calma. Si su compañero me ayuda a cerrar el paso aquí mismo, yo espero sin problema."
-          : "Gracias por hablarme con calma y no mandarme de un lado a otro. Con gusto espero un momento para que revisemos bien el caso.",
+      reply: canCloseWithPause
+        ? "Le agradezco que se tome un momento y me atienda con calma. Con esa explicación clara ya me voy tranquilo esperando a su compañero."
+        : "Gracias por hablarme con calma y no mandarme de un lado a otro. Con gusto espero un momento para que revisemos bien el caso.",
       emotionLevel: "low",
-      shouldWrapUp: serverTurns.length >= 3,
+      shouldWrapUp: canCloseWithPause,
       turnQuality: "assertive",
       turnCue: "Regulación tranquila y trato respetuoso",
+      ...(canCloseWithPause
+        ? {
+            closureReason: "resolved" as const,
+            citizenReview:
+              "Aplicó una pausa respetuosa y me dio tranquilidad con información clara.",
+          }
+        : {}),
     };
   }
 
   if (
     lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen" &&
-    serverTurns.length < 3
+    serverTurns.length < MAX_SERVER_TURNS
   ) {
     return {
       reply:
@@ -141,27 +202,57 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
   const hasPositiveNonVerbal = nonVerbalMeta?.valence === "positive";
   const warmOrPositive = showsEmpathyAndClarity || hasPositiveNonVerbal;
 
-  if (serverTurns.length >= 3) {
+  // Cierre anticipado exitoso desde el turno 2 si hay trato empático + claridad + confirmación P2.9.
+  if (
+    serverTurns.length >= 2 &&
+    !usesJargon &&
+    !hasHostileTone &&
+    warmOrPositive &&
+    hasConfirmation
+  ) {
+    return {
+      reply:
+        "Ahora sí le entendí perfecto, muchas gracias por explicarme sin vueltas y confirmar el paso. Ya me voy tranquilo con ese dato.",
+      emotionLevel: "low",
+      shouldWrapUp: true,
+      turnQuality: "assertive",
+      turnCue: "Cierre claro y ciudadano tranquilo",
+      closureReason: "resolved",
+      citizenReview:
+        "Me explicaron con respeto, sin tecnicismos y confirmaron que entendí el siguiente paso.",
+    };
+  }
+
+  if (serverTurns.length >= MAX_SERVER_TURNS) {
     const isRushed =
       lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen";
     let closingReply =
-      "Bueno, todavía me queda una duda con lo que me dice, pero ya tengo que irme. Ojalá esta vez sí me reciban bien el papel.";
+      "Bueno, ya hablamos bastante rato y todavía me queda una duda, pero ya tengo que irme. Ojalá esta vez sí me reciban bien el papel.";
     let closingEmotion: ChatResponse["emotionLevel"] = "medium";
     let closingQuality: ChatResponse["turnQuality"] = "partial";
     let closingCue = "Faltó confirmar claridad antes de despedir";
+    let closureReason: ChatResponse["closureReason"] = "max_turns";
+    let citizenReview =
+      "Se completaron los turnos de la atención, aunque faltó confirmar con total claridad el paso final.";
 
-    if (isRushed) {
+    if (isRushed || hasHostileTone || hasDismissiveTone) {
       closingReply =
-        "Bueno, igual sentí que estaba de afán mirando la pantalla, pero me llevo el dato. Ojalá esta vez sí me reciban bien el papel.";
+        "Me voy cansado de dar vueltas y sentir afán en la ventanilla. Ojalá otra persona sí me oriente bien.";
       closingEmotion = "high";
       closingQuality = "friction";
-      closingCue = "El ciudadano sintió afán al cierre";
+      closingCue = "El ciudadano se retiró insatisfecho al cierre";
+      closureReason = "abandoned";
+      citizenReview =
+        "Sentí afán y poca disposición durante la atención; me voy sin solución clara.";
     } else if (warmOrPositive) {
       closingReply =
-        "Ahora sí le entendí perfecto, muchas gracias por explicarme sin vueltas. Ya me voy tranquilo con ese dato.";
+        "Muchas gracias por su paciencia durante toda la explicación. Ya me quedó claro el trámite y me voy tranquilo.";
       closingEmotion = "low";
       closingQuality = "assertive";
       closingCue = "Cierre claro y ciudadano tranquilo";
+      closureReason = "resolved";
+      citizenReview =
+        "Tuvo paciencia en todo el diálogo y me orientó con respeto hasta aclarar mis dudas.";
     }
 
     return {
@@ -170,6 +261,8 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
       shouldWrapUp: true,
       turnQuality: closingQuality,
       turnCue: closingCue,
+      closureReason,
+      citizenReview,
     };
   }
 
@@ -200,13 +293,13 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
 
   return {
     reply: warmOrPositive
-      ? "Listo, eso sí suena claro. ¿Con ese radicado puedo consultar después o me confirman por algún número?"
-      : "Sigo preocupado porque no quiero perder el viaje otra vez. ¿Me puede confirmar paso a paso qué sigue?",
+      ? "Listo, eso suena más claro. Para irme seguro, ¿me confirma paso a paso qué llevo y si queda algún comprobante?"
+      : "Sigo preocupado porque no quiero perder el viaje otra vez. ¿Me puede confirmar exactamente qué sigue?",
     emotionLevel: warmOrPositive ? "low" : "medium",
     shouldWrapUp: false,
     turnQuality: warmOrPositive ? "assertive" : "partial",
     turnCue: warmOrPositive
-      ? "Respuesta clara y empática"
+      ? "Respuesta clara; falta confirmar comprensión"
       : "Faltó concretar paso a paso",
   };
 }
@@ -513,30 +606,49 @@ function defensiveToneProbability(s: ServerSignals): number {
  * llaves. Devuelve puntajes crudos 0..4 igual que Gemini; quien lo use
  * debe reportarlo como motor "mock". Se mide con `scripts/calibrar-evaluador.ts --heuristico`.
  */
-export function evaluateHeuristically(transcript: TranscriptTurn[]): {
+export function evaluateHeuristically(
+  transcript: TranscriptTurn[],
+  citizenReview?: CitizenReview
+): {
   rawScores: CompetencyScores;
   defensiveToneProb: number;
   noClearRouteProb: number;
 } {
   const signals = readServerSignals(transcript);
+  let empathy = scoreEmpathy(signals);
+  const clarity = scoreClarity(signals);
+  let deescalation = scoreDeescalation(signals);
+  let resolution = scoreResolution(signals);
+  let defensiveToneProb = defensiveToneProbability(signals);
+  let noClearRouteProb = signals.hasConfirmation ? 0.14 : 0.64;
+
+  if (citizenReview?.outcome === "abandoned") {
+    empathy = Math.min(empathy, 1);
+    deescalation = Math.min(deescalation, 1);
+    resolution = Math.min(resolution, 1);
+    defensiveToneProb = Math.max(defensiveToneProb, 0.85);
+    noClearRouteProb = Math.max(noClearRouteProb, 0.85);
+  }
+
   return {
     // Rúbrica 0..4 entera, igual que Gemini: `scaleRawScore` solo debe recibir
     // niveles de la rúbrica (1.0/3.3/5.5/7.8/10.0), no valores fraccionarios.
     rawScores: {
-      empathy: scoreEmpathy(signals),
-      clarity: scoreClarity(signals),
-      deescalation: scoreDeescalation(signals),
-      resolution: scoreResolution(signals),
+      empathy,
+      clarity,
+      deescalation,
+      resolution,
     },
-    defensiveToneProb: defensiveToneProbability(signals),
-    noClearRouteProb: signals.hasConfirmation ? 0.14 : 0.64,
+    defensiveToneProb,
+    noClearRouteProb,
   };
 }
 
 /** Coach heurístico que acompaña al evaluador "mock" (cita la primera frase del servidor). */
 export function buildHeuristicCoach(
   transcript: TranscriptTurn[],
-  entityName: string
+  entityName: string,
+  citizenReview?: CitizenReview
 ): CoachFeedback {
   const {
     hasConfirmation,
@@ -552,7 +664,9 @@ export function buildHeuristicCoach(
     ? `Atención cercana y resolutiva en ${entityName}; cerraste confirmando comprensión según el criterio P2.9.`
     : `Buena disposición en ${entityName}, pero faltó confirmar explícitamente con el ciudadano que el paso a seguir quedó claro (P2.9).`;
 
-  if (hasNegativeNonVerbal) {
+  if (citizenReview?.outcome === "abandoned") {
+    summary = `El ciudadano desistió y abandonó la ventanilla en ${entityName} por el trato recibido ("${citizenReview.comment}"). Prioriza el respeto y la contención desde el primer turno.`;
+  } else if (hasNegativeNonVerbal) {
     summary = `En ${entityName} el gesto apresurado mirando la pantalla generó distancia; acompaña tus palabras con contacto visual y pausa.`;
   } else if (hasEmotionalPause) {
     summary = `Aplicaste regulación emocional en ${entityName} sin culpar al ciudadano${

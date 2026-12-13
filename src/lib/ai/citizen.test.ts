@@ -5,6 +5,7 @@ import {
   sanitizeCitizenReply,
   sanitizeTurnCue,
 } from "@/lib/ai/citizen";
+import { ChatResponseSchema, MAX_SERVER_TURNS } from "@/lib/schemas";
 
 describe("sanitizeCitizenReply", () => {
   it("elimina acotaciones escénicas entre corchetes y conserva solo el diálogo", () => {
@@ -43,5 +44,19 @@ describe("resolveTurnQuality y sanitizeTurnCue (#111)", () => {
       sanitizeTurnCue("", "friction"),
       "Tono tenso: el ciudadano se incomodó"
     );
+  });
+
+  it("ChatResponseSchema valida closureReason y citizenReview en cierre dinámico de hasta 10 turnos", () => {
+    assert.equal(MAX_SERVER_TURNS, 10);
+    const parsed = ChatResponseSchema.safeParse({
+      reply: "Con ese trato prefiero retirarme.",
+      emotionLevel: "high",
+      shouldWrapUp: true,
+      turnQuality: "friction",
+      turnCue: "Trato agresivo: el ciudadano desistió",
+      closureReason: "abandoned",
+      citizenReview: "Decidí retirarme de la ventanilla por el trato hostil.",
+    });
+    assert.equal(parsed.success, true);
   });
 });

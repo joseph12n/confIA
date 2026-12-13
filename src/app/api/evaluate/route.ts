@@ -18,6 +18,7 @@ import {
   EvaluateRequestSchema,
   EvaluateResponseSchema,
   type CameraSummaryInput,
+  type CitizenReview,
   type CoachFeedback,
   type CompetencyScores,
   type EvaluateRequest,
@@ -49,6 +50,7 @@ interface EvaluatorInput {
   entityName: string;
   protocolPoints: string[];
   transcript: TranscriptTurn[];
+  citizenReview?: CitizenReview;
 }
 
 interface SessionToSave {
@@ -111,7 +113,7 @@ async function runQuantitativeEvaluation(input: EvaluatorInput): Promise<Quantit
   } catch (err) {
     console.error("[/api/evaluate] Gemini falló; se usa el evaluador local:", err);
   }
-  return { engine: "mock", ...evaluateHeuristically(input.transcript) };
+  return { engine: "mock", ...evaluateHeuristically(input.transcript, input.citizenReview) };
 }
 
 /** Coach de Gemini; si no responde, el heurístico (motor mock) o el mensaje degradado. */
@@ -119,13 +121,16 @@ function pickFeedback(
   coach: PromiseSettledResult<CoachFeedback | null>,
   engine: EvaluationEngine,
   transcript: TranscriptTurn[],
-  entityName: string
+  entityName: string,
+  citizenReview?: CitizenReview
 ): CoachFeedback {
   if (coach.status === "fulfilled" && coach.value) return coach.value;
   if (coach.status === "rejected") {
     console.error("[/api/evaluate] Coach cualitativo falló:", coach.reason);
   }
-  return engine === "mock" ? buildHeuristicCoach(transcript, entityName) : DEGRADED_COACH;
+  return engine === "mock"
+    ? buildHeuristicCoach(transcript, entityName, citizenReview)
+    : DEGRADED_COACH;
 }
 
 /**
@@ -143,10 +148,19 @@ async function evaluateAndCoach(input: EvaluatorInput) {
     evalResult = evalSettled.value;
   } else {
     console.error("[/api/evaluate] Evaluación cuantitativa falló:", evalSettled.reason);
-    evalResult = { engine: "mock", ...evaluateHeuristically(input.transcript) };
+    evalResult = {
+      engine: "mock",
+      ...evaluateHeuristically(input.transcript, input.citizenReview),
+    };
   }
 
-  const feedback = pickFeedback(coachSettled, evalResult.engine, input.transcript, input.entityName);
+  const feedback = pickFeedback(
+    coachSettled,
+    evalResult.engine,
+    input.transcript,
+    input.entityName,
+    input.citizenReview
+  );
   return { evalResult, feedback };
 }
 
@@ -246,7 +260,7 @@ export async function POST(req: Request) {
 
   const request = await parseRequest(req);
   if ("response" in request) return request.response;
-  const { entityId, scenarioId, serverName, transcript, cameraSummary } =
+  const { entityId, scenarioId, serverName, transcript, cameraSummary, citizenReview } =
     request.data;
   const participant = resolveParticipant(req);
   const userId = guard.user?.id ?? null;
@@ -263,6 +277,7 @@ export async function POST(req: Request) {
       entityName: entity.name,
       protocolPoints: scenario.protocolPoints,
       transcript,
+      citizenReview,
     });
     const scores = scaleScores(evalResult.rawScores);
 
@@ -301,6 +316,7 @@ export async function POST(req: Request) {
       evaluationEngine: evalResult.engine,
       feedback,
       nonVerbalAssessment: buildNonVerbalAssessment(cameraSummary, transcript),
+      ...(citizenReview ? { citizenReview } : {}),
       createdAt: saved.createdAt,
       persistedIn: saved.persistedIn,
     });
