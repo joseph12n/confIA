@@ -1,4 +1,8 @@
 import { buildDashboardResponse } from "@/lib/dashboard";
+import {
+  buildLeaderboardResponse,
+  type LeaderboardResponse,
+} from "@/lib/leaderboard";
 import { getNonVerbalActionMeta } from "@/lib/non-verbal";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
 import type {
@@ -833,4 +837,39 @@ export function getMockRoadmapProgress(participantKey: string | null): RoadmapSu
       overallScore: computeOverallScore(session.scores),
     }))
   );
+}
+
+export function getMockLeaderboardResponse(params: {
+  participantKey: string | null;
+  fallbackAlias?: string | null;
+}): LeaderboardResponse {
+  const store = getMockStore();
+  const entities = store.entities.map((entity) => ({
+    id: entity.id,
+    name: entity.name,
+    totalScenarios: store.scenarios.filter((s) => s.entityId === entity.id).length,
+  }));
+
+  const currentParticipantIds = params.participantKey
+    ? [`pk:${params.participantKey}`]
+    : [];
+
+  return buildLeaderboardResponse({
+    source: "mock",
+    entities,
+    currentParticipantIds,
+    fallbackAlias: params.fallbackAlias,
+    computeStreakDays: (days) => (days.length > 0 ? 1 : 0),
+    sessions: store.sessions.map((s) => ({
+      participantId: s.participantKey
+        ? `pk:${s.participantKey}`
+        : `anon:${s.serverName}`,
+      alias: s.serverName,
+      entityId: s.entityId,
+      scenarioId: s.scenarioId,
+      scores: s.scores,
+      dayBogota: s.createdAt.slice(0, 10),
+      createdAt: s.createdAt,
+    })),
+  });
 }

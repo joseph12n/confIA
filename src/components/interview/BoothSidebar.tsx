@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, ListChecks, Lock, Sparkles, Trophy, UserRound, X } from "lucide-react";
-import { Card, Field, IconButton, controlClasses } from "@/components/ui";
+import { Button, Card, Field, IconButton, controlClasses } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { EntityRoadmap, RoadmapLevelItem } from "@/lib/roadmap";
 import type { Entity, Scenario } from "@/lib/schemas";
@@ -19,6 +19,8 @@ export interface BoothSidebarProps {
   readonly onEntityChange: (entityId: string) => void;
   readonly onScenarioChange: (scenarioId: string) => void;
   readonly onServerNameChange: (value: string) => void;
+  /** Abre el modal de Cuadro de Honor y progreso personal. */
+  readonly onOpenLeaderboard?: () => void;
   /** Cierra el panel o drawer. */
   readonly onClose?: () => void;
 }
@@ -104,6 +106,7 @@ export function BoothSidebar({
   onEntityChange,
   onScenarioChange,
   onServerNameChange,
+  onOpenLeaderboard,
   onClose,
 }: Readonly<BoothSidebarProps>) {
   const remainingLevels = Math.max(0, roadmap.totalCount - roadmap.completedCount);
@@ -249,6 +252,21 @@ export function BoothSidebar({
               ¡Completaste todos los niveles de {activeEntityName ?? "esta entidad"}! Elige otra entidad arriba o crea un nuevo protocolo en <strong>/entidades</strong>.
             </p>
           </div>
+        ) : null}
+
+        {onOpenLeaderboard ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            fullWidth
+            onClick={onOpenLeaderboard}
+            leadingIcon={
+              <Trophy className="h-3.5 w-3.5 text-warning" strokeWidth={1.6} aria-hidden="true" />
+            }
+          >
+            Ver Cuadro de Honor
+          </Button>
         ) : null}
       </Card>
 

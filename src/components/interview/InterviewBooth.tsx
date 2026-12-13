@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { announcePracticeCompleted } from "@/components/auth/practice-event";
+import { LeaderboardModal } from "@/components/auth/LeaderboardModal";
 import { useSession } from "@/components/auth/use-session";
 import {
   BoothPresenceDock,
@@ -121,6 +122,7 @@ export function InterviewBooth() {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
   const [handsFreeActive, setHandsFreeActive] = useState<boolean>(false);
   const [roadmapEntries, setRoadmapEntries] = useState<ScenarioProgressEntry[]>([]);
   const [roadmapPoints, setRoadmapPoints] = useState<number>(0);
@@ -499,7 +501,7 @@ export function InterviewBooth() {
         target instanceof HTMLSelectElement ||
         target instanceof HTMLButtonElement ||
         target?.isContentEditable;
-      if (isEditable || evaluation || isOnboardingOpen || showPausePanel) return;
+      if (isEditable || evaluation || isOnboardingOpen || showPausePanel || isLeaderboardOpen) return;
 
       event.preventDefault();
       if (voice.isListening) {
@@ -515,7 +517,7 @@ export function InterviewBooth() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [evaluation, isOnboardingOpen, isSendingTurn, serverTurnsCount, showPausePanel, voice]);
+  }, [evaluation, isLeaderboardOpen, isOnboardingOpen, isSendingTurn, serverTurnsCount, showPausePanel, voice]);
 
   function resetInterviewWithScenario(scenario: Scenario | null) {
     stopHandsFree();
@@ -772,6 +774,7 @@ export function InterviewBooth() {
     onEntityChange: handleEntityChange,
     onScenarioChange: handleScenarioChange,
     onServerNameChange: setServerName,
+    onOpenLeaderboard: () => setIsLeaderboardOpen(true),
   };
 
   const viewportHeightClasses = user
@@ -1217,6 +1220,12 @@ export function InterviewBooth() {
         open={isOnboardingOpen}
         entityName={activeEntityName}
         onClose={() => setIsOnboardingOpen(false)}
+      />
+
+      <LeaderboardModal
+        open={isLeaderboardOpen}
+        initialTab="ranking"
+        onClose={() => setIsLeaderboardOpen(false)}
       />
     </div>
   );
