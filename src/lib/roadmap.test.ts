@@ -16,12 +16,12 @@ import { SEED_ENTITIES, SEED_SCENARIOS } from "@/lib/seed-data";
 const RED_CADE_ID = SEED_ENTITIES[0].id;
 const RED_CADE_SCENARIOS = SEED_SCENARIOS.filter((s) => s.entityId === RED_CADE_ID);
 
-describe("catalogo de escenarios y umbral 8.0/10 (#110)", () => {
-  it("mantiene los 7 primeros escenarios en sus índices y suma 12 escenarios (4 por entidad)", () => {
-    assert.equal(SEED_SCENARIOS.length, 12);
+describe("catalogo de escenarios y umbral 8.0/10 (#110 / #122)", () => {
+  it("mantiene los 7 primeros escenarios en sus índices y suma 30 escenarios (10 por entidad)", () => {
+    assert.equal(SEED_SCENARIOS.length, 30);
     for (const entity of SEED_ENTITIES) {
       const count = SEED_SCENARIOS.filter((s) => s.entityId === entity.id).length;
-      assert.equal(count, 4, `La entidad ${entity.name} debe tener 4 niveles`);
+      assert.equal(count, 10, `La entidad ${entity.name} debe tener 10 niveles`);
     }
   });
 
@@ -35,14 +35,14 @@ describe("catalogo de escenarios y umbral 8.0/10 (#110)", () => {
 });
 
 describe("buildEntityRoadmap", () => {
-  it("habilita solo el Nivel 1 inicialmente y bloquea Niveles 2..4", () => {
+  it("habilita solo el Nivel 1 inicialmente y bloquea Niveles 2..10", () => {
     const roadmap = buildEntityRoadmap(RED_CADE_SCENARIOS, new Map());
-    assert.equal(roadmap.levels.length, 4);
+    assert.equal(roadmap.levels.length, 10);
     assert.equal(roadmap.levels[0].status, "active");
     assert.equal(roadmap.levels[0].levelNumber, 1);
-    assert.equal(roadmap.levels[1].status, "locked");
-    assert.equal(roadmap.levels[2].status, "locked");
-    assert.equal(roadmap.levels[3].status, "locked");
+    for (let index = 1; index < roadmap.levels.length; index += 1) {
+      assert.equal(roadmap.levels[index].status, "locked");
+    }
     assert.equal(roadmap.activeScenarioId, roadmap.levels[0].scenario.id);
     assert.equal(roadmap.completedCount, 0);
     assert.equal(roadmap.allCompleted, false);
@@ -113,9 +113,9 @@ describe("buildEntityRoadmap", () => {
       [customScenario, ...RED_CADE_SCENARIOS],
       new Map()
     );
-    assert.equal(roadmap.levels.length, 5);
-    assert.equal(roadmap.levels[4].scenario.id, customScenario.id);
-    assert.equal(roadmap.levels[4].stageLabel, "Protocolo entidad");
+    assert.equal(roadmap.levels.length, 11);
+    assert.equal(roadmap.levels[10].scenario.id, customScenario.id);
+    assert.equal(roadmap.levels[10].stageLabel, "Protocolo entidad");
   });
 
   it("mergeScenarioProgressEntry actualiza intentos, mejor nota y marca cierre", () => {
