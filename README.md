@@ -4,6 +4,17 @@
 > **Vigencia (2026-12-12):** no hay `/login` en el MVP. La identidad para métricas es `participant_key` anónimo (#34); las filas de abajo que mencionan `/login`, `HMAC-SHA256` o `scrypt` quedan fuera de alcance y se retoman post-hackathon con SSO institucional.
 Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención ciudadana para la **Secretaría General de la Alcaldía Mayor de Bogotá** (GovTech Hackathon 2026 — Track Empleabilidad). Convierte capacitaciones puntuales en hábito diario medible por competencia y entidad, sin exponer datos personales reales (Ley 1581 de 2012).
 
+## Equipo
+
+| Persona | GitHub | Rol |
+|---|---|---|
+| Joseph | [@joseph12n](https://github.com/joseph12n) | Líder técnico · IA · Cloud · supervisor del flujo |
+| Juan Felipe Rodríguez | [@felipe97rg](https://github.com/felipe97rg) | Datos · IA · evaluador · privacidad |
+| Juan Manuel Rojas | [@TheJuanRojasR](https://github.com/TheJuanRojasR) | TypeScript · APIs · auth · Firecrawl |
+| Kevin | [@KevinSRDev](https://github.com/KevinSRDev) | QA · pruebas · video pitch |
+
+Los commits se atribuyen a la persona autora del PR mediante `.mailmap` y trailers `Co-authored-by`, para que `git shortlog -sne` y la página de contribuidores reflejen el trabajo de cada uno y no solo la cuenta que mergea.
+
 > **Arquitectura interactiva:** Abre [`docs/architecture.html`](docs/architecture.html) en tu navegador (generado con `archify`) para explorar componentes, flujos de IA paralelos y límites de despliegue.
 
 ---
@@ -59,6 +70,8 @@ pnpm db:reset
 pnpm dev
 ```
 
+El compose exige `POSTGRES_PASSWORD` definida en `.env`; sin ella, `docker compose config` falla a propósito.
+
 ### Verificación rápida (TypeScript, Lint, Build y Smoke Tests)
 
 ```bash
@@ -68,6 +81,69 @@ pnpm build
 HOSTNAME=127.0.0.1 PORT=3099 node .next/standalone/server.js &
 BASE_URL=http://127.0.0.1:3099 pnpm test:smoke
 ```
+
+---
+
+## Deploy en Vercel (HTTPS para el micrófono)
+
+1. Importar el repositorio:
+
+```text
+Vercel → Add New → Project → joseph12n/confIA
+Rama: main
+Framework preset: Next.js (se detecta solo)
+Build command: pnpm build
+```
+
+2. Cargar en **Settings → Environment Variables** (Production, Preview y Development):
+
+| Variable | Valor |
+| :--- | :--- |
+| `DATABASE_URL` | `postgresql://<user>:<pass>@<host>/<db>?sslmode=require` — host **hosteado** (Neon, Supabase o Azure PostgreSQL); `localhost` no existe para Vercel |
+| `GEMINI_API_KEY` | Clave de Google Gemini API |
+| `FIRECRAWL_API_KEY` | Clave de Firecrawl |
+| `JWT_SECRET` | `openssl rand -hex 32` (32 caracteres o más) |
+| `AUTH_PEPPER` | `openssl rand -hex 32` (32 caracteres o más) — el **mismo** valor en local y en Vercel |
+| `NEXT_PUBLIC_APP_ENV` | `production` |
+
+3. Bootstrap de la base nueva (en local, contra la `DATABASE_URL` hosteada):
+
+```bash
+pnpm install
+cp .env.example .env   # completar con los mismos valores de la tabla
+
+cat > db/users.input.json <<'JSON'
+[
+  {
+    "document": "10203040",
+    "displayAlias": "Camila Rojas Red CADE",
+    "entitySlug": "red-cade",
+    "role": "server"
+  },
+  {
+    "document": "99887766",
+    "displayAlias": "Lider Habitat",
+    "role": "entity_lead"
+  }
+]
+JSON
+
+pnpm db:schema
+pnpm db:seed
+pnpm users:provision db/users.input.json
+```
+
+4. Verificar la demo publicada:
+
+```bash
+BASE_URL=https://<tu-deploy>.vercel.app pnpm test:smoke
+```
+
+| Dato | Dónde |
+| :--- | :--- |
+| Contraseñas temporales del paso 3 | `db/users.output.local.json` (ignorado por git) |
+| `entitySlug` válidos | `red-cade`, `alcaldias-locales`, `secretaria-habitat` (los crea `pnpm db:seed`) |
+| `.env` local | Nunca se sube: Vercel solo lee las variables del panel |
 
 ---
 
@@ -99,7 +175,9 @@ flowchart LR
 | `GEMINI_API_KEY` | Ciudadano simulado, Evaluador calibrado, Coach y generador de escenarios | Para IA real |
 | `GEMINI_MODEL` | Modelo Gemini (por defecto `gemini-2.5-flash`) | Opcional |
 | `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales (créditos activos) | Para `/entidades` por URL |
-| `AUTH_SECRET` / `AUTH_PEPPER` | Firma de cookie `HttpOnly` y hash `HMAC-SHA256` del documento *(Issue Auth)* | Para `/login` y registro |
+| `AUTH_PEPPER` | Secreto del hash `HMAC-SHA256` del documento (nunca en claro) | Para `/login` y registro |
+| `JWT_SECRET` | Firma `HS256` de la cookie de sesión `HttpOnly` (mínimo 32 caracteres) | Para `/login` y registro |
+| `NEXT_PUBLIC_APP_ENV` | Entorno de la app (`development` / `production`) | Opcional |
 
 ### Configuración rápida de Firecrawl (créditos activos)
 

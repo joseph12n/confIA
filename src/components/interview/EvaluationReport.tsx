@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, RotateCcw, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, RotateCcw, Sparkles } from "lucide-react";
 import type { CompetencyKey, EvaluateResponse } from "@/lib/schemas";
 import { COMPETENCY_META, getScoreBand } from "@/lib/scoring";
 
@@ -91,6 +91,32 @@ export function EvaluationReport({
           </button>
         </div>
       </div>
+
+      {/* Aviso de coach degradado: el backend marca feedback.degraded cuando el
+          Coach cualitativo falló. Los 4 puntajes y las 2 alertas son válidos; lo
+          que falta es el detalle cualitativo, y el reporte debe decirlo. */}
+      {evaluation.feedback.degraded && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-3 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+        >
+          <Info
+            className="mt-0.5 h-5 w-5 shrink-0 text-[#475569]"
+            aria-hidden="true"
+          />
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
+              Detalle del coach no disponible
+            </div>
+            <p className="mt-1 text-sm text-[#0F172A]">
+              El coach cualitativo no respondió en este intento, así que no hay
+              comparativa ni micro-hábito personalizado. Tus 4 puntajes y las 2
+              alertas sí son válidos y completos.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* 4 Competencias alineadas a FT-177 y Manual v3 */}
       <div>
