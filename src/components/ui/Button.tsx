@@ -1,7 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { ReloadIcon } from "@radix-ui/react-icons";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export type ButtonVariant =
@@ -17,24 +17,25 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-on-color hover:bg-primary-hover active:translate-y-px shadow-card",
+    "btn-potente text-on-color disabled:shadow-none",
   interactive:
-    "bg-interactive text-on-color hover:bg-interactive-hover active:translate-y-px shadow-card",
+    "bg-interactive text-on-color hover:bg-interactive-hover shadow-card",
   accent:
-    "bg-accent text-ink hover:bg-accent-hover active:translate-y-px shadow-card",
+    "bg-accent text-ink hover:bg-accent-hover shadow-card",
   secondary:
-    "bg-surface text-ink border border-line hover:border-line-strong hover:bg-surface-muted active:translate-y-px",
-  ghost: "bg-transparent text-interactive hover:bg-interactive-soft",
+    "bg-surface text-ink border border-line-strong hover:border-ink/40 hover:bg-surface-muted",
+  ghost:
+    "bg-transparent text-interactive hover:bg-interactive-soft",
   danger:
     "bg-critical-bg text-critical border border-critical-border hover:bg-critical hover:text-on-color",
   positive:
-    "bg-positive text-on-color hover:opacity-90 active:translate-y-px shadow-card",
+    "bg-positive text-on-color hover:opacity-90 shadow-card",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "min-h-9 gap-1.5 px-3 text-sm",
-  md: "min-h-11 gap-2 px-4 text-sm",
-  lg: "min-h-12 gap-2.5 px-5 text-base",
+  sm: "min-h-10 gap-1.5 px-4 text-xs",
+  md: "min-h-11 gap-2 px-5 text-sm",
+  lg: "min-h-13 gap-2.5 px-6 text-base",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -65,9 +66,9 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center rounded-xs font-semibold",
-        "transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-confia",
-        "disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex items-center justify-center rounded-full font-semibold",
+        "transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-confia active:scale-[0.97]",
+        "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         fullWidth && "w-full",
@@ -76,7 +77,7 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <ReloadIcon className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+        <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.5} aria-hidden="true" />
       ) : (
         leadingIcon
       )}

@@ -20,22 +20,34 @@ interface OrbParams {
 }
 
 const STATE_PARAMS: Record<OrbState, OrbParams> = {
-  idle: { token: "--confia-on-color", fallback: "#ffffff", speed: 0.28, orbit: 0.6, jitter: 0.08 },
+  idle: {
+    token: "--confia-brand-red",
+    fallback: "#e4032e",
+    speed: 0.28,
+    orbit: 0.6,
+    jitter: 0.08,
+  },
   listening: {
-    token: "--confia-accent",
-    fallback: "#f9d248",
+    token: "--confia-brand-red-hover",
+    fallback: "#bb0226",
     speed: 0.95,
     orbit: 0.7,
     jitter: 0.14,
   },
   thinking: {
-    token: "--confia-accent",
-    fallback: "#f9d248",
+    token: "--confia-accent-hover",
+    fallback: "#e6a729",
     speed: 1.5,
     orbit: 0.52,
     jitter: 0.24,
   },
-  speaking: { token: "--confia-on-color", fallback: "#ffffff", speed: 1.25, orbit: 0.78, jitter: 0.26 },
+  speaking: {
+    token: "--confia-brand-red",
+    fallback: "#e4032e",
+    speed: 1.25,
+    orbit: 0.78,
+    jitter: 0.26,
+  },
 };
 
 const PARTICLE_COUNT = 96;

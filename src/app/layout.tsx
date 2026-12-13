@@ -5,8 +5,7 @@ import { RoleHeader } from "@/components/RoleHeader";
 import { SessionProvider } from "@/components/auth/use-session";
 import "./globals.css";
 
-// Fuentes vendorizadas: el build no depende de descargar Google Fonts en CI.
-// Open Sans (texto y datos) + Jost (titulares, geométrica tipo Futura).
+// Fuentes vendorizadas en local: el build es 100 % portable y funciona offline en CI y Docker.
 const openSans = localFont({
   src: "./fonts/open-sans-latin.woff2",
   weight: "300 800",
@@ -15,11 +14,14 @@ const openSans = localFont({
   display: "swap",
 });
 
-const jost = localFont({
-  src: "./fonts/jost-latin.woff2",
-  weight: "100 900",
-  style: "normal",
-  variable: "--font-jost",
+const barlowSemiCondensed = localFont({
+  src: [
+    { path: "./fonts/barlow-semi-condensed-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/barlow-semi-condensed-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/barlow-semi-condensed-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/barlow-semi-condensed-900.woff2", weight: "900", style: "normal" },
+  ],
+  variable: "--font-barlow",
   display: "swap",
 });
 
@@ -35,33 +37,57 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es-CO" className={`${openSans.variable} ${jost.variable}`}>
+    <html
+      lang="es-CO"
+      className={`${openSans.variable} ${barlowSemiCondensed.variable}`}
+    >
       <body className="flex min-h-dvh flex-col bg-canvas font-sans text-ink">
         <a
           href="#contenido-principal"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-interactive"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-interactive focus:shadow-card"
         >
           Saltar al contenido principal
         </a>
         <MotionProvider>
           <SessionProvider>
             <RoleHeader />
-            {/* Full-bleed: cada vista define su propio ancho (split, tablero o login). */}
+            {/* Full-bleed: cada vista define su propio ancho (niebla, tablero o login). */}
             <main id="contenido-principal" tabIndex={-1} className="flex-1">
               {children}
             </main>
           </SessionProvider>
         </MotionProvider>
         <footer className="border-t border-line bg-surface">
-          <div className="flex w-full flex-col gap-1 px-4 py-4 text-xs leading-relaxed text-muted sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-            <span>
-              ConfIA · Estrategia Cuidadores de la Confianza · Manual de Servicio
-              a la Ciudadanía v3 (Directiva 010 de 2025)
-            </span>
-            <span>
-              Privacidad por diseño (Ley 1581 de 2012): sin datos personales
-              reales.
-            </span>
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-5 py-5 text-xs leading-relaxed text-muted sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Lockup oficial Marca Ciudad Bogotá sobre superficie blanca (§4.3). */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/bogota-marca-ciudad.svg"
+                alt="Alcaldía Mayor de Bogotá D.C."
+                width={104}
+                height={53}
+                className="h-9 w-auto shrink-0"
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-semibold text-ink">
+                  ConfIA · Estrategia Cuidadores de la Confianza
+                </span>
+                <span>
+                  Manual de Servicio a la Ciudadanía v3 (Directiva 010 de 2025)
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1 lg:items-end">
+              <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold uppercase tracking-[0.08em] text-interactive">
+                <span>Privacidad · Ley 1581</span>
+                <span>Manual de Servicio v3</span>
+              </div>
+              <span>
+                Privacidad por diseño: sin datos personales reales ni exposición de
+                documentos.
+              </span>
+            </div>
           </div>
         </footer>
       </body>
