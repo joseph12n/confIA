@@ -3,7 +3,7 @@ import type { ZodSchema } from "zod";
 const GEMINI_TIMEOUT_MS = 12_000;
 
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 }
 
 export function isGeminiConfigured(): boolean {

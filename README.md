@@ -25,7 +25,7 @@ Los commits se atribuyen a la persona autora del PR mediante `.mailmap` y traile
 | :--- | :--- |
 | **57 %** de 5.773 servidores asistió a **1 sola sesión** (886 tienen 2 sesiones; activarlas subiría certificaciones **+55 %**). | Cabina de micro-práctica de **2 minutos** (3–4 turnos) en `/` por voz (`es-CO`) o teclado. |
 | Cursos asincrónicos pasivos retienen apenas **11 %**. | Simulación activa con ciudadano bogotano dinámico y feedback inmediato *Lo que dijiste vs. Cómo decirlo mejor*. |
-| Encuestas en el techo (**97,7 %** en 4–5) y quiz en **4,43 / 5** no discriminan cambio real en ventanilla. | Evaluador independiente del chat con **Google Gemini (`gemini-2.5-flash`)** calibrado (4 competencias `1.0–10.0` + 2 alertas `≥ 0.6`). |
+| Encuestas en el techo (**97,7 %** en 4–5) y quiz en **4,43 / 5** no discriminan cambio real en ventanilla. | Evaluador independiente del chat con **Google Gemini (`gemini-3.5-flash-lite`)** calibrado (4 competencias `1.0–10.0` + 2 alertas `≥ 0.6`). |
 | Brechas fuertes entre entidades (**Red CADE** 96 % protocolos vs. **Alcaldías Locales** 65 % en P2.9 y **Hábitat** IDSC 59,4 %). | Fábrica autónoma `/entidades` (URL con Firecrawl o texto) + tablero `/impacto` sin caché y Semana 4 activa. |
 
 ---
@@ -154,7 +154,7 @@ flowchart LR
   U["Servidor / Líder / Alcaldía (HTTPS)"] --> ACA["Azure Container Apps / AKS<br/>(Next.js Standalone · Dockerfile multi-stage)"]
   ACA --> KV["Azure Key Vault<br/>(GEMINI, FIRECRAWL, DATABASE_URL)"]
   ACA --> PG["PostgreSQL Compartido (Neon / Supabase / Azure PG)<br/>(entities · scenarios · practice_sessions)"]
-  ACA --> GM["Google Gemini API (gemini-2.5-flash)<br/>Chat + Evaluador Calibrado + Coach + Escenarios"]
+  ACA --> GM["Google Gemini API (gemini-3.5-flash-lite)<br/>Chat + Evaluador Calibrado + Coach + Escenarios"]
   ACA --> FC["Firecrawl Scrape<br/>URLs oficiales (7K chars)"]
 ```
 
@@ -173,7 +173,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `DATABASE_URL` | Cadena PostgreSQL compartida (Neon/Supabase con SSL auto o Docker local) | Para persistencia real |
 | `GEMINI_API_KEY` | Ciudadano simulado, Evaluador calibrado, Coach y generador de escenarios | Para IA real |
-| `GEMINI_MODEL` | Modelo Gemini (por defecto `gemini-2.5-flash`) | Opcional |
+| `GEMINI_MODEL` | Modelo Gemini (por defecto `gemini-3.5-flash-lite`) | Opcional |
 | `FIRECRAWL_API_KEY` | Ingesta `onlyMainContent: true` de URLs oficiales (créditos activos) | Para `/entidades` por URL |
 | `AUTH_PEPPER` | Secreto del hash `HMAC-SHA256` del documento (nunca en claro) | Para `/login` y registro |
 | `JWT_SECRET` | Firma `HS256` de la cookie de sesión `HttpOnly` (mínimo 32 caracteres) | Para `/login` y registro |
