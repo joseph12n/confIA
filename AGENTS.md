@@ -40,7 +40,7 @@ Antes de proponer o implementar cualquier cambio:
 ## 2. Stack y Estructura Real del Repo
 
 - **Framework:** Next.js 15 (App Router, `output: 'standalone'`), React 19, TypeScript (`strict: true`).
-- **Estilos:** Tailwind CSS v4 (`src/app/globals.css`), `lucide-react`, fuente `Plus Jakarta Sans`.
+- **Estilos:** Tailwind CSS v4 (`src/app/globals.css`), iconos `@radix-ui/react-icons`, animación `motion` (Framer Motion), tipografía `Open Sans` (texto y datos) + `Jost` (titulares, geométrica tipo Futura). Primitivos en `src/components/ui/*` y `src/components/motion/*`.
 - **Contratos:** Zod en [`src/lib/schemas.ts`](src/lib/schemas.ts).
 - **Base de datos:** Instancia compartida **Neon / Supabase** (con Docker PostgreSQL local opcional) usando `pg` en [`src/lib/db.ts`](src/lib/db.ts) con SSL automático para hosts remotos, esquema en [`db/schema.sql`](db/schema.sql) y seed reseteable (`pnpm db:reset`) en [`db/seed.ts`](db/seed.ts).
 - **IA (separada por dueño para cero conflictos de merge):**
@@ -76,10 +76,14 @@ Antes de proponer o implementar cualquier cambio:
 
 ---
 
-## 5. Sistema Visual (Estética Cívica GOV.UK + Linear)
+## 5. Sistema Visual (Marca Ciudad Bogotá + referencia Invo)
 
-- **Tokens:** Fondo `#F8FAFC` · Superficies `#FFFFFF` con borde `1px solid #E2E8F0` · Texto `#0F172A` / `#475569` · Acento `#1E3A8A` (`#1E40AF` hover) · Detalle `#D97706` · Semántica `>= 7.5` (`#059669` / `#ECFDF5`), `5.0–7.4` (`#D97706` / `#FFFBEB`), `< 5.0` o alerta `>= 0.6` (`#DC2626` / `#FEF2F2`).
-- **Reglas:** `tabular-nums` obligatorio en todo puntaje, KPI y contador. Cero gradientes neón, cero cards anidadas dentro de cards. Referencia completa de pantallas para Figma y frontend en [`docs/PROMPT-FIGMA.md`](docs/PROMPT-FIGMA.md).
+- **Paleta oficial (Manual de Marca, noviembre 2025):** rojo `#E3272A` (hover `#C90B00`) = marca y CTA principal; azul `#225495` (hover `#1A4070`) = interacción, foco, navegación activa y series de datos; amarillo `#F9D248` = destaque (botón *Finalizar y Evaluar* listo, micro-hábito, marca); negro `#000000` = texto principal. Neutros: fondo `#F4F4F4`, superficie `#FFFFFF`, borde `#E4E6EA`, texto secundario `#595A5C`. Semántica `>= 7.5` (`#1F7A4D` / `#E6F4EC`), `5.0–7.4` (`#8A5A00` / `#FDF3D3`), `< 5.0` o alerta `>= 0.6` (`#C90B00` / `#FBE9E9`).
+- **Forma (referencia Invo):** tarjetas redondeadas con sombra suave. Radios `6px` (controles), `10px`, `14px` (tarjetas), `20px` (paneles grandes) y `full` (pills). Sombras suaves (`shadow-card`, `shadow-raised`, `shadow-pop`); prohibidas las sombras duras o negras y los gradientes neón. Las cards anidadas solo se usan como filas o celdas dentro de una tarjeta (p. ej. tira de KPIs).
+- **Tipografía:** `Open Sans` para texto, datos y controles; `Jost` para titulares y cifras destacadas. Cifras siempre con `tabular-nums` y lining; negrita solo para énfasis; mayúsculas únicamente en eyebrows pequeños (guía de Datawrapper).
+- **Iconografía:** `@radix-ui/react-icons` (15×15, `currentColor`). Prohibidos los emojis como iconos y mezclar librerías de iconos dentro de una misma vista.
+- **Movimiento:** `motion` con `MotionConfig reducedMotion="user"`. Curva firma `cubic-bezier(0.2, 0, 0, 1)`, duraciones 120/240/420 ms, entradas fade + 12–16 px, stagger 40–60 ms con presupuesto `< 500 ms`.
+- **Reglas:** controles primarios con área táctil `>= 44px`; foco visible de 2px en azul; cero scroll horizontal de página. Los tokens viven en `src/app/globals.css` y los primitivos en `src/components/ui/*`: no uses hex sueltos en componentes. Referencia completa de pantallas para Figma y frontend en [`docs/PROMPT-FIGMA.md`](docs/PROMPT-FIGMA.md).
 
 ---
 
