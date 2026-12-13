@@ -1,7 +1,7 @@
 # ConfIA — Gimnasio Diario de *Cuidadores de la Confianza*
 
 
-> **Vigencia (2026-12-12):** no hay `/login` en el MVP. La identidad para métricas es `participant_key` anónimo (#34); las filas de abajo que mencionan `/login`, `HMAC-SHA256` o `scrypt` quedan fuera de alcance y se retoman post-hackathon con SSO institucional.
+> **Vigencia (2026-12-12):** el login básico por documento + contraseña (`JWT HS256` en cookie `HttpOnly`) está **operativo** (#52/#54) y secciona la demo por rol. La identidad anónima (`participant_key`, cookie opaca `confia_pid`, #34) sigue vigente: sin sesión se puede practicar igual y `/impacto` mantiene agregados sin PII. El SSO institucional queda para post-hackathon.
 Micro-práctica conversacional de 2 minutos y evaluación objetiva de atención ciudadana para la **Secretaría General de la Alcaldía Mayor de Bogotá** (GovTech Hackathon 2026 — Track Empleabilidad). Convierte capacitaciones puntuales en hábito diario medible por competencia y entidad, sin exponer datos personales reales (Ley 1581 de 2012).
 
 ## Equipo
@@ -34,7 +34,7 @@ Los commits se atribuyen a la persona autora del PR mediante `.mailmap` y traile
 
 | Vista / Ruta | Rol | Función principal | Dueño |
 | :--- | :--- | :--- | :--- |
-| [`/login`](src/app/login/page.tsx) *(planificado)* | **Todos los roles** | Registro e ingreso por documento (`HMAC-SHA256`) + contraseña (`scrypt`) + código institucional opcional + 3 botones demo | Joseph (`#23`) |
+| [`/login`](src/app/login/page.tsx) | **Todos los roles** | Ingreso por documento (`HMAC-SHA256`) + contraseña (`scrypt`); sin registro público. Acceso rápido de 1 clic por rol cuando `DEMO_ACCOUNTS=1` (ver [`docs/AUTH.md`](docs/AUTH.md)) | Joseph (`#23`, `#52`, `#54`) |
 | [`/`](src/app/page.tsx) | **Servidor Público** | Entrevista tú a tú (voz `es-CO` anti-eco + teclado) y Evaluador de Confianza | Joseph (`#1`, `#2`) |
 | [`/entidades`](src/app/entidades/page.tsx) | **Líder de Entidad** | Crea y edita escenarios en 30 s desde URL oficial o texto | Juan Manuel (`#7`) |
 | [`/impacto`](src/app/impacto/page.tsx) | **Alcaldía de Bogotá** | Banner *Última práctica registrada*, evolución semanal Recharts y brecha prioritaria | Juan Felipe (`#11`) |
@@ -43,7 +43,7 @@ Los commits se atribuyen a la persona autora del PR mediante `.mailmap` y traile
 | `POST /api/evaluate` | Backend | `Promise.allSettled`: Evaluador Gemini + Coach + PostgreSQL (`maxDuration = 30`) | Juan Felipe (`#10`) |
 | `POST /api/scenarios/generate` | Backend | Scrape con Firecrawl (máx. 7.000 chars) + borrador Gemini (`maxDuration = 30`) | Juan Manuel (`#6`) |
 | `POST /api/scenarios` | Backend | Publica nuevo escenario en PostgreSQL | Juan Manuel (`#6`) |
-| `POST /api/auth/*` *(planificado)* | Backend | `login`, `register`, `logout`, `me` con cookie `HttpOnly` firmada y `document_hash` | Joseph (`#23`) |
+| `POST /api/auth/*` | Backend | `login`, `logout`, `change-password`; `GET /me` y `GET /api/me/progress` con cookie `HttpOnly` y `document_hash`. `POST /api/scenarios*` exige rol `entity_lead` | Joseph (`#23`, `#52`, `#54`) |
 | `GET /api/dashboard` | Backend | KPIs, serie de 4 semanas, comparativa y brecha (`force-dynamic`) | Juan Felipe (`#11`) |
 
 ---
@@ -72,15 +72,33 @@ pnpm dev
 
 El compose exige `POSTGRES_PASSWORD` definida en `.env`; sin ella, `docker compose config` falla a propósito.
 
+### Opción C — PostgreSQL local sin Docker (para probar el login real)
+
+```bash
+cp .env.example .env.local   # completa JWT_SECRET, AUTH_PEPPER y DEMO_USER_PASSWORD
+pnpm install
+pnpm db:dev                  # clúster embebido en .dev-db/ (persistente, localhost:5432)
+pnpm db:schema               # en otra terminal
+pnpm db:seed
+pnpm db:demo-users           # 3 cuentas demo, una por rol
+pnpm dev
+```
+
+`pnpm db:dev` usa `embedded-postgres` y no necesita Docker ni permisos de administrador. Con `DEMO_ACCOUNTS=1` la vista `/login` muestra además los tres accesos de 1 clic para el jurado.
+
 ### Verificación rápida (TypeScript, Lint, Build y Smoke Tests)
 
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm test:auth     # unitarias: hashing, JWT y matriz de acceso por rol
 pnpm build
 HOSTNAME=127.0.0.1 PORT=3099 node .next/standalone/server.js &
-BASE_URL=http://127.0.0.1:3099 pnpm test:smoke
+SMOKE_PASSWORD=… BASE_URL=http://127.0.0.1:3099 pnpm test:smoke
+pnpm test:e2e      # E2E por rol con Playwright/Edge (servidor en 3000)
 ```
+
+> En Windows sin Modo Desarrollador, `pnpm build` puede fallar al copiar `standalone` (crea symlinks y el sistema exige privilegios). La compilación, el lint y los tipos sí terminan; ese último paso se valida en CI/Linux.
 
 ---
 
