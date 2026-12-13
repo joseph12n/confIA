@@ -16,13 +16,42 @@ const COOKIE_BASE = {
   secure: process.env.NODE_ENV === "production",
 } as const;
 
+/** Opciones con las que esta app escribe la cookie de sesión. */
+export interface SessionCookieOptions {
+  httpOnly: boolean;
+  sameSite: "lax";
+  path: string;
+  secure: boolean;
+  maxAge: number;
+}
+
+/** Lo único que la sesión necesita del almacén de cookies de Next. */
+export interface SessionCookieStore {
+  get(name: string): { value: string } | undefined;
+  set(name: string, value: string, options: SessionCookieOptions): void;
+}
+
+/**
+ * Seam de test: en producción siempre delega en `cookies()` de `next/headers`, que
+ * solo existe dentro de un request scope de Next. `setSessionCookieStore` permite
+ * sustituirlo en tests in-process sin tocar los handlers ni relajar los atributos de
+ * la cookie. Con `null` se restaura el acceso real.
+ */
+let readCookieStore: () => Promise<SessionCookieStore> = () => cookies();
+
+export function setSessionCookieStore(
+  store: (() => Promise<SessionCookieStore>) | null
+): void {
+  readCookieStore = store ?? (() => cookies());
+}
+
 export async function readSessionClaims(): Promise<SessionClaims | null> {
   const config = getAuthConfig();
   if (!config) {
     return null;
   }
 
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const token = (await readCookieStore()).get(SESSION_COOKIE)?.value;
   if (!token) {
     return null;
   }
@@ -39,7 +68,7 @@ export async function setSessionCookie(
   }
 
   const token = await signSessionToken(claims, config.jwtSecret);
-  (await cookies()).set(SESSION_COOKIE, token, {
+  (await readCookieStore()).set(SESSION_COOKIE, token, {
     ...COOKIE_BASE,
     maxAge: SESSION_DURATION_SECONDS,
   });
@@ -47,7 +76,7 @@ export async function setSessionCookie(
 }
 
 export async function clearSessionCookie(): Promise<void> {
-  (await cookies()).set(SESSION_COOKIE, "", {
+  (await readCookieStore()).set(SESSION_COOKIE, "", {
     ...COOKIE_BASE,
     maxAge: 0,
   });
