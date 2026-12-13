@@ -2,6 +2,15 @@
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 
+/**
+ * `SMOKE_REQUIRE_AUTH=1` convierte la falta de `SMOKE_PASSWORD` en un fallo
+ * explícito (salida 2) en vez de un `[SKIP]`, para poder exigir la corrida
+ * completa en la certificación de #13 sin cambiar el comportamiento por defecto.
+ */
+const REQUIRE_AUTH = ["1", "true", "yes"].includes(
+  (process.env.SMOKE_REQUIRE_AUTH ?? "").trim().toLowerCase()
+);
+
 /** Cookies de sesión ganadas con el login opcional (ver main). */
 const cookieJar = new Map();
 
@@ -54,7 +63,12 @@ async function bootstrapAuth() {
   });
 
   if (probe.status === 503) {
-    return { canWriteFactory: true, canReadDashboard: true, smokeUser: null };
+    return {
+      canWriteFactory: true,
+      canReadDashboard: true,
+      smokeUser: null,
+      credentialsMissing: !process.env.SMOKE_PASSWORD,
+    };
   }
 
   const credentials = {
@@ -64,9 +78,23 @@ async function bootstrapAuth() {
 
   if (!credentials.password) {
     console.log(
-      "  [INFO] login activo sin SMOKE_PASSWORD: se verificará el 401/403 de las rutas de escritura."
+      "  [PENDIENTE] Sin SMOKE_PASSWORD: se verifican los contratos HTTP y el 401/403 de las rutas de escritura,"
     );
-    return { canWriteFactory: false, canReadDashboard: false, smokeUser: null };
+    console.log(
+      "              pero NO la frescura de /api/dashboard ni la publicación real de escenarios (#13)."
+    );
+    console.log(
+      "              Corrida completa: BASE_URL=... SMOKE_PASSWORD=<DEMO_USER_PASSWORD del deploy> pnpm test:smoke"
+    );
+    console.log(
+      "              (escribe 1 sesión y 1 escenario en la base de la demo; coordinar con el dueño)."
+    );
+    return {
+      canWriteFactory: false,
+      canReadDashboard: false,
+      smokeUser: null,
+      credentialsMissing: true,
+    };
   }
 
   const loginRes = await requestJson("/api/auth/login", {
@@ -79,13 +107,22 @@ async function bootstrapAuth() {
     canWriteFactory: true,
     canReadDashboard: loginRes.json?.role === "admin",
     smokeUser: loginRes.json,
+    credentialsMissing: false,
   };
 }
 
 async function main() {
   console.log(`Ejecutando smoke tests contra ${BASE_URL}...`);
 
-  const { canWriteFactory, canReadDashboard, smokeUser } = await bootstrapAuth();
+  const { canWriteFactory, canReadDashboard, smokeUser, credentialsMissing } =
+    await bootstrapAuth();
+
+  if (REQUIRE_AUTH && credentialsMissing) {
+    console.error(
+      "FALLO: SMOKE_REQUIRE_AUTH=1 pero falta SMOKE_PASSWORD (DEMO_USER_PASSWORD del deploy). La corrida no certifica #13."
+    );
+    process.exit(2);
+  }
 
   // 1. GET /api/entities
   const entitiesRes = await requestJson("/api/entities");
@@ -403,7 +440,13 @@ async function main() {
     console.log("  [OK] GET /api/dashboard exige rol admin");
   }
 
-  console.log("Todos los smoke tests de ConfIA pasaron correctamente.");
+  if (credentialsMissing) {
+    console.log(
+      "CERTIFICACIÓN PARCIAL: los contratos HTTP pasaron; faltan los criterios con sesión real (#13) hasta poder usar SMOKE_PASSWORD."
+    );
+  } else {
+    console.log("Todos los smoke tests de ConfIA pasaron correctamente.");
+  }
 }
 
 main().catch((err) => {
