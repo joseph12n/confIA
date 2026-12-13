@@ -14,6 +14,7 @@
 | **Marca y CTA principal** | `#E3272A` (hover `#C90B00`) | Botón primario, acentos de marca |
 | **Interacción y datos** | `#225495` (hover `#1A4070`) | Foco, enlaces, navegación activa, eje de gráficas |
 | **Destaque** | `#F9D248` | Botón *Finalizar y Evaluar* listo, micro-hábito, marca del header |
+| **Reparto de color 60-30-10** | Rojo `#E3272A` ≈60 % (header, paneles laterales, marco) · neutros ≈30 % (tarjetas y áreas de trabajo) · azul + amarillo ≈10 % (acentos) | El texto extenso siempre sobre blanco; sobre rojo, texto blanco o negro con contraste AA |
 | **Semántica Positivo (`>= 7.5`)** | `#1F7A4D` texto / `#E6F4EC` fondo | Puntaje sólido, sin alerta, *Publicar escenario* |
 | **Semántica Intermedio (`5.0–7.4`)** | `#8A5A00` texto / `#FDF3D3` fondo | En desarrollo, tensión media, brecha prioritaria |
 | **Semántica Crítico (`< 5.0` o alerta `>= 0.6`)** | `#C90B00` texto / `#FBE9E9` fondo | Brecha crítica, alerta activa, micrófono grabando |
@@ -32,6 +33,7 @@ Diseña la interfaz web completa (desktop 1440px + tablet 768px + móvil 390px) 
 
 ESTÉTICA Y REGLAS ESTRICTAS:
 - Identidad oficial de la Marca Ciudad Bogotá (Manual de Marca, noviembre 2025): rojo #E3272A como color de marca y acción, azul #225495 para interacción, navegación activa y datos, amarillo #F9D248 para destaque y negro #000000 para texto. Neutros: fondo #F4F4F4, superficie #FFFFFF, borde #E4E6EA, texto secundario #595A5C.
+- Reparto de color 60-30-10: rojo #E3272A dominante (~60%) en header, paneles laterales y marco de página; neutros (~30%) en tarjetas y áreas de trabajo; azul #225495 y amarillo #F9D248 (~10%) solo como acentos. El texto largo siempre sobre blanco; sobre rojo, texto blanco o negro con contraste AA.
 - Forma tipo Invo: tarjetas redondeadas (14px) con sombra suave y borde casi imperceptible; pills redondeados para estados; botones con radio 6px. Cero gradientes neón, cero sombras duras.
 - Tipografía: Open Sans para texto, datos y controles; Jost (geométrica tipo Futura) para titulares y cifras grandes. tabular-nums en todos los puntajes, contadores de turnos, KPIs y tablas. Negrita solo para énfasis; mayúsculas solo en eyebrows pequeños.
 - Iconos: Radix Icons 15×15 en currentColor. Cero emojis.
@@ -39,23 +41,23 @@ ESTÉTICA Y REGLAS ESTRICTAS:
 - Privacidad por diseño (Ley 1581 de 2012): el acceso por defecto es anónimo (cookie opaca participant_key). El login por documento (#52/#54) es un respaldo para la demo: el documento solo se almacena como hash HMAC-SHA256 y nunca aparece en tableros ni exportaciones.
 
 ESTRUCTURA GLOBAL:
-- Header superior fijo, fondo blanco, borde inferior #E4E6EA, 64px de alto:
+- Header superior fijo, fondo rojo #E3272A, borde inferior #C90B00, 64px de alto, con texto blanco:
   - Izquierda: escudo de marca sobre placa amarilla #F9D248 (radio 10px) + wordmark "ConfIA" en Jost + subtítulo "Cuidadores de la Confianza · Alcaldía de Bogotá".
-  - Derecha: navegación por rol con píldora activa azul #225495 con texto blanco: "Servidor Público", "Líder de Entidad", "Alcaldía de Bogotá". En móvil, carrusel horizontal sin barra visible.
+  - Derecha: navegación por rol con píldora activa amarilla #F9D248 y texto negro sobre navegación blanca: "Servidor Público", "Líder de Entidad", "Alcaldía de Bogotá". En móvil, carrusel horizontal sin barra visible.
 - Footer discreto sobre blanco: Manual de Servicio v3 (Directiva 010 de 2025) y "Privacidad por diseño (Ley 1581 de 2012)".
 - El main es full-bleed: cada vista define su propio ancho.
 
 DISEÑA 5 PANTALLAS / ESTADOS EN FRAMES SEPARADOS:
 
 1) FRAME 1 — "/" (Rol: Servidor Público · Cabina de Micro-Práctica) — PANTALLA DIVIDIDA:
-- Ocupa el alto completo de la ventana (menos header). Dos columnas: izquierda 400px (configuración + contexto del caso) y derecha flexible (cabina conversacional).
+- Ocupa el alto completo de la ventana (menos header) sobre fondo rojo #E3272A. Dos columnas: izquierda 400px (configuración + contexto del caso, con marco rojo y tarjetas blancas) y derecha flexible (cabina conversacional con área de trabajo blanca sobre el marco rojo).
 - Columna izquierda, ocultable con un botón de colapso (icono de panel) en el borde; al ocultarse, la columna se desliza con una animación suave de 240 ms y la cabina ocupa todo el ancho. En móvil, la columna es un drawer a pantalla completa.
   a) Configuración: select "Entidad distrital", select "Escenario de ventanilla", input "Alias de práctica (sin cédula ni correo)" con labels visibles y ayudas breves.
   b) Contexto del Caso: resumen del trámite, perfil del ciudadano ("Don Álvaro Restrepo, 72 años, pensionado...") y lista numerada 1-2-3 con "Puntos clave del protocolo".
 - Columna derecha (cabina interactiva):
   - Barra superior: barra de progreso por turnos tipo lección (4 segmentos) con contador "Turnos 2 / 4", badge de tensión ("Calma" verde / "Media" ámbar / "Alta" roja con punto pulsante), toggle "Voz activa / Silencio" y botón "Finalizar y Evaluar" (rojo; pasa a amarillo #F9D248 con texto negro a partir del turno 3).
   - Orbe de partículas en el centro superior de la cabina: representa el estado del agente (calma = azul tenue y respiración lenta; escuchando = anillo rojo pulsante; pensando = partículas orbitando en amarillo; hablando = onda amplia en azul). Con prefers-reduced-motion, el orbe es un círculo estático con el color del estado.
-  - Área de chat: mensaje 0 del ciudadano ("Buenos días, sumercé. Ya es la segunda vez que me devuelven estos papeles..."), burbujas del servidor en azul #225495 con texto blanco a la derecha y del ciudadano en blanco con borde #E4E6EA a la izquierda (radio 10px). Máximo 4 turnos.
+  - Área de chat en tarjeta blanca sobre el marco rojo: mensaje 0 del ciudadano ("Buenos días, sumercé. Ya es la segunda vez que me devuelven estos papeles..."), burbujas del servidor en azul #225495 con texto blanco a la derecha y del ciudadano en blanco con borde #E4E6EA a la izquierda (radio 10px). Máximo 4 turnos.
   - Barra inferior: botón push-to-talk "Hablar / Detener" (rojo con punto pulsante cuando escucha en es-CO), input editable y botón primario "Enviar".
   - Estados: carga con skeletons, error en banner rojo claro, estado vacío cuando no hay escenario.
 
