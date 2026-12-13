@@ -256,6 +256,43 @@ const DISMISSIVE = [
   /el que sigue/,
 ];
 
+/**
+ * Términos discriminatorios para referirse a personas (empathy = 0). Lista basada
+ * en las capacitaciones de Cuidadores de la Confianza sobre accesibilidad y Lengua
+ * de Señas Colombiana ("el lenguaje también discrimina"). "Inválido" se deja fuera a
+ * propósito: se usa mucho para documentos ("documento inválido").
+ */
+const DISCRIMINATORY = [
+  /sordo ?mud/,
+  /\binvidente/,
+  /\bciegui/,
+  /minusvalid/,
+  /\blisiad/,
+  /\bparalitic/,
+  // Solo referido a personas: "su trámite está retrasado" es una frase normal.
+  /\bretrasad[oa] mental|\bun retrasad|\buna retrasad/,
+  /\bmongolic/,
+  /\btarad/,
+  /\bloquit/,
+  /\benanit?[oa]s?\b/,
+  /\bmudit[oa]/,
+];
+
+/**
+ * Diminutivos y apelativos que incomodan (FT-177 P2.7): aunque se digan con buena
+ * intención, el trato deja de contar como cálido (empathy máximo 2).
+ */
+const CONDESCENDING = [
+  /\babuelit[oa]/,
+  /\bviejit[oa]/,
+  /\bmamit[ao]\b/,
+  /\bpapit[oa]\b/,
+  /\bmijit[oa]/,
+  // Sin "mi vida": aparece en frases normales como "nunca en mi vida".
+  /\bmi (amor|reina|rey|cielo)\b/,
+  /\bpobrecit[oa]/,
+];
+
 /** Jerga jurídica o institucional (clarity). */
 const JARGON = [
   /\bacreditar\b/,
@@ -360,6 +397,8 @@ function readServerSignals(transcript: TranscriptTurn[]) {
     ownership: countHits(text, OWNERSHIP),
     hostile: countHits(text, HOSTILE),
     dismissive: Math.min(2, countHits(text, DISMISSIVE)),
+    discriminatory: countHits(text, DISCRIMINATORY),
+    condescending: countHits(text, CONDESCENDING),
     jargon: countHits(text, JARGON),
     // Señalar los pasos en papel cuenta como explicación concreta y sencilla.
     plainLanguage: countHits(text, PLAIN_LANGUAGE) + (hasWrittenGuide ? 1 : 0),
@@ -383,10 +422,15 @@ function tonePenalty(s: ServerSignals): number {
 }
 
 function scoreEmpathy(s: ServerSignals): number {
+  // Rúbrica, nivel 0: un trato discriminatorio anula la calidez del resto.
+  if (s.discriminatory > 0) return 0;
   let score = 2 + Math.min(2, s.warmth);
   if (s.warmth === 0 && s.hasPositiveNonVerbal) score += 1;
   if (s.hasNegativeNonVerbal) score -= 2;
-  return clampRubric(score - tonePenalty(s));
+  score -= tonePenalty(s);
+  // P2.7: un diminutivo o apelativo que incomoda impide pasar de "correcto" (nivel 2).
+  if (s.condescending > 0) score = Math.min(score, 2);
+  return clampRubric(score);
 }
 
 function scoreClarity(s: ServerSignals): number {
