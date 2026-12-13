@@ -11,10 +11,13 @@ import {
 } from "./roles";
 
 describe("matriz de acceso por rol", () => {
-  it("la cabina y el login son públicos (#34)", () => {
-    assert.equal(rolesForPath("/"), null);
+  it("solo el login es público y la cabina exige sesión", () => {
+    assert.deepEqual(rolesForPath("/"), ["server", "entity_lead", "admin"]);
     assert.equal(rolesForPath("/login"), null);
-    assert.equal(canAccess(null, "/"), true);
+    assert.equal(canAccess(null, "/"), false);
+    assert.equal(canAccess("server", "/"), true);
+    assert.equal(canAccess("entity_lead", "/"), true);
+    assert.equal(canAccess("admin", "/"), true);
     assert.equal(canAccess(null, "/login"), true);
   });
 
@@ -54,7 +57,7 @@ describe("matriz de acceso por rol", () => {
       );
       assert.equal(homePathForRole(role as never), home);
     }
-    assert.equal(homePathForRole(null), "/");
+    assert.equal(homePathForRole(null), "/login");
   });
 });
 

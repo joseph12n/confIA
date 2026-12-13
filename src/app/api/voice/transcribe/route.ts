@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { guardApi } from "@/lib/auth/require";
 import {
   callGeminiMultimodalJson,
   isGeminiConfigured,
@@ -32,6 +33,9 @@ const TranscribeResultSchema = z.object({
  * el navegador no soporta dictado nativo.
  */
 export async function POST(req: Request) {
+  const guard = await guardApi();
+  if (!guard.ok) return guard.response;
+
   if (!isGeminiConfigured()) {
     return NextResponse.json(
       { error: "Transcripción de voz en servidor no disponible sin GEMINI_API_KEY." },

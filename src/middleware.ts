@@ -11,7 +11,7 @@ import { canAccess, homePathForRole, rolesForPath } from "@/lib/auth/roles";
  * `guardApi` (src/lib/auth/require.ts).
  */
 export const config = {
-  matcher: ["/login", "/entidades/:path*", "/impacto/:path*"],
+  matcher: ["/", "/login", "/entidades/:path*", "/impacto/:path*"],
 };
 
 function withNoStoreHeaders(response: NextResponse): NextResponse {
@@ -56,7 +56,9 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 
   if (!claims) {
     const loginUrl = new URL("/login", req.url);
-    loginUrl.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
+    if (pathname !== "/") {
+      loginUrl.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
+    }
     return withNoStoreHeaders(NextResponse.redirect(loginUrl));
   }
 

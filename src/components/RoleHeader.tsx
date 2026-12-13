@@ -7,7 +7,7 @@ import { BarChart3, Layers, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { SessionControls } from "@/components/auth/SessionControls";
 import { useSession } from "@/components/auth/use-session";
-import { canAccess } from "@/lib/auth/roles";
+import { canAccess, homePathForRole } from "@/lib/auth/roles";
 
 const ROLE_LINKS = [
   {
@@ -34,6 +34,8 @@ export function RoleHeader() {
   const pathname = usePathname();
   const { user } = useSession();
   const isLoginPage = pathname === "/login" || pathname.startsWith("/login/");
+  const showRoleNav = Boolean(user) && !isLoginPage;
+  const logoHref = user ? homePathForRole(user.role) : "/login";
   const visibleLinks = ROLE_LINKS.filter(({ href }) => {
     if (canAccess(user?.role ?? null, href)) {
       return true;
@@ -55,7 +57,7 @@ export function RoleHeader() {
     <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur-md shadow-[0_1px_2px_rgba(187,2,38,0.06),0_4px_12px_rgba(187,2,38,0.05)]">
       <div className="mx-auto flex min-h-14 w-full max-w-[1440px] flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:min-h-16 sm:gap-3 sm:px-6 sm:py-2 lg:px-8">
         <Link
-          href="/"
+          href={logoHref}
           onClick={cancelSpeechOnRouteChange}
           className="flex min-w-0 shrink-0 items-center gap-3 rounded-full py-1 pr-2"
         >
@@ -77,7 +79,7 @@ export function RoleHeader() {
           </span>
         </Link>
 
-        {isLoginPage ? null : (
+        {showRoleNav ? (
           <nav
             aria-label="Navegación por rol"
             className="no-scrollbar glass-surface flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 shadow-[0_1px_2px_rgba(187,2,38,0.05)]"
@@ -118,7 +120,7 @@ export function RoleHeader() {
               );
             })}
           </nav>
-        )}
+        ) : null}
 
         <div className="flex shrink-0 items-center">
           <SessionControls onBeforeNavigate={cancelSpeechOnRouteChange} />

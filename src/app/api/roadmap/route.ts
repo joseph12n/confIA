@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readSessionClaims } from "@/lib/auth/session";
+import { guardApi } from "@/lib/auth/require";
 import { isDatabaseConfigured } from "@/lib/db";
 import { getMockRoadmapProgress } from "@/lib/mocks";
 import { resolveParticipant } from "@/lib/participant";
@@ -11,15 +11,12 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET(req: Request) {
+  const guard = await guardApi();
+  if (!guard.ok) return guard.response;
+
   const participant = resolveParticipant(req);
   const participantKey = participant.isNew ? null : participant.key;
-
-  let userId: string | null = null;
-  try {
-    userId = (await readSessionClaims())?.userId ?? null;
-  } catch {
-    userId = null;
-  }
+  const userId = guard.user?.id ?? null;
 
   if (!isDatabaseConfigured()) {
     return NextResponse.json(

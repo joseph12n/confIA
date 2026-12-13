@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { evaluateWithGemini, generateCoachFeedback } from "@/lib/ai/evaluator";
 import { isGeminiConfigured } from "@/lib/ai/gemini-client";
-import { readSessionClaims } from "@/lib/auth/session";
+import { guardApi } from "@/lib/auth/require";
 import { resolvePracticeContext, type PracticeContext } from "@/lib/catalog";
 import {
   buildHeuristicCoach,
@@ -241,17 +241,15 @@ function buildNonVerbalAssessment(
 }
 
 export async function POST(req: Request) {
+  const guard = await guardApi();
+  if (!guard.ok) return guard.response;
+
   const request = await parseRequest(req);
   if ("response" in request) return request.response;
   const { entityId, scenarioId, serverName, transcript, cameraSummary } =
     request.data;
   const participant = resolveParticipant(req);
-  let userId: string | null = null;
-  try {
-    userId = (await readSessionClaims())?.userId ?? null;
-  } catch {
-    userId = null;
-  }
+  const userId = guard.user?.id ?? null;
 
   try {
     // Sin fallback silencioso: escenario inexistente o de otra entidad → 404.

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { guardApi } from "@/lib/auth/require";
 import {
   callGeminiMultimodalJson,
   isGeminiConfigured,
@@ -37,6 +38,9 @@ const FALLBACK_GESTURE = {
  * cero almacenamiento en disco/BD y cero identificación de personas).
  */
 export async function POST(req: Request) {
+  const guard = await guardApi();
+  if (!guard.ok) return guard.response;
+
   if (!isGeminiConfigured()) {
     return NextResponse.json(FALLBACK_GESTURE, { status: 200, headers: NO_STORE });
   }

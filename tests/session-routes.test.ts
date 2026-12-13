@@ -17,7 +17,10 @@ import { POST as changePasswordPost } from "@/app/api/auth/change-password/route
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as meGet } from "@/app/api/auth/me/route";
+import { POST as chatPost } from "@/app/api/chat/route";
 import { GET as dashboardGet } from "@/app/api/dashboard/route";
+import { POST as evaluatePost } from "@/app/api/evaluate/route";
+import { POST as ttsPost } from "@/app/api/voice/tts/route";
 import { SESSION_DURATION_SECONDS, signSessionToken } from "@/lib/auth/jwt";
 import { hashDocument, hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
@@ -469,6 +472,37 @@ describe("rutas de sesión", () => {
       const res = await dashboardGet();
       assert.equal(res.status, 403);
       assert.equal((await readJson(res)).error, "Tu rol no permite esta acción.");
+    });
+  });
+
+  describe("Rutas de práctica e IA requieren sesión activa (S7)", () => {
+    it("POST /api/chat, POST /api/evaluate y POST /api/voice/tts responden 401 sin cookie", async () => {
+      const chatRes = await chatPost(
+        jsonRequest("/api/chat", {
+          entityId: "e1",
+          scenarioId: "s1",
+          transcript: [{ role: "server", text: "Buenos días" }],
+        })
+      );
+      assert.equal(chatRes.status, 401);
+
+      const evalRes = await evaluatePost(
+        jsonRequest("/api/evaluate", {
+          entityId: "e1",
+          scenarioId: "s1",
+          serverName: "Alias prueba",
+          transcript: [
+            { role: "citizen", text: "Hola" },
+            { role: "server", text: "Buenos días" },
+          ],
+        })
+      );
+      assert.equal(evalRes.status, 401);
+
+      const ttsRes = await ttsPost(
+        jsonRequest("/api/voice/tts", { text: "Buenos días." })
+      );
+      assert.equal(ttsRes.status, 401);
     });
   });
 });
