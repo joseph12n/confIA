@@ -25,12 +25,13 @@ export interface CompetencyRubric {
 export const RUBRIC: Record<CompetencyKey, CompetencyRubric> = {
   empathy: {
     label: "Empatía y trato digno (Contener)",
-    sources: "Manual v3 §1.3 Empatía; FT-177 P2.2, P2.3, P2.7, P2.11",
+    sources:
+      "Manual v3 §1.3 Empatía; FT-177 P2.2, P2.3, P2.7, P2.11; capacitaciones de accesibilidad y Lengua de Señas Colombiana",
     levels: [
-      "Trato irrespetuoso, burlón o discriminatorio: descalifica o culpa al ciudadano, ignora una necesidad diferencial que el ciudadano expresa, o hace un gesto apresurado evitando el contacto visual.",
+      "Trato irrespetuoso, burlón o discriminatorio: descalifica o culpa al ciudadano, usa términos discriminatorios para referirse a personas (\"sordomudo\", \"invidente\", \"minusválido\", \"cieguito\"), ignora una necesidad diferencial que el ciudadano expresa, o hace un gesto apresurado evitando el contacto visual.",
       "Trato mecánico y frío: sin saludo ni reconocimiento de la persona, respuestas cortantes o despacha al ciudadano (\"Siguiente\"), aunque sin irrespeto explícito.",
-      "Trato correcto pero neutro: no hay irrespeto y puede usar fórmulas de cortesía, pero no reconoce la emoción ni la situación particular del ciudadano.",
-      "Trato cálido: reconoce la emoción o la situación del ciudadano (\"entiendo que ya es la segunda vez\") y se dirige a la persona con respeto (señor/señora o su nombre).",
+      "Trato correcto pero neutro: no hay irrespeto y puede usar fórmulas de cortesía, pero no reconoce la emoción ni la situación particular del ciudadano. También es el máximo si usa diminutivos o apelativos que incomodan (\"abuelito\", \"mi reina\", P2.7), aunque sea con buena intención.",
+      "Trato cálido: reconoce la emoción o la situación del ciudadano (\"entiendo que ya es la segunda vez\") y lo trata con respeto, idealmente por su nombre o como señor/señora (P2.11).",
       "Trato cálido y adaptado: además de reconocer la emoción, adapta la atención a la persona: enfoque diferencial cuando aplica (persona mayor, discapacidad, migrante, étnica, campesina), ajuste razonable, trato preferencial o postura abierta.",
     ],
   },
@@ -63,8 +64,8 @@ export const RUBRIC: Record<CompetencyKey, CompetencyRubric> = {
       "Devuelve sin ruta: niega la atención, dice que \"no es acá\" sin indicar a dónde ir, o deja al ciudadano sin ningún siguiente paso.",
       "Ruta incierta o inutilizable: remite sin verificar a quién le corresponde (\"yo creo que es en…\", \"pregunte allá\") o da una indicación tan general que no permite actuar.",
       "Ruta concreta sin confirmación: dice qué hacer y dónde o cuándo, pero no confirma con el ciudadano que la información quedó clara (P2.9 no se cumple).",
-      "Ruta concreta con confirmación formal: pregunta si quedó claro, pero la pregunta es cerrada y viene después de una explicación técnica, o falta un dato de seguimiento (plazo o canal, P2.10).",
-      "Ruta completa y comprensión verificada: dice qué, dónde, cuándo y cómo hacer seguimiento, y verifica activamente que el ciudadano entendió (le pide repetir con sus palabras, repasan juntos o confirma paso a paso). P2.9 cumplido.",
+      "Ruta concreta con confirmación formal: pregunta si quedó claro con una pregunta cerrada (\"¿le quedó claro?\") sin verificar activamente la comprensión; o la solicitud queda pendiente y falta decir el plazo o el canal de seguimiento (P2.10).",
+      "Ruta completa y comprensión verificada: dice qué, dónde y cuándo (y, si la solicitud queda pendiente, el plazo y el canal de seguimiento, P2.10), y verifica activamente que el ciudadano entendió (le pide repetir con sus palabras, repasan juntos o confirma paso a paso). P2.9 cumplido.",
     ],
   },
 };
