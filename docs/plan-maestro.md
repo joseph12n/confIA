@@ -56,7 +56,7 @@
 ## 3. Alcance Estricto (Disciplina de 24 Horas)
 
 ### Qué SÍ construimos (MVP cerrado)
-- **Acceso y registro seguro por rol (`/login` — planificado):** Ingreso por documento de identidad (validación lógica 6–10 dígitos, guardado solo como hash `HMAC-SHA256`), contraseña (`scrypt`), código institucional opcional por entidad + 3 cuentas demo de 1 clic (`Servidor Público` · `Líder de Entidad` · `Alcaldía de Bogotá`) y botón *Cerrar sesión* en el header.
+- **Acceso anónimo con `participant_key` y selector de rol en el header:** sin documento, contraseña ni endpoints de autenticación; la identidad para métricas es una cookie opaca que agrupa prácticas para medir hábito.
 - **Cabina de entrevista tú a tú (Voz + Teclado):** Interfaz institucional sobria, botón manual *Hablar / Detener* (`Web Speech API es-CO` STT + TTS blindado anti-eco) que vuelca al input editable.
 - **Evaluador de Confianza:** 4 puntajes calibrados (1.0–10.0) + 2 alertas binarias + tabla *"Lo que dijiste vs. Cómo decirlo mejor"* + guardado en PostgreSQL (solo datos agregados/alias, cero PII).
 - **Fábrica de escenarios por entidad:** Generación desde URL oficial (Firecrawl con recorte a 7,000 chars) o desde texto pegado, con vista previa editable y guardado en PostgreSQL.
@@ -153,8 +153,7 @@ CONTEXTO OFICIAL (lee docs/insumos-hackaton-govtech.md si está en el repo):
 - El Modelo de Servicio tiene 4 ejes (Contener, Hacer, Reaccionar, Solucionar) y el Manual v3 (Directiva 010 de 2025) exige lenguaje claro e incluyente, enfoque diferencial y confirmación de claridad (P2.9).
 - Las 3 entidades priorizadas en el Informe FT-177 son: Red CADE (SuperCADE), Alcaldías Locales y Secretaría Distrital del Hábitat.
 
-OBJETIVO DEL MVP (4 vistas con acceso por rol en `/login` + 3 cuentas demo de 1 clic y botón *Cerrar sesión* en el header):
-0. "/login" (Acceso y Registro Seguro): Documento (6–10 dígitos, guardado solo como hash HMAC-SHA256), contraseña (scrypt), código institucional opcional + 3 botones demo para el jurado.
+OBJETIVO DEL MVP (4 vistas, sin login: el rol se elige en el header):
 1. "/" (Servidor Público): Elegir entidad, escenario y alias de servidor (default editable: "Camila Rojas — Red CADE") -> entrevista de 3-4 turnos (iniciando siempre con initial_message como mensaje 0; al turno 4 destacar "Finalizar y Evaluar") con interfaz híbrida Voz (Web Speech API es-CO push-to-talk que vuelca al input editable + TTS) y teclado -> reporte del Evaluador de Confianza (4 puntajes 1.0-10.0, 2 alertas binarias, tabla "Lo que dijiste vs. Cómo decirlo mejor" y 1 micro-hábito).
 2. "/entidades" (Líder de Entidad): Crear escenario desde URL oficial (Firecrawl, onlyMainContent: true, máx 7,000 chars) o texto de protocolo -> previsualizar y editar -> publicar en PostgreSQL (POST /api/scenarios).
 3. "/impacto" (Alcaldía de Bogotá): Dashboard sin caché (cache: 'no-store') con banner superior "Última práctica registrada", KPIs, evolución semanal de 4 competencias con Recharts (Semana 4 liviana con 3 sesiones semilla), comparativa entre entidades y tarjeta de brecha prioritaria.
