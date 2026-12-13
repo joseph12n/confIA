@@ -59,9 +59,9 @@ export function WeeklyEvolutionChart({ data }: WeeklyEvolutionChartProps) {
             contentStyle={{
               backgroundColor: CHART_COLORS.surface,
               borderColor: CHART_COLORS.border,
-              borderRadius: "10px",
+              borderRadius: "14px",
               fontSize: "12px",
-              boxShadow: "0 8px 24px rgba(16, 24, 40, 0.08)",
+              boxShadow: "0 8px 24px rgba(187, 2, 38, 0.1)",
             }}
             labelStyle={{ color: CHART_COLORS.ink, fontWeight: 600 }}
           />
