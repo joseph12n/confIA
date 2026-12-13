@@ -26,7 +26,7 @@ Los bloques por persona de más abajo son el reparto original de la hora 0 y que
 
 Regla: si un PR toca un archivo de esta tabla o de los bloques de abajo sin coordinación previa, se comenta y no se bloquea; si toca `schemas.ts`, `scoring.ts` o `src/app/api/**` sin ser su dueño, se devuelve. Un archivo ausente de todo el mapa se reporta como **sin dueño declarado**, que no es lo mismo que "fuera de propiedad".
 
-**Cierre del mapa:** todo archivo que no figure ni acá ni en los bloques de abajo es de **Joseph** si vive en la raíz o en configuración, y del **supervisor** si es documentación de gobierno. **Todo archivo nuevo declara su dueño en el mismo PR que lo crea.** Con esa cláusula el mapa no vuelve a tener huecos: un faltante pasa a ser un incumplimiento del PR, no del mapa.
+**Cierre del mapa:** lo que no figure ni acá ni en los bloques de abajo se asigna así: **raíz y configuración → Joseph**; **`docs/**` → supervisor**, salvo bloque explícito (hoy: `PROMPT-FIGMA.md` → Kevin). **Todo archivo nuevo declara su dueño en el mismo PR que lo crea.** Con esa cláusula el mapa no vuelve a tener huecos: un faltante pasa a ser un incumplimiento del PR, no del mapa.
 
 ## Flujo de Desarrollo Obligatorio (Todos)
 
