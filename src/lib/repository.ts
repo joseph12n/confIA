@@ -2,6 +2,7 @@ import type { UserRole } from "@/lib/auth/jwt";
 import { query } from "@/lib/db";
 import type { DashboardInput, DashboardSessionInput } from "@/lib/dashboard";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
+import { CERTIFICATION_SESSIONS, type SeguimientoInput } from "@/lib/seguimiento";
 import type {
   CoachFeedback,
   CompetencyScores,
@@ -486,4 +487,117 @@ export async function loadRoadmapProgressFromDatabase(params: {
       overallScore: Number(row.overall_score),
     }))
   );
+}
+
+// ---------------------------------------------------------------------------
+// Seguimiento real 2026 (Power BI, seudonimizado): agregados para /impacto
+// ---------------------------------------------------------------------------
+
+/**
+ * Agrega `seguimiento_2026_asistencias` en la base. Devuelve `null` si la tabla
+ * no existe (base local sin la carga). Ningún `persona_id` sale de esta función:
+ * las consultas solo devuelven conteos y promedios.
+ */
+export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInput | null> {
+  const [exists] = await query<{ ok: boolean }>(
+    "SELECT to_regclass('public.seguimiento_2026_asistencias') IS NOT NULL AS ok"
+  );
+  if (!exists?.ok) return null;
+
+  // Sesiones distintas por persona y mes de su primera asistencia.
+  const perPerson = `
+    SELECT persona_id,
+           COUNT(DISTINCT sesion)::int AS n_sessions,
+           EXTRACT(MONTH FROM MIN(fecha))::int AS first_month
+    FROM seguimiento_2026_asistencias
+    GROUP BY persona_id`;
+
+  const [totalsRows, sessionsRows, monthlyRows, cohortRows, entityRows] = await Promise.all([
+    query<{
+      attendances: number;
+      people: number;
+      sessions: number;
+      entities: number;
+      first_date: string;
+      last_date: string;
+      avg_sat: string | null;
+      avg_quiz: string | null;
+    }>(`
+      SELECT COUNT(*)::int AS attendances,
+             COUNT(DISTINCT persona_id)::int AS people,
+             COUNT(DISTINCT sesion)::int AS sessions,
+             COUNT(DISTINCT entidad)::int AS entities,
+             to_char(MIN(fecha), 'YYYY-MM-DD') AS first_date,
+             to_char(MAX(fecha), 'YYYY-MM-DD') AS last_date,
+             AVG(sat_general) AS avg_sat,
+             AVG(quiz_pct_aciertos) AS avg_quiz
+      FROM seguimiento_2026_asistencias`),
+    query<{ sessions: number; people: number }>(`
+      SELECT n_sessions AS sessions, COUNT(*)::int AS people
+      FROM (${perPerson}) p
+      GROUP BY n_sessions`),
+    query<{ month: number; attendances: number; people: number; new_people: number; sessions: number }>(`
+      WITH firsts AS (${perPerson})
+      SELECT EXTRACT(MONTH FROM a.fecha)::int AS month,
+             COUNT(*)::int AS attendances,
+             COUNT(DISTINCT a.persona_id)::int AS people,
+             COUNT(DISTINCT a.persona_id) FILTER (
+               WHERE f.first_month = EXTRACT(MONTH FROM a.fecha)
+             )::int AS new_people,
+             COUNT(DISTINCT a.sesion)::int AS sessions
+      FROM seguimiento_2026_asistencias a
+      JOIN firsts f USING (persona_id)
+      GROUP BY 1`),
+    query<{ month: number; new_people: number; returned: number; certified: number }>(`
+      SELECT first_month AS month,
+             COUNT(*)::int AS new_people,
+             COUNT(*) FILTER (WHERE n_sessions >= 2)::int AS returned,
+             COUNT(*) FILTER (WHERE n_sessions >= ${CERTIFICATION_SESSIONS})::int AS certified
+      FROM (${perPerson}) p
+      GROUP BY first_month`),
+    // Certificación por entidad: personas que asistieron por esa entidad y
+    // que en total (en cualquier entidad) suman 3+ sesiones distintas.
+    query<{ entity: string; people: number; certified: number; attendances: number }>(`
+      WITH p AS (${perPerson})
+      SELECT a.entidad AS entity,
+             COUNT(DISTINCT a.persona_id)::int AS people,
+             COUNT(DISTINCT a.persona_id) FILTER (
+               WHERE p.n_sessions >= ${CERTIFICATION_SESSIONS}
+             )::int AS certified,
+             COUNT(*)::int AS attendances
+      FROM seguimiento_2026_asistencias a
+      JOIN p USING (persona_id)
+      GROUP BY a.entidad`),
+  ]);
+
+  const t = totalsRows[0];
+  if (!t || t.attendances === 0) return null;
+
+  return {
+    totals: {
+      attendances: t.attendances,
+      people: t.people,
+      sessions: t.sessions,
+      entities: t.entities,
+      firstDate: t.first_date,
+      lastDate: t.last_date,
+      avgSatisfaction: t.avg_sat === null ? null : Number(t.avg_sat),
+      avgQuizPercent: t.avg_quiz === null ? null : Number(t.avg_quiz),
+    },
+    sessionsPerPerson: sessionsRows,
+    monthly: monthlyRows.map((r) => ({
+      month: r.month,
+      attendances: r.attendances,
+      people: r.people,
+      newPeople: r.new_people,
+      sessions: r.sessions,
+    })),
+    cohorts: cohortRows.map((r) => ({
+      month: r.month,
+      newPeople: r.new_people,
+      returned: r.returned,
+      certified: r.certified,
+    })),
+    entities: entityRows,
+  };
 }
