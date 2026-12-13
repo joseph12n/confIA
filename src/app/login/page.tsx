@@ -65,29 +65,27 @@ export default function LoginPage() {
     };
   }, []);
 
-  async function authenticate(
-    normalizedDocument: string,
-    passwordValue: string
+  async function submitAuthRequest(
+    endpoint: string,
+    payload: Record<string, string>,
+    fallbackError: string
   ): Promise<void> {
     setErrorMessage(null);
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({
-          document: normalizedDocument,
-          password: passwordValue,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
+        const body = (await response.json().catch(() => null)) as {
           role?: unknown;
         } | null;
-        const role = isUserRole(payload?.role) ? payload.role : "server";
+        const role = isUserRole(body?.role) ? body.role : "server";
         const requestedNext = new URLSearchParams(window.location.search).get(
           "next"
         );
@@ -98,9 +96,7 @@ export default function LoginPage() {
       }
 
       const apiError = await readApiError(response);
-      setErrorMessage(
-        apiError ?? "No fue posible iniciar sesión. Intenta de nuevo."
-      );
+      setErrorMessage(apiError ?? fallbackError);
     } catch {
       setErrorMessage(
         "No fue posible conectar con el servidor. Intenta de nuevo."
@@ -130,7 +126,11 @@ export default function LoginPage() {
       return;
     }
 
-    await authenticate(normalizedDocument, password);
+    await submitAuthRequest(
+      "/api/auth/login",
+      { document: normalizedDocument, password },
+      "No fue posible iniciar sesión. Intenta de nuevo."
+    );
   }
 
   async function handleDemoClick(account: DemoAccountOption) {
@@ -138,42 +138,12 @@ export default function LoginPage() {
       return;
     }
 
-    setErrorMessage(null);
-    setIsSubmitting(true);
     setDemoLoadingRole(account.role);
-
-    try {
-      const response = await fetch("/api/auth/demo-login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify({ role: account.role }),
-      });
-
-      if (response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
-          role?: unknown;
-        } | null;
-        const role = isUserRole(payload?.role) ? payload.role : "server";
-        const requestedNext = new URLSearchParams(window.location.search).get(
-          "next"
-        );
-        window.location.assign(resolvePostLoginPath(role, requestedNext));
-        return;
-      }
-
-      const apiError = await readApiError(response);
-      setErrorMessage(
-        apiError ?? "No fue posible iniciar sesión demo. Intenta de nuevo."
-      );
-    } catch {
-      setErrorMessage(
-        "No fue posible conectar con el servidor. Intenta de nuevo."
-      );
-    } finally {
-      setIsSubmitting(false);
-      setDemoLoadingRole(null);
-    }
+    await submitAuthRequest(
+      "/api/auth/demo-login",
+      { role: account.role },
+      "No fue posible iniciar sesión demo. Intenta de nuevo."
+    );
   }
 
   return (
