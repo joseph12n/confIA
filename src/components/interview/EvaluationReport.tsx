@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Plus, Sparkles } from "lucide-react";
+import { AlertTriangle, Plus, Sparkles, Video } from "lucide-react";
 import { AnimatedBar, CountUp, Stagger, StaggerItem } from "@/components/motion";
 import { Alert, Badge, Button, Card, SectionHeader } from "@/components/ui";
 import type { CompetencyKey, EvaluateResponse } from "@/lib/schemas";
@@ -178,6 +178,88 @@ export function EvaluationReport({
               })}
             </div>
           </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          {evaluation.nonVerbalAssessment?.cameraUsed ? (
+            <Card className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-primary">
+                    <Video className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    Presencia y gesticulación (Cámara en vivo)
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-ink">
+                    {evaluation.nonVerbalAssessment.expressionLabel}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {evaluation.nonVerbalAssessment.summary}
+                  </p>
+                </div>
+
+                {evaluation.nonVerbalAssessment.score !== null ? (
+                  <div className="flex flex-col items-start gap-1 sm:items-end">
+                    <p className="tabular-nums font-display text-3xl font-black text-ink">
+                      <CountUp
+                        value={evaluation.nonVerbalAssessment.score}
+                        decimals={1}
+                      />
+                      <span className="ml-1 text-sm font-normal text-muted">
+                        / 10
+                      </span>
+                    </p>
+                    <Badge
+                      tone={
+                        BAND_META[
+                          getScoreBand(evaluation.nonVerbalAssessment.score)
+                        ].badge
+                      }
+                    >
+                      {
+                        BAND_META[
+                          getScoreBand(evaluation.nonVerbalAssessment.score)
+                        ].label
+                      }
+                    </Badge>
+                  </div>
+                ) : (
+                  <Badge tone="neutral">Sin lecturas claras</Badge>
+                )}
+              </div>
+
+              {evaluation.nonVerbalAssessment.signals.length > 0 ? (
+                <ul className="grid gap-1.5 border-t border-line pt-3 text-xs text-muted sm:grid-cols-2">
+                  {evaluation.nonVerbalAssessment.signals.map((signal, index) => (
+                    <li key={index} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                      />
+                      <span>{signal}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              <p className="text-[11px] text-muted">
+                Evaluación efímera en vivo · Ley 1581: no se graba ni almacena video.
+              </p>
+            </Card>
+          ) : (
+            <Card className="flex items-center gap-3 border-dashed bg-surface-muted">
+              <Video
+                className="h-4 w-4 shrink-0 text-muted"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <p className="text-xs leading-relaxed text-muted">
+                <strong className="font-semibold text-ink">
+                  Cámara en vivo opcional:
+                </strong>{" "}
+                actívala en tu próxima práctica para calificar también postura, contacto visual y gesticulación sin grabar video.
+              </p>
+            </Card>
+          )}
         </StaggerItem>
 
         <StaggerItem className="grid gap-4 sm:grid-cols-2">

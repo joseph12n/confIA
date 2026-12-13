@@ -58,6 +58,7 @@ export const TranscriptTurnSchema = z.object({
   text: z.string().min(1).max(1500),
   nonVerbalAction: NonVerbalActionSchema.optional(),
   emotionalPauseUsed: z.boolean().optional(),
+  visualCue: z.string().max(220).optional(),
 });
 export type TranscriptTurn = z.infer<typeof TranscriptTurnSchema>;
 
@@ -106,6 +107,24 @@ export const CoachFeedbackSchema = z.object({
 });
 export type CoachFeedback = z.infer<typeof CoachFeedbackSchema>;
 
+export const CameraSummaryInputSchema = z.object({
+  enabled: z.boolean(),
+  samplesCount: z.number().int().nonnegative().max(50),
+  averagePresenceRaw: z.number().min(0).max(4).nullable(),
+  dominantExpression: z.string().max(80).nullable(),
+  highlights: z.array(z.string().max(180)).max(5),
+});
+export type CameraSummaryInput = z.infer<typeof CameraSummaryInputSchema>;
+
+export const NonVerbalAssessmentSchema = z.object({
+  cameraUsed: z.boolean(),
+  score: z.number().min(1).max(10).nullable(),
+  expressionLabel: z.string().max(80),
+  summary: z.string().max(320),
+  signals: z.array(z.string().max(180)).max(4),
+});
+export type NonVerbalAssessment = z.infer<typeof NonVerbalAssessmentSchema>;
+
 export const EvaluateRequestSchema = z.object({
   entityId: z.string().min(1),
   scenarioId: z.string().min(1),
@@ -124,6 +143,7 @@ export const EvaluateRequestSchema = z.object({
       message: "Usa un alias demo: no incluyas correos electrónicos.",
     }),
   transcript: z.array(TranscriptTurnSchema).min(2).max(24),
+  cameraSummary: CameraSummaryInputSchema.optional(),
 });
 export type EvaluateRequest = z.infer<typeof EvaluateRequestSchema>;
 
@@ -139,6 +159,7 @@ export const EvaluateResponseSchema = z.object({
   flags: AlertFlagsSchema,
   evaluationEngine: EvaluationEngineSchema,
   feedback: CoachFeedbackSchema,
+  nonVerbalAssessment: NonVerbalAssessmentSchema.optional(),
   createdAt: z.string(),
   persistedIn: z.enum(["database", "mock"]),
 });

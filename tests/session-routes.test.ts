@@ -17,6 +17,7 @@ import { POST as changePasswordPost } from "@/app/api/auth/change-password/route
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as meGet } from "@/app/api/auth/me/route";
+import { GET as dashboardGet } from "@/app/api/dashboard/route";
 import { SESSION_DURATION_SECONDS, signSessionToken } from "@/lib/auth/jwt";
 import { hashDocument, hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
@@ -452,6 +453,22 @@ describe("rutas de sesión", () => {
       const me = await meGet();
       assert.equal(me.status, 200);
       assert.equal((await readJson(me)).mustChangePassword, false);
+    });
+  });
+
+  describe("GET /api/dashboard (S6)", () => {
+    it("responde 401 sin sesión activa cuando auth está configurada", async () => {
+      const res = await dashboardGet();
+      assert.equal(res.status, 401);
+      assert.equal((await readJson(res)).error, "Necesitas una sesión activa.");
+    });
+
+    it("responde 403 cuando la sesión pertenece a un servidor público", async () => {
+      assert.equal((await signIn()).status, 200);
+
+      const res = await dashboardGet();
+      assert.equal(res.status, 403);
+      assert.equal((await readJson(res)).error, "Tu rol no permite esta acción.");
     });
   });
 });

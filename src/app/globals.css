@@ -215,6 +215,14 @@
   color: var(--confia-on-color);
 }
 
+/* Burbuja Niebla Roja para el ciudadano simulado en cabina (sin azul fuerte). */
+.citizen-mist-card {
+  background: linear-gradient(155deg, #ffffff 0%, #fff4f6 55%, #fdedf0 100%);
+  border: 1px solid rgba(228, 3, 46, 0.2);
+  border-left: 3px solid var(--confia-brand-red);
+  color: var(--confia-text);
+}
+
 /* Botón primario POTENTE. */
 .btn-potente {
   background: linear-gradient(180deg, #ef1a42 0%, var(--confia-brand-red) 100%);

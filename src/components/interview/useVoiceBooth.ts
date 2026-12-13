@@ -31,8 +31,10 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
 export interface UseVoiceBoothOptions {
   ttsEnabled: boolean;
+  autoStopOnSilence?: boolean;
   onInterimText?: (text: string) => void;
   onTranscriptReady: (text: string) => void;
+  onSilenceNoSpeech?: () => void;
 }
 
 export interface UseVoiceBoothResult {
@@ -52,6 +54,12 @@ export interface UseVoiceBoothResult {
   speakText: (text: string, onDone?: () => void) => void;
   cancelSpeech: () => void;
 }
+
+const VAD_ACTIVE_LEVEL = 0.14;
+const VAD_QUIET_LEVEL = 0.08;
+const VAD_SUSTAIN_MS = 250;
+const VAD_SILENCE_STOP_MS = 1600;
+const VAD_MAX_TURN_MS = 25_000;
 
 function getSpeechConstructor(): SpeechRecognitionConstructor | null {
   if (typeof window === "undefined") return null;
@@ -97,8 +105,10 @@ function describeMicAccessError(err: unknown): string {
 
 export function useVoiceBooth({
   ttsEnabled,
+  autoStopOnSilence = true,
   onInterimText,
   onTranscriptReady,
+  onSilenceNoSpeech,
 }: UseVoiceBoothOptions): UseVoiceBoothResult {
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [speechRecognitionSupported, setSpeechRecognitionSupported] =
@@ -121,11 +131,35 @@ export function useVoiceBooth({
   const meterFrameRef = useRef<number | null>(null);
   const speechTextRef = useRef<string>("");
   const speechFailedRef = useRef<boolean>(false);
+  const speechCanceledRef = useRef<boolean>(false);
   const abortedRef = useRef<boolean>(false);
+  const stoppingRef = useRef<boolean>(false);
+
+  const hasSpeechRef = useRef<boolean>(false);
+  const speechDetectedAtRef = useRef<number>(0);
+  const lastVoiceActivityAtRef = useRef<number>(0);
+  const listeningStartedAtRef = useRef<number>(0);
+  const loudSinceRef = useRef<number | null>(null);
+
   const onInterimRef = useRef(onInterimText);
   const onReadyRef = useRef(onTranscriptReady);
+  const onSilenceNoSpeechRef = useRef(onSilenceNoSpeech);
+  const autoStopRef = useRef(autoStopOnSilence);
+  const stopListeningRef = useRef<() => void>(() => {});
+
   onInterimRef.current = onInterimText;
   onReadyRef.current = onTranscriptReady;
+  onSilenceNoSpeechRef.current = onSilenceNoSpeech;
+  autoStopRef.current = autoStopOnSilence;
+
+  const resetVadTracking = useCallback(() => {
+    hasSpeechRef.current = false;
+    speechDetectedAtRef.current = 0;
+    lastVoiceActivityAtRef.current = 0;
+    listeningStartedAtRef.current = 0;
+    loudSinceRef.current = null;
+    stoppingRef.current = false;
+  }, []);
 
   const stopMeterAndStream = useCallback(() => {
     if (meterFrameRef.current !== null && typeof window !== "undefined") {
@@ -162,6 +196,7 @@ export function useVoiceBooth({
   }, []);
 
   const cancelSpeech = useCallback(() => {
+    speechCanceledRef.current = true;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -184,8 +219,12 @@ export function useVoiceBooth({
 
   const finalizeAudioSession = useCallback(
     async (recorderBlob: Blob | null) => {
+      const detectedAnyVoice =
+        hasSpeechRef.current || speechTextRef.current.trim().length > 0;
+
       stopRecognitionOnly();
       stopMeterAndStream();
+      resetVadTracking();
       setIsListening(false);
 
       if (abortedRef.current) {
@@ -201,8 +240,9 @@ export function useVoiceBooth({
         return;
       }
 
-      if (!recorderBlob || recorderBlob.size < 256) {
+      if (!recorderBlob || recorderBlob.size < 256 || !detectedAnyVoice) {
         setVoiceStatusMessage(null);
+        onSilenceNoSpeechRef.current?.();
         setVoiceError(
           "No detectamos palabras claras. Habla cerca del micrófono o escribe tu respuesta."
         );
@@ -217,6 +257,7 @@ export function useVoiceBooth({
           onInterimRef.current?.(transcribed);
           onReadyRef.current(transcribed);
         } else {
+          onSilenceNoSpeechRef.current?.();
           setVoiceError(
             "No pudimos distinguir palabras claras. Puedes intentarlo de nuevo o escribir."
           );
@@ -230,10 +271,13 @@ export function useVoiceBooth({
         setVoiceStatusMessage(null);
       }
     },
-    [stopMeterAndStream, stopRecognitionOnly, transcribeClip]
+    [resetVadTracking, stopMeterAndStream, stopRecognitionOnly, transcribeClip]
   );
 
   const stopListening = useCallback(() => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== "inactive") {
       try {
@@ -245,6 +289,8 @@ export function useVoiceBooth({
     }
     void finalizeAudioSession(null);
   }, [finalizeAudioSession]);
+
+  stopListeningRef.current = stopListening;
 
   const cancelListening = useCallback(() => {
     abortedRef.current = true;
@@ -264,16 +310,27 @@ export function useVoiceBooth({
     speechTextRef.current = "";
     speechFailedRef.current = false;
     chunksRef.current = [];
+    resetVadTracking();
+    listeningStartedAtRef.current = Date.now();
 
     let stream: MediaStream | null = null;
     try {
       if (navigator.mediaDevices?.getUserMedia) {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
         mediaStreamRef.current = stream;
 
         const AudioCtx = window.AudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
+          if (ctx.state === "suspended") {
+            void ctx.resume().catch(() => undefined);
+          }
           audioCtxRef.current = ctx;
           const source = ctx.createMediaStreamSource(stream);
           const analyser = ctx.createAnalyser();
@@ -286,7 +343,40 @@ export function useVoiceBooth({
             let sum = 0;
             for (let i = 0; i < freqData.length; i += 1) sum += freqData[i];
             const avg = freqData.length > 0 ? sum / freqData.length : 0;
-            setMicLevel(Math.min(1, avg / 96));
+            const level = Math.min(1, avg / 96);
+            setMicLevel(level);
+
+            const now = Date.now();
+            if (level >= VAD_ACTIVE_LEVEL) {
+              if (loudSinceRef.current === null) {
+                loudSinceRef.current = now;
+              }
+              if (now - loudSinceRef.current >= VAD_SUSTAIN_MS) {
+                if (!hasSpeechRef.current) {
+                  hasSpeechRef.current = true;
+                  speechDetectedAtRef.current = now;
+                }
+                lastVoiceActivityAtRef.current = now;
+              }
+            } else {
+              loudSinceRef.current = null;
+            }
+
+            if (autoStopRef.current && !stoppingRef.current) {
+              if (
+                hasSpeechRef.current &&
+                level < VAD_QUIET_LEVEL &&
+                now - lastVoiceActivityAtRef.current >= VAD_SILENCE_STOP_MS
+              ) {
+                stopListeningRef.current();
+                return;
+              }
+              if (now - listeningStartedAtRef.current >= VAD_MAX_TURN_MS) {
+                stopListeningRef.current();
+                return;
+              }
+            }
+
             meterFrameRef.current = window.requestAnimationFrame(updateLevel);
           };
           meterFrameRef.current = window.requestAnimationFrame(updateLevel);
@@ -314,6 +404,7 @@ export function useVoiceBooth({
       }
     } catch (err) {
       stopMeterAndStream();
+      resetVadTracking();
       setVoiceError(describeMicAccessError(err));
       return;
     }
@@ -333,6 +424,12 @@ export function useVoiceBooth({
           }
           const clean = combined.replace(/\s+/g, " ").trim();
           if (clean.length > 0) {
+            const now = Date.now();
+            if (!hasSpeechRef.current) {
+              hasSpeechRef.current = true;
+              speechDetectedAtRef.current = now;
+            }
+            lastVoiceActivityAtRef.current = now;
             speechTextRef.current = clean;
             onInterimRef.current?.(clean);
           }
@@ -345,8 +442,6 @@ export function useVoiceBooth({
               "Permiso de micrófono denegado. Habilítalo o usa el teclado."
             );
           } else if (event.error !== "no-speech" && event.error !== "aborted") {
-            // Si Web Speech falla por red/motor del navegador, el MediaRecorder
-            // respalda la transcripción al detener la escucha.
             speechFailedRef.current = true;
           }
         };
@@ -363,12 +458,17 @@ export function useVoiceBooth({
     }
 
     setIsListening(true);
-    setVoiceStatusMessage("Te escucho… toca detener al terminar tu frase");
+    setVoiceStatusMessage(
+      autoStopRef.current
+        ? "Te escucho… habla natural y se enviará al pausar"
+        : "Te escucho… toca detener al terminar tu frase"
+    );
   }, [
     cancelSpeech,
     finalizeAudioSession,
     isListening,
     isTranscribing,
+    resetVadTracking,
     stopMeterAndStream,
   ]);
 
@@ -384,6 +484,7 @@ export function useVoiceBooth({
       }
 
       cancelSpeech();
+      speechCanceledRef.current = false;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "es-CO";
       utterance.rate = 1.02;
@@ -401,7 +502,9 @@ export function useVoiceBooth({
       const finish = () => {
         setIsSpeaking(false);
         setVoiceStatusMessage(null);
-        onDone?.();
+        if (!speechCanceledRef.current) {
+          onDone?.();
+        }
       };
 
       utterance.onend = finish;

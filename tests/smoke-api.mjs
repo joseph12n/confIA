@@ -54,7 +54,7 @@ async function bootstrapAuth() {
   });
 
   if (probe.status === 503) {
-    return { canWriteFactory: true, smokeUser: null };
+    return { canWriteFactory: true, canReadDashboard: true, smokeUser: null };
   }
 
   const credentials = {
@@ -66,7 +66,7 @@ async function bootstrapAuth() {
     console.log(
       "  [INFO] login activo sin SMOKE_PASSWORD: se verificará el 401/403 de las rutas de escritura."
     );
-    return { canWriteFactory: false, smokeUser: null };
+    return { canWriteFactory: false, canReadDashboard: false, smokeUser: null };
   }
 
   const loginRes = await requestJson("/api/auth/login", {
@@ -75,13 +75,17 @@ async function bootstrapAuth() {
   });
   assert(loginRes.status === 200, `POST /api/auth/login -> HTTP ${loginRes.status}`);
   console.log("  [OK] POST /api/auth/login");
-  return { canWriteFactory: true, smokeUser: loginRes.json };
+  return {
+    canWriteFactory: true,
+    canReadDashboard: loginRes.json?.role === "admin",
+    smokeUser: loginRes.json,
+  };
 }
 
 async function main() {
   console.log(`Ejecutando smoke tests contra ${BASE_URL}...`);
 
-  const { canWriteFactory, smokeUser } = await bootstrapAuth();
+  const { canWriteFactory, canReadDashboard, smokeUser } = await bootstrapAuth();
 
   // 1. GET /api/entities
   const entitiesRes = await requestJson("/api/entities");
@@ -99,6 +103,10 @@ async function main() {
     (s) => s.entityId === firstEntity.id
   );
   assert(Boolean(firstScenario), "Debe existir un escenario asociado a la primera entidad");
+  assert(
+    /no-store/i.test(entitiesRes.headers.get("cache-control") ?? ""),
+    "GET /api/entities debe responder Cache-Control con no-store (lecturas sin caché)"
+  );
   // Un líder de entidad solo puede escribir en la suya (scope por rol).
   const writeEntity = smokeUser?.entityId
     ? entitiesRes.json.entities.find((entity) => entity.id === smokeUser.entityId) ??
@@ -148,6 +156,12 @@ async function main() {
       },
     ],
   };
+  // Marca de tiempo del arranque de la sesión: sirve para probar que la práctica
+  // que veremos en /api/dashboard es la de ahora y no una respuesta cacheada.
+  // El desfase entre el reloj de Node y el de PostgreSQL (que pone created_at)
+  // puede llegar a segundos en una base hosteada (Neon/Supabase); se toleran 5 s.
+  const CLOCK_SKEW_TOLERANCE_MS = 5000;
+  const sessionStartedAtMs = Date.now();
   const evalRes = await requestJson("/api/evaluate", {
     method: "POST",
     body: JSON.stringify(evalPayload),
@@ -178,7 +192,58 @@ async function main() {
   );
   console.log("  [OK] POST /api/evaluate setea confia_pid (HttpOnly)");
 
-  // 3b. PII guard: correos y documentos, incluso separados por puntos o espacios
+  // 3b. Frescura de /api/dashboard: la sesión recién evaluada debe aparecer como
+  //     latestPractice en la lectura inmediata (sin caché) del tablero.
+  const evalSessionId = evalRes.json.sessionId;
+  assert(
+    typeof evalSessionId === "string" && evalSessionId.length > 0,
+    "POST /api/evaluate no devolvió sessionId"
+  );
+  const dashFreshRes = await requestJson("/api/dashboard");
+  assert(dashFreshRes.status === 200, `GET /api/dashboard -> HTTP ${dashFreshRes.status}`);
+  assert(
+    /no-store/i.test(dashFreshRes.headers.get("cache-control") ?? ""),
+    "GET /api/dashboard debe responder Cache-Control con no-store (lecturas sin caché)"
+  );
+  const latestPractice = dashFreshRes.json.latestPractice;
+  if (evalRes.json.persistedIn !== "database") {
+    // El tablero siempre lee de PostgreSQL; si la evaluación se quedó en el store
+    // en memoria no hay nada que correlacionar (no es un defecto de frescura).
+    console.log(
+      "  [SKIP] Frescura de /api/dashboard: la evaluación se guardó en el store en memoria (persistedIn=mock) y el tablero lee de PostgreSQL."
+    );
+  } else {
+    assert(
+      Boolean(latestPractice),
+      "Frescura de /api/dashboard: latestPractice debe existir tras evaluar una sesión (posible caché o lectura sin sesión)."
+    );
+    assert(
+      latestPractice.sessionId === evalSessionId,
+      `Frescura de /api/dashboard falló: latestPractice.sessionId=${latestPractice.sessionId} ` +
+        `y la sesión recién evaluada es ${evalSessionId}. Suele indicar caché o tráfico ` +
+        `concurrente sobre el tablero: corre el smoke sin otras prácticas en paralelo.`
+    );
+    assert(
+      typeof latestPractice.overallScore === "number" &&
+        latestPractice.overallScore >= 1 &&
+        latestPractice.overallScore <= 10,
+      `latestPractice.overallScore fuera de rango 1..10 (${latestPractice.overallScore})`
+    );
+    const practiceCreatedAtMs = Date.parse(latestPractice.createdAt);
+    assert(
+      Number.isFinite(practiceCreatedAtMs),
+      `latestPractice.createdAt no es una fecha válida (${latestPractice.createdAt})`
+    );
+    assert(
+      practiceCreatedAtMs >= sessionStartedAtMs - CLOCK_SKEW_TOLERANCE_MS,
+      `Frescura de /api/dashboard falló (sesión vieja o cacheada): latestPractice.createdAt=` +
+        `${latestPractice.createdAt} es anterior al inicio de la sesión evaluada ` +
+        `(${new Date(sessionStartedAtMs).toISOString()}).`
+    );
+    console.log("  [OK] GET /api/dashboard refleja la práctica recién evaluada (sin caché)");
+  }
+
+  // 3c. PII guard: correos y documentos, incluso separados por puntos o espacios
   const piiAliases = [
     "Camila Rojas camila@example.com",
     "Camila Rojas 1023456789",
@@ -239,39 +304,82 @@ async function main() {
     assert(createRes.status === 201, `POST /api/scenarios -> HTTP ${createRes.status}`);
     assert(typeof createRes.json.scenario?.id === "string", "scenario.id faltante");
     console.log("  [OK] POST /api/scenarios");
+    if (createRes.json.persistedIn !== "database") {
+      // createScenario cae al store en memoria si PostgreSQL falla y responde 201
+      // con persistedIn="mock"; /api/entities siempre lee de PostgreSQL.
+      console.log(
+        "  [SKIP] Publicación en /api/entities: el escenario quedó en memoria (persistedIn=mock) y el catálogo lee de PostgreSQL."
+      );
+    } else {
+      // Presencia por `id` (nunca por conteo): el smoke debe ser repetible entre corridas.
+      const publishedScenario = createRes.json.scenario;
+      const entitiesAfterCreate = await requestJson("/api/entities");
+      assert(
+        entitiesAfterCreate.status === 200,
+        `GET /api/entities -> HTTP ${entitiesAfterCreate.status}`
+      );
+      const listedScenario = entitiesAfterCreate.json.scenarios.find(
+        (scenario) => scenario.id === publishedScenario.id
+      );
+      assert(
+        Boolean(listedScenario),
+        `El escenario recién publicado (${publishedScenario.id}) no aparece en GET /api/entities ` +
+          `(posible caché o publicación no persistida).`
+      );
+      assert(
+        listedScenario.title === publishedScenario.title,
+        `El escenario publicado se lista con otro título: "${listedScenario.title}" != "${publishedScenario.title}"`
+      );
+      assert(
+        listedScenario.entityId === writeEntity.id,
+        `El escenario publicado debe pertenecer a la entidad ${writeEntity.id} (recibió ${listedScenario.entityId})`
+      );
+      console.log("  [OK] GET /api/entities lista el escenario publicado");
+    }
   } else {
     assert(
       createRes.status === 401 || createRes.status === 403,
       `POST /api/scenarios sin rol debe ser 401/403 (recibió ${createRes.status})`
     );
     console.log("  [OK] POST /api/scenarios exige rol");
+    console.log(
+      "  [SKIP] Publicación en /api/entities: sin sesión de escritura no hay escenario que verificar."
+    );
   }
 
   // 6. GET /api/dashboard
   const dashRes = await requestJson("/api/dashboard");
-  assert(dashRes.status === 200, `GET /api/dashboard -> HTTP ${dashRes.status}`);
-  assert(Boolean(dashRes.json.latestPractice), "latestPractice debe estar presente");
-  assert(
-    Array.isArray(dashRes.json.weeklyEvolution) && dashRes.json.weeklyEvolution.length === 4,
-    "weeklyEvolution debe tener 4 semanas"
-  );
-  assert(
-    Array.isArray(dashRes.json.entityComparison) && dashRes.json.entityComparison.length >= 3,
-    "entityComparison debe incluir al menos 3 entidades"
-  );
-  assert(
-    typeof dashRes.json.kpis.participants === "number",
-    "kpis.participants debe existir (#34)"
-  );
-  assert(
-    typeof dashRes.json.kpis.repeatRatePercent === "number",
-    "kpis.repeatRatePercent debe existir (#34)"
-  );
-  assert(
-    dashRes.json.kpis.participants >= dashRes.json.kpis.sessionsDistribution.one,
-    "la distribución no puede superar el total de participantes"
-  );
-  console.log("  [OK] GET /api/dashboard");
+  if (canReadDashboard) {
+    assert(dashRes.status === 200, `GET /api/dashboard -> HTTP ${dashRes.status}`);
+    assert(Boolean(dashRes.json.latestPractice), "latestPractice debe estar presente");
+    assert(
+      Array.isArray(dashRes.json.weeklyEvolution) && dashRes.json.weeklyEvolution.length === 4,
+      "weeklyEvolution debe tener 4 semanas"
+    );
+    assert(
+      Array.isArray(dashRes.json.entityComparison) && dashRes.json.entityComparison.length >= 3,
+      "entityComparison debe incluir al menos 3 entidades"
+    );
+    assert(
+      typeof dashRes.json.kpis.participants === "number",
+      "kpis.participants debe existir (#34)"
+    );
+    assert(
+      typeof dashRes.json.kpis.repeatRatePercent === "number",
+      "kpis.repeatRatePercent debe existir (#34)"
+    );
+    assert(
+      dashRes.json.kpis.participants >= dashRes.json.kpis.sessionsDistribution.one,
+      "la distribución no puede superar el total de participantes"
+    );
+    console.log("  [OK] GET /api/dashboard");
+  } else {
+    assert(
+      dashRes.status === 401 || dashRes.status === 403,
+      `GET /api/dashboard sin rol admin debe ser 401/403 (recibió ${dashRes.status})`
+    );
+    console.log("  [OK] GET /api/dashboard exige rol admin");
+  }
 
   console.log("Todos los smoke tests de ConfIA pasaron correctamente.");
 }
