@@ -27,6 +27,64 @@ Generar valores de desarrollo y guardarlos **en `.env.local`**:
 openssl rand -hex 32   # 64 caracteres: uno para JWT_SECRET y otro para AUTH_PEPPER
 ```
 
+## PostgreSQL local sin Docker
+
+Para probar el login de punta a punta sin instalar nada en el sistema:
+
+```bash
+pnpm db:dev          # clúster embebido en .dev-db/ (persistente) en localhost:5432
+pnpm db:schema       # en otra terminal
+pnpm db:seed
+pnpm db:demo-users   # 3 cuentas, una por rol (contraseña en DEMO_USER_PASSWORD)
+pnpm dev
+```
+
+`pnpm db:dev` usa `embedded-postgres` (dependencia de desarrollo) y crea la base
+`confia`. Los datos viven en `.dev-db/`, que está ignorado por git. En CI y en
+entornos hosteados se sigue usando `DATABASE_URL`.
+
+## Matriz de acceso por rol
+
+Cada rol ve **solo su vista**: el control vive en `src/middleware.ts` (redirige
+por falta de sesión o de rol) y en `src/lib/auth/require.ts` (autoriza las rutas
+de escritura revalidando el rol contra PostgreSQL).
+
+| Ruta | `server` | `entity_lead` | `admin` | Sin sesión |
+|---|---|---|---|---|
+| `/` cabina + Mi avance | ✅ | ✅ | ✅ | ✅ cabina anónima #34, sin Mi avance |
+| `/entidades` fábrica de escenarios | ❌ → `/` | ✅ | ❌ → `/impacto` | ❌ → `/login?next=…` |
+| `/impacto` tablero | ❌ → `/` | ❌ → `/entidades` | ✅ | ❌ → `/login?next=…` |
+| `POST /api/scenarios*` | 403 | 201/200 solo su entidad | 403 | 401 |
+| `GET /api/dashboard`, `GET /api/entities` | 200 | 200 | 200 | 200 (agregados sin PII) |
+
+Tras el login cada rol aterriza en su vista (`ROLE_HOME` en
+`src/lib/auth/roles.ts`) y `?next=` solo se respeta si el rol puede verlo.
+
+Si faltan `JWT_SECRET`/`AUTH_PEPPER` el login queda apagado y las páginas
+vuelven al comportamiento previo a #52: la demo no se bloquea, pero nadie
+puede iniciar sesión. Ese criterio de degradación es deliberado.
+
+## Cuentas de demostración
+
+`pnpm db:demo-users` siembra una cuenta por rol (documentos ficticios, sin PII)
+y reescribe su contraseña en cada ejecución, así que el entorno es reproducible:
+
+| Rol | Documento | Vista |
+|---|---|---|
+| `server` | `10203040` | `/` |
+| `entity_lead` | `99887766` | `/entidades` |
+| `admin` | `77665544` | `/impacto` |
+
+La contraseña sale de `DEMO_USER_PASSWORD` (`.env.local`); **nunca** está escrita
+en el código ni se commitea.
+
+Con `DEMO_ACCOUNTS=1` (y `DEMO_USER_PASSWORD` definida) la vista `/login` muestra
+los **tres accesos de 1 clic** para el jurado. Los botones no simulan sesión:
+piden las cuentas a `GET /api/auth/demo-accounts` (endpoint de desarrollo que
+responde 404 en producción o si el flag está apagado) y luego envían documento y
+contraseña al `POST /api/auth/login` real, así que el flujo, el hash y los roles
+son los mismos que en el formulario.
+
 ## Esquema
 
 `db/schema.sql` agrega, de forma idempotente:
@@ -81,6 +139,11 @@ pnpm users:provision ruta/entrada.json ruta/salida.json
 
 `POST /api/evaluate` acepta la sesión y guarda `user_id` junto a `participant_key`; si no hay sesión, todo sigue igual.
 
+Además, `POST /api/scenarios` y `POST /api/scenarios/generate` exigen rol
+`entity_lead` y solo aceptan el `entityId` de su propia entidad (la Alcaldía no
+publica escenarios desde el producto actual). Responden 401 sin sesión, 403 con
+otro rol u otra entidad, y se autorizan antes de gastar Firecrawl o Gemini.
+
 ### Cookie de sesión
 
 `confia_session`, `HttpOnly`, `SameSite=Lax`, `Secure` en producción, `path=/`, 8 horas. Claims: `sub` (id de usuario), `role`, `entityId`, `mustChangePassword`, `iss: confia`, `aud: confia-session`.
@@ -98,13 +161,27 @@ La issue no define la fórmula; la implementada es: **10 puntos por práctica, 1
 - La verificación de contraseña usa `timingSafeEqual`.
 - Si el documento no existe, el login compara igual contra un hash señuelo generado **al cargar el módulo** (no en la petición). Medido con calentamiento: 43 ms frente a 46 ms para un documento real, ratio 0.94; sin esto último la primera petición tardaba 26 veces más y delataba qué documentos existen.
 - Nunca registrar documentos, contraseñas ni el contenido del formulario en logs.
+- El formulario de `/login` usa `method="post"` y `action="/login"`: si alguien
+  lo envía antes de que React hidrate, el navegador no puede dejar documento ni
+  contraseña en la URL (un GET nativo los expondría en el historial).
 
 ## Verificación
 
 ```bash
-pnpm test:auth      # 20 pruebas unitarias de hashing, JWT y claims
+pnpm test:auth      # pruebas unitarias de hashing, JWT y matriz de acceso por rol
 pnpm typecheck && pnpm lint && pnpm build
-pnpm test:smoke     # 7/7 contra servidor vivo, con y sin auth configurada
+pnpm test:smoke     # contra servidor vivo, con y sin auth configurada
+SMOKE_PASSWORD=… pnpm test:smoke   # además inicia sesión para probar las rutas de escritura
+pnpm test:e2e       # 22 pruebas E2E por rol con Playwright/Edge (ver abajo)
 ```
 
-Para la prueba end-to-end hace falta PostgreSQL: `pnpm db:schema`, `pnpm db:seed`, `pnpm users:provision` y un servidor con las variables cargadas. Flujo mínimo: login → `me` → `evaluate` autenticado → `progress` → `change-password` → login con la contraseña nueva.
+Para la prueba end-to-end hace falta PostgreSQL: `pnpm db:dev` (o `DATABASE_URL`
+hosteada), `pnpm db:schema`, `pnpm db:seed`, `pnpm db:demo-users` y un servidor
+con las variables cargadas. Flujo mínimo: login → `me` → `evaluate` autenticado →
+`progress` → `change-password` → login con la contraseña nueva.
+
+`pnpm test:e2e` (ver `tests/e2e-auth-roles.mjs`) recorre los tres roles, verifica
+la redirección por vista, el 401/403 de las rutas de escritura, el scope por
+entidad, la práctica completa con reporte, el progreso personal y el logout.
+Usa `playwright-core` con el Microsoft Edge instalado y guarda capturas en
+`artifacts/e2e/`; la contraseña sale de `DEMO_USER_PASSWORD`.
