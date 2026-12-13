@@ -7,6 +7,7 @@ import {
   HelpCircle,
   Loader2,
   Mic,
+  MoreHorizontal,
   Pause,
   Send,
   SlidersHorizontal,
@@ -123,6 +124,7 @@ export function InterviewBooth() {
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
+  const [isToolsMenuOpen, setIsToolsMenuOpen] = useState<boolean>(false);
   const [handsFreeActive, setHandsFreeActive] = useState<boolean>(false);
   const [roadmapEntries, setRoadmapEntries] = useState<ScenarioProgressEntry[]>([]);
   const [roadmapPoints, setRoadmapPoints] = useState<number>(0);
@@ -132,6 +134,7 @@ export function InterviewBooth() {
   }>({ tone: "neutral", cue: null });
 
   const chatLogRef = useRef<HTMLDivElement | null>(null);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
   const selectedEntityIdRef = useRef<string>("");
   const selectedScenarioIdRef = useRef<string>("");
@@ -355,6 +358,32 @@ export function InterviewBooth() {
   cancelSpeechRef.current = voice.cancelSpeech;
 
   useEffect(() => () => clearHandsFreeTimer(), [clearHandsFreeTimer]);
+
+  useEffect(() => {
+    if (!isToolsMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        toolsMenuRef.current &&
+        !toolsMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsToolsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsToolsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isToolsMenuOpen]);
 
   const refreshRoadmap = useCallback(async () => {
     try {
@@ -778,8 +807,19 @@ export function InterviewBooth() {
   };
 
   const viewportHeightClasses = user
-    ? "h-[calc(100dvh-6.75rem)] max-h-[calc(100dvh-6.75rem)] lg:h-[calc(100dvh-9.25rem)] lg:max-h-[calc(100dvh-9.25rem)]"
-    : "h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] lg:h-[calc(100dvh-4.5rem)] lg:max-h-[calc(100dvh-4.5rem)]";
+    ? "min-h-[540px] h-[calc(100dvh-7.25rem)] max-h-[calc(100dvh-7.25rem)] lg:h-[calc(100dvh-9rem)] lg:max-h-[calc(100dvh-9rem)]"
+    : "min-h-[540px] h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] sm:h-[calc(100dvh-4.25rem)] sm:max-h-[calc(100dvh-4.25rem)]";
+
+  const hasTypedText = inputText.trim().length > 0;
+  const isConversarPrimary =
+    handsFreeActive || voice.isListening || !hasTypedText;
+  const levelLabel = activeLevelItem
+    ? `Nivel ${activeLevelItem.levelNumber}/${entityRoadmap.totalCount}`
+    : null;
+  const emotionalLoadAlert =
+    emotionalLoad.tone === "positive"
+      ? null
+      : { label: `Carga: ${emotionalLoad.label}`, tone: emotionalLoad.tone };
 
   const presenceProps = {
     orbState,
@@ -823,11 +863,12 @@ export function InterviewBooth() {
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
         {/* Barra superior de cabina sobre vidrio */}
-        <div className="glass-surface mx-3 mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl px-2.5 py-1.5 shadow-card sm:mx-6 sm:mt-3 sm:gap-2 sm:rounded-full sm:px-4 sm:py-2">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+        <div className="glass-surface relative z-20 mx-3 mt-2 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 shadow-card sm:mx-6 sm:mt-3 sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <Button
               variant="secondary"
               size="sm"
+              className="min-w-0 shrink-0 px-3 sm:px-4"
               aria-expanded={isDesktop ? isSidebarOpen : isMobileDrawerOpen}
               aria-controls={
                 isDesktop ? "booth-sidebar" : "booth-sidebar-dialog"
@@ -838,13 +879,13 @@ export function InterviewBooth() {
               }}
               leadingIcon={
                 <SlidersHorizontal
-                  className="h-3.5 w-3.5"
+                  className="h-3.5 w-3.5 shrink-0"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
               }
             >
-              <span className="max-w-[110px] truncate sm:max-w-[160px]">
+              <span className="max-w-[96px] truncate sm:max-w-[135px] md:max-w-[180px] lg:max-w-[155px] xl:max-w-[200px]">
                 {activeEntityName ?? "Configurar caso"}
               </span>
             </Button>
@@ -854,102 +895,82 @@ export function InterviewBooth() {
               total={MAX_SERVER_TURNS}
               label="Turnos del servidor"
             />
-            {activeLevelItem ? (
-              <Badge tone="interactive" className="hidden md:inline-flex">
-                Nivel {activeLevelItem.levelNumber}/{entityRoadmap.totalCount}
-              </Badge>
-            ) : null}
-            <Badge tone={tensionTone}>Tensión: {tensionLabel}</Badge>
-            <Badge tone={emotionalLoad.tone} className="hidden sm:inline-flex">
-              Carga: {emotionalLoad.label}
-            </Badge>
+
+            <div
+              className={cn(
+                "hidden items-center gap-2",
+                isSidebarOpen ? "2xl:flex" : "lg:flex"
+              )}
+            >
+              {levelLabel ? (
+                <span className="hidden xl:inline-flex">
+                  <Badge tone="interactive">{levelLabel}</Badge>
+                </span>
+              ) : null}
+              <Badge tone={tensionTone}>Tensión: {tensionLabel}</Badge>
+              {emotionalLoadAlert ? (
+                <Badge tone={emotionalLoadAlert.tone}>
+                  {emotionalLoadAlert.label}
+                </Badge>
+              ) : null}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <IconButton
-              label="¿Cómo funciona?"
-              size="sm"
-              variant="surface"
-              onClick={() => setIsOnboardingOpen(true)}
-              icon={
-                <HelpCircle
-                  className="h-4 w-4"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              }
-            />
-
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label={
-                camera.isCameraOn ? "Desactivar cámara" : "Activar cámara"
-              }
-              disabled={!camera.cameraSupported}
-              aria-pressed={camera.isCameraOn}
-              onClick={() => void camera.toggleCamera()}
-              leadingIcon={
-                camera.isCameraOn ? (
-                  <span className="relative flex items-center">
-                    <Video className="h-3.5 w-3.5 text-positive" strokeWidth={1.5} aria-hidden="true" />
-                  </span>
-                ) : (
-                  <VideoOff className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                )
-              }
-            >
-              {camera.isCameraOn ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="hidden items-center gap-1.5 lg:flex">
+              <IconButton
+                label="¿Cómo funciona?"
+                size="sm"
+                variant="surface"
+                onClick={() => setIsOnboardingOpen(true)}
+                icon={
+                  <HelpCircle
+                    className="h-4 w-4"
+                    strokeWidth={1.5}
                     aria-hidden="true"
-                    className="voice-pulse-dot h-2 w-2 rounded-full bg-positive"
                   />
-                  <span className="hidden sm:inline">Cámara activa</span>
-                </span>
-              ) : (
-                <span className="hidden sm:inline">Cámara</span>
-              )}
-            </Button>
+                }
+              />
 
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label="Pausa emocional"
-              onClick={handleOpenPausePanel}
-              aria-expanded={showPausePanel}
-              leadingIcon={
-                <Pause className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              }
-            >
-              <span className="hidden sm:inline">Pausa</span>
-            </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="Pausa emocional"
+                onClick={handleOpenPausePanel}
+                aria-expanded={showPausePanel}
+                leadingIcon={
+                  <Pause className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                }
+              >
+                <span>Pausa</span>
+              </Button>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label={ttsEnabled ? "Silenciar voz" : "Activar voz"}
-              aria-pressed={ttsEnabled}
-              onClick={() => {
-                if (ttsEnabled) voice.cancelSpeech();
-                setTtsEnabled((v) => !v);
-              }}
-              leadingIcon={
-                ttsEnabled ? (
-                  <Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                ) : (
-                  <VolumeX className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                )
-              }
-            >
-              <span className="hidden sm:inline">
-                {ttsEnabled ? "Voz" : "Silencio"}
-              </span>
-            </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={ttsEnabled ? "Silenciar voz" : "Activar voz"}
+                aria-pressed={ttsEnabled}
+                onClick={() => {
+                  if (ttsEnabled) voice.cancelSpeech();
+                  setTtsEnabled((v) => !v);
+                }}
+                leadingIcon={
+                  ttsEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  )
+                }
+              >
+                <span>{ttsEnabled ? "Voz" : "Silencio"}</span>
+              </Button>
+            </div>
 
             <Button
               variant={readyToHighlightFinish ? "accent" : "secondary"}
               size="sm"
+              className="px-3 sm:px-4"
+              aria-label="Finalizar y Evaluar"
               disabled={serverTurnsCount === 0 || isEvaluating}
               onClick={handleEvaluate}
               loading={isEvaluating}
@@ -964,33 +985,126 @@ export function InterviewBooth() {
               <span className="sm:hidden">Evaluar</span>
               <span className="hidden sm:inline">Finalizar y Evaluar</span>
             </Button>
+
+            <div ref={toolsMenuRef} className="relative lg:hidden">
+              <IconButton
+                label="Más opciones de cabina"
+                size="sm"
+                variant="surface"
+                aria-expanded={isToolsMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setIsToolsMenuOpen((open) => !open)}
+                icon={
+                  <MoreHorizontal
+                    className="h-4 w-4"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                }
+              />
+
+              {isToolsMenuOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Opciones de cabina"
+                  className="absolute right-0 top-full z-30 mt-2 w-60 rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setIsOnboardingOpen(true);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-start gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                  >
+                    <HelpCircle className="h-4 w-4 shrink-0 text-interactive" strokeWidth={1.5} aria-hidden="true" />
+                    <span>¿Cómo funciona?</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!camera.cameraSupported}
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      void camera.toggleCamera();
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      {camera.isCameraOn ? (
+                        <Video className="h-4 w-4 shrink-0 text-positive" strokeWidth={1.5} aria-hidden="true" />
+                      ) : (
+                        <VideoOff className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.5} aria-hidden="true" />
+                      )}
+                      <span>
+                        {camera.isCameraOn ? "Desactivar cámara" : "Activar cámara"}
+                      </span>
+                    </span>
+                    {camera.isCameraOn ? (
+                      <span
+                        aria-hidden="true"
+                        className="voice-pulse-dot h-2 w-2 rounded-full bg-positive"
+                      />
+                    ) : null}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      handleOpenPausePanel();
+                    }}
+                    className="flex min-h-11 w-full items-center justify-start gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                  >
+                    <Pause className="h-4 w-4 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+                    <span>Pausa emocional</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      if (ttsEnabled) voice.cancelSpeech();
+                      setTtsEnabled((v) => !v);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-start gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                  >
+                    {ttsEnabled ? (
+                      <Volume2 className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.5} aria-hidden="true" />
+                    ) : (
+                      <VolumeX className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.5} aria-hidden="true" />
+                    )}
+                    <span>{ttsEnabled ? "Voz: Activa" : "Voz: Silenciada"}</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
         {/* Escenario de 3 columnas en escritorio (Orbe | Chat | Cámara) o columna única fija en móvil */}
         <div
           className={cn(
-            "mx-auto flex min-h-0 w-full flex-1",
-            isDesktop
-              ? cn(
-                  "max-w-[1400px] items-stretch px-6 py-3",
-                  isSidebarOpen ? "gap-3" : "gap-5"
-                )
-              : "max-w-4xl flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3"
+            "mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3 lg:max-w-[1400px] lg:flex-row lg:items-stretch lg:px-6 lg:py-3",
+            isSidebarOpen ? "lg:gap-3" : "lg:gap-5"
           )}
         >
-          {isDesktop ? (
-            <DesktopOrbPanel {...presenceProps} compact={isSidebarOpen} />
-          ) : null}
+          <DesktopOrbPanel {...presenceProps} compact={isSidebarOpen} />
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-3">
-            {isDesktop ? null : (
-              <BoothPresenceDock
-                {...presenceProps}
-                isDesktop={isDesktop}
-                camera={camera}
-              />
-            )}
+            <BoothPresenceDock
+              {...presenceProps}
+              isDesktop={isDesktop}
+              camera={camera}
+              levelLabel={levelLabel}
+              tensionLabel={tensionLabel}
+              tensionTone={tensionTone}
+              emotionalLoadAlert={emotionalLoadAlert}
+            />
 
             {entityRoadmap.allCompleted ? (
               <Alert tone="positive" className="shrink-0">
@@ -1008,6 +1122,18 @@ export function InterviewBooth() {
               aria-label="Transcripción de la práctica"
               className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-surface/65 p-3.5 shadow-card backdrop-blur-sm sm:p-5"
             >
+            {activeScenario ? (
+              <div className="rounded-xl border border-line/70 bg-surface-muted/70 px-3.5 py-2.5">
+                <p className="text-xs font-bold text-ink">
+                  {activeScenario.title}
+                </p>
+                {activeScenario.citizenPersona ? (
+                  <p className="mt-0.5 text-xs text-muted">
+                    {activeScenario.citizenPersona}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {transcript.map((turn, index) => {
               const actionMeta = getNonVerbalActionMeta(turn.nonVerbalAction);
               const isServer = turn.role === "server";
@@ -1050,7 +1176,7 @@ export function InterviewBooth() {
                             })
                           }
                           aria-label="Escuchar mensaje del ciudadano"
-                          className="inline-flex items-center gap-1 rounded-full bg-surface/80 px-2 py-0.5 text-[11px] font-semibold text-primary-hover transition-colors hover:bg-primary-soft"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface/90 px-3 py-1.5 text-xs font-semibold text-primary-hover transition-colors hover:bg-primary-soft"
                         >
                           <Volume2 className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
                           Escuchar
@@ -1113,49 +1239,7 @@ export function InterviewBooth() {
               </span>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <Button
-                type="button"
-                variant={handsFreeActive || voice.isListening ? "primary" : "secondary"}
-                size="md"
-                aria-pressed={handsFreeActive || voice.isListening}
-                disabled={
-                  !voice.voiceSupported ||
-                  serverTurnsCount >= MAX_SERVER_TURNS ||
-                  (isSendingTurn && !handsFreeActive) ||
-                  voice.isTranscribing
-                }
-                onClick={handleMicToggle}
-                leadingIcon={
-                  handsFreeActive || voice.isListening ? (
-                    <Square className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  ) : (
-                    <Mic
-                      className="h-4 w-4 text-primary"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  )
-                }
-              >
-                {voice.isTranscribing
-                  ? "Transcribiendo…"
-                  : handsFreeActive || voice.isListening
-                    ? "Pausar voz"
-                    : "Conversar"}
-              </Button>
-
-              {voice.isListening ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={() => voice.stopListening()}
-                >
-                  Enviar ahora
-                </Button>
-              ) : null}
-
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <label htmlFor="server-turn" className="sr-only">
                 Tu respuesta al ciudadano
               </label>
@@ -1175,21 +1259,70 @@ export function InterviewBooth() {
                 placeholder={
                   serverTurnsCount >= MAX_SERVER_TURNS
                     ? "Alcanzaste el máximo de turnos. Finaliza y evalúa."
-                    : "Habla con el micrófono (o escribe aquí si prefieres teclado)…"
+                    : "Escribe tu respuesta o toca Conversar…"
                 }
-                className="order-first min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-interactive focus:outline-none disabled:bg-canvas-subtle sm:order-none sm:w-auto sm:flex-1"
+                className="min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 ease-confia focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/15 focus-visible:outline-none disabled:bg-canvas-subtle sm:order-2 sm:w-auto sm:flex-1"
               />
+
+              <div className="flex w-full items-center gap-2 sm:contents">
+                <Button
+                  type="button"
+                  variant={isConversarPrimary ? "primary" : "secondary"}
+                  size="md"
+                  className="flex-1 sm:order-1 sm:flex-none"
+                  aria-pressed={handsFreeActive || voice.isListening}
+                  disabled={
+                    !voice.voiceSupported ||
+                    serverTurnsCount >= MAX_SERVER_TURNS ||
+                    (isSendingTurn && !handsFreeActive) ||
+                    voice.isTranscribing
+                  }
+                  onClick={handleMicToggle}
+                  leadingIcon={
+                    handsFreeActive || voice.isListening ? (
+                      <Square className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                    ) : (
+                      <Mic
+                        className={cn(
+                          "h-4 w-4",
+                          isConversarPrimary ? "text-on-color" : "text-primary"
+                        )}
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    )
+                  }
+                >
+                  {voice.isTranscribing
+                    ? "Transcribiendo…"
+                    : handsFreeActive || voice.isListening
+                      ? "Pausar voz"
+                      : "Conversar"}
+                </Button>
+
+                {voice.isListening ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    className="sm:order-3"
+                    onClick={() => voice.stopListening()}
+                  >
+                    Enviar ahora
+                  </Button>
+                ) : null}
 
                 <Button
                   type="submit"
-                  variant="primary"
+                  variant={hasTypedText ? "primary" : "secondary"}
                   size="md"
+                  className="flex-1 sm:order-4 sm:flex-none"
                   disabled={
                     serverTurnsCount >= MAX_SERVER_TURNS ||
                     isSendingTurn ||
                     voice.isListening ||
                     voice.isTranscribing ||
-                    inputText.trim().length === 0
+                    !hasTypedText
                   }
                   leadingIcon={
                     <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -1198,6 +1331,7 @@ export function InterviewBooth() {
                   Enviar
                 </Button>
               </div>
+            </div>
             </form>
           </div>
 

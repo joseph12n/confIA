@@ -33,6 +33,7 @@ const ROLE_LINKS = [
 export function RoleHeader() {
   const pathname = usePathname();
   const { user } = useSession();
+  const isLoginPage = pathname === "/login" || pathname.startsWith("/login/");
   const visibleLinks = ROLE_LINKS.filter(({ href }) => {
     if (canAccess(user?.role ?? null, href)) {
       return true;
@@ -76,46 +77,48 @@ export function RoleHeader() {
           </span>
         </Link>
 
-        <nav
-          aria-label="Navegación por rol"
-          className="no-scrollbar glass-surface flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 shadow-[0_1px_2px_rgba(187,2,38,0.05)]"
-        >
-          {visibleLinks.map(({ href, role, short, icon: Icon }) => {
-            const isActive =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
+        {isLoginPage ? null : (
+          <nav
+            aria-label="Navegación por rol"
+            className="no-scrollbar glass-surface flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 shadow-[0_1px_2px_rgba(187,2,38,0.05)]"
+          >
+            {visibleLinks.map(({ href, role, short, icon: Icon }) => {
+              const isActive =
+                href === "/" ? pathname === "/" : pathname.startsWith(href);
 
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={cancelSpeechOnRouteChange}
-                aria-current={isActive ? "page" : undefined}
-                aria-label={role}
-                className={cn(
-                  "relative isolate flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
-                  isActive
-                    ? "text-on-color"
-                    : "text-muted hover:text-ink"
-                )}
-              >
-                {isActive ? (
-                  <motion.span
-                    layoutId="role-active-indicator"
-                    className="absolute inset-0 -z-10 rounded-full bg-primary"
-                    transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
-                  />
-                ) : null}
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span aria-hidden="true" className="sm:hidden">
-                  {short}
-                </span>
-                <span aria-hidden="true" className="hidden sm:inline">
-                  {role}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={cancelSpeechOnRouteChange}
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={role}
+                  className={cn(
+                    "relative isolate flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
+                    isActive
+                      ? "text-on-color"
+                      : "text-muted hover:text-ink"
+                  )}
+                >
+                  {isActive ? (
+                    <motion.span
+                      layoutId="role-active-indicator"
+                      className="absolute inset-0 -z-10 rounded-full bg-primary"
+                      transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
+                    />
+                  ) : null}
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  <span aria-hidden="true" className="sm:hidden">
+                    {short}
+                  </span>
+                  <span aria-hidden="true" className="hidden sm:inline">
+                    {role}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
 
         <div className="flex shrink-0 items-center">
           <SessionControls onBeforeNavigate={cancelSpeechOnRouteChange} />

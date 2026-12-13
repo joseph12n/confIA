@@ -3,8 +3,9 @@ import { cn } from "@/lib/cn";
 
 /** Clases compartidas por input, select y textarea. */
 export const controlClasses =
-  "w-full rounded-xs border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 " +
-  "transition-colors duration-150 ease-confia hover:border-line-strong " +
+  "min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-muted/70 " +
+  "shadow-[0_1px_2px_rgba(187,2,38,0.04)] transition-[border-color,background-color,box-shadow] duration-150 ease-confia " +
+  "hover:border-line-strong focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/15 focus-visible:outline-none " +
   "disabled:cursor-not-allowed disabled:bg-canvas-subtle disabled:text-muted";
 
 export interface FieldProps {

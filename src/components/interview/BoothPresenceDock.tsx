@@ -7,7 +7,7 @@ import {
   type OrbState,
 } from "@/components/interview/ParticleOrb";
 import type { UseLiveCameraResult } from "@/components/interview/useLiveCamera";
-import { Button, IconButton } from "@/components/ui";
+import { Badge, Button, IconButton, type BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 const VOICE_BAR_HEIGHTS = [0.45, 0.75, 1, 0.85, 0.6, 0.95, 0.7, 0.5];
@@ -47,6 +47,10 @@ export interface PresencePanelBaseProps {
 interface BoothPresenceDockProps extends PresencePanelBaseProps {
   readonly isDesktop: boolean;
   readonly camera: UseLiveCameraResult;
+  readonly levelLabel?: string | null;
+  readonly tensionLabel?: string;
+  readonly tensionTone?: BadgeTone;
+  readonly emotionalLoadAlert?: { label: string; tone: BadgeTone } | null;
 }
 
 function VoiceMeterBars({ micLevel }: Readonly<{ micLevel: number }>) {
@@ -146,7 +150,7 @@ function PresenceStatusBlock({
           aria-live="polite"
           className={cn(
             "text-xs font-medium text-muted",
-            centered ? "text-center" : "truncate"
+            centered ? "text-center" : "line-clamp-2 sm:truncate"
           )}
         >
           {displayStatus}
@@ -197,7 +201,7 @@ export function DesktopOrbPanel({
     <aside
       aria-label="Indicador de voz y asertividad"
       className={cn(
-        "glass-surface hidden shrink-0 flex-col items-center justify-between gap-4 rounded-2xl shadow-raised lg:flex",
+        "glass-surface hidden min-h-0 shrink-0 flex-col items-center justify-between gap-4 overflow-y-auto rounded-2xl shadow-raised lg:flex",
         compact ? "w-48 p-4 xl:w-56" : "w-64 p-5 xl:w-72"
       )}
     >
@@ -249,8 +253,8 @@ export function DesktopCameraPanel({
     <aside
       aria-label="Cámara en vivo y presencia no verbal"
       className={cn(
-        "glass-surface hidden shrink-0 flex-col justify-between gap-4 rounded-2xl shadow-raised lg:flex",
-        compact ? "w-56 p-4 xl:w-64" : "w-72 p-5 xl:w-80"
+        "glass-surface hidden min-h-0 shrink-0 flex-col justify-between gap-3 overflow-y-auto rounded-2xl shadow-raised lg:flex",
+        compact ? "w-56 p-3.5 xl:w-64" : "w-72 p-4 xl:w-80"
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -270,16 +274,16 @@ export function DesktopCameraPanel({
       </div>
 
       {camera.isCameraOn ? (
-        <div className="flex flex-1 flex-col justify-between gap-3">
-          <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col justify-between gap-2.5">
+          <div className="flex min-h-0 flex-col gap-2.5">
             <video
               ref={camera.setVideoRef}
               muted
               playsInline
               autoPlay
-              className="aspect-[4/3] w-full -scale-x-100 rounded-md bg-ink object-cover shadow-card"
+              className="aspect-video max-h-[180px] w-full -scale-x-100 rounded-md bg-ink object-cover shadow-card 2xl:aspect-[4/3] 2xl:max-h-[210px]"
             />
-            <div className="rounded-sm bg-surface/80 p-3">
+            <div className="rounded-sm bg-surface/80 p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-ink">{gestureTitle}</p>
                 <span className="tabular-nums text-[11px] text-muted">
@@ -287,18 +291,18 @@ export function DesktopCameraPanel({
                 </span>
               </div>
               {camera.lastGesture?.observation ? (
-                <p className="mt-1 text-xs leading-relaxed text-muted">
+                <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                   {camera.lastGesture.observation}
                 </p>
               ) : (
-                <p className="mt-1 text-xs leading-relaxed text-muted">
+                <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                   Mantén contacto visual frontal mientras atiendes al ciudadano.
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex shrink-0 flex-col gap-1.5 pb-0.5">
             <Button
               type="button"
               variant="secondary"
@@ -447,11 +451,11 @@ export function BoothPresenceDock({
   micLevel,
   statusText,
   camera,
+  levelLabel,
+  tensionLabel,
+  tensionTone = "warning",
+  emotionalLoadAlert,
 }: BoothPresenceDockProps) {
-  if (isDesktop) {
-    return null;
-  }
-
   const displayStatus = resolveDisplayStatus(
     statusText,
     feedbackTone,
@@ -460,12 +464,12 @@ export function BoothPresenceDock({
   );
 
   return (
-    <div className="glass-surface flex shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 shadow-card sm:gap-3 sm:px-3.5 sm:py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <div className="glass-surface flex shrink-0 items-center justify-between gap-2.5 rounded-2xl px-3 py-2 shadow-card sm:gap-3 sm:px-4 lg:hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
         <ParticleOrb
           state={orbState}
           feedbackTone={feedbackTone}
-          size={50}
+          size={44}
           className="shrink-0"
         />
         <PresenceStatusBlock
@@ -478,7 +482,23 @@ export function BoothPresenceDock({
         />
       </div>
 
-      {camera.isCameraOn ? <CompactCameraInline camera={camera} /> : null}
+      {camera.isCameraOn && !isDesktop ? (
+        <CompactCameraInline camera={camera} />
+      ) : (
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {levelLabel ? (
+            <span className="hidden sm:inline-flex">
+              <Badge tone="interactive">{levelLabel}</Badge>
+            </span>
+          ) : null}
+          {tensionLabel ? (
+            <Badge tone={tensionTone}>Tensión: {tensionLabel}</Badge>
+          ) : null}
+          {emotionalLoadAlert ? (
+            <Badge tone={emotionalLoadAlert.tone}>{emotionalLoadAlert.label}</Badge>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
