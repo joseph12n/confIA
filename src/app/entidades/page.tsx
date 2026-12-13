@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ColumnsIcon,
-  Cross1Icon,
-  FileTextIcon,
-  GlobeIcon,
-  MagicWandIcon,
-  ReaderIcon,
-} from "@radix-ui/react-icons";
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Columns2,
+  FileText,
+  Globe,
+  Sparkles,
+  X,
+} from "lucide-react";
 import {
   Alert,
   Badge,
@@ -50,11 +50,15 @@ interface PublishedScenario {
 }
 
 const SOURCE_OPTIONS = [
-  { value: "url", label: "URL oficial", icon: <GlobeIcon className="h-3.5 w-3.5" aria-hidden="true" /> },
+  {
+    value: "url",
+    label: "URL oficial",
+    icon: <Globe className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />,
+  },
   {
     value: "text",
     label: "Texto de protocolo",
-    icon: <FileTextIcon className="h-3.5 w-3.5" aria-hidden="true" />,
+    icon: <FileText className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />,
   },
 ] as const;
 
@@ -231,7 +235,7 @@ export default function EntidadesPage() {
         </p>
         <IconButton
           label="Cerrar panel de origen"
-          icon={<Cross1Icon className="h-4 w-4" aria-hidden="true" />}
+          icon={<X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
           onClick={() => setIsMobilePanelOpen(false)}
         />
       </div>
@@ -379,7 +383,7 @@ export default function EntidadesPage() {
             disabled={!canGenerate}
             loading={isGenerating}
             leadingIcon={
-              <MagicWandIcon className="h-4 w-4" aria-hidden="true" />
+              <Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             }
           >
             Generar borrador de escenario
@@ -390,7 +394,7 @@ export default function EntidadesPage() {
   );
 
   return (
-    <div className="flex w-full flex-col bg-primary lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
+    <div className="niebla-roja flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:flex-row">
       <CollapsiblePanel
         id="factory-panel"
         label="Origen del protocolo"
@@ -403,10 +407,10 @@ export default function EntidadesPage() {
 
       <section
         aria-label="Vista previa editable del escenario"
-        className="flex min-w-0 flex-1 flex-col bg-primary"
+        className="flex min-w-0 flex-1 flex-col"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="glass-surface mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl px-5 py-4 shadow-card sm:mx-6">
+          <div className="flex min-w-0 items-center gap-3">
             <IconButton
               label={
                 isDesktop
@@ -415,6 +419,7 @@ export default function EntidadesPage() {
                     : "Mostrar el origen del protocolo"
                   : "Abrir el origen del protocolo"
               }
+              variant="surface"
               aria-expanded={isDesktop ? isPanelOpen : isMobilePanelOpen}
               aria-controls={
                 isDesktop ? "factory-panel" : "factory-panel-dialog"
@@ -422,12 +427,12 @@ export default function EntidadesPage() {
               icon={
                 isDesktop ? (
                   isPanelOpen ? (
-                    <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+                    <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   ) : (
-                    <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   )
                 ) : (
-                  <ColumnsIcon className="h-4 w-4" aria-hidden="true" />
+                  <Columns2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 )
               }
               onClick={() => {
@@ -439,10 +444,10 @@ export default function EntidadesPage() {
               }}
             />
             <div className="min-w-0">
-              <h1 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+              <h1 className="font-display text-2xl font-black tracking-tight text-ink sm:text-3xl">
                 Fábrica autónoma de escenarios
               </h1>
-              <p className="mt-1 text-sm leading-relaxed text-muted">
+              <p className="mt-0.5 text-sm leading-relaxed text-muted">
                 Genera, ajusta y publica escenarios de micro-práctica para tu
                 entidad.
               </p>
@@ -454,13 +459,13 @@ export default function EntidadesPage() {
         <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
           {!draft ? (
             <EmptyState
-              icon={<ReaderIcon className="h-6 w-6" aria-hidden="true" />}
+              icon={<BookOpen className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />}
               title="Vista previa editable del escenario"
               description="Genera un borrador desde una URL oficial o texto de protocolo para ajustar el perfil del ciudadano y publicarlo en PostgreSQL."
-              className="min-h-[320px]"
+              className="min-h-[320px] shadow-card"
             />
           ) : (
-            <Card className="flex flex-col gap-5">
+            <Card className="flex flex-col gap-5 shadow-raised">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
                 <SectionHeader
                   eyebrow="Paso 2"

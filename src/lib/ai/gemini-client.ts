@@ -116,6 +116,15 @@ function extractText(data: GeminiGenerateContentResponse): string {
   );
 }
 
+export interface GeminiInlineData {
+  mimeType: string;
+  data: string;
+}
+
+type GeminiPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
 /**
  * Un intento completo contra Gemini. No lanza: traduce cualquier fallo a un
  * resultado, para que quien orquesta decida si reintenta o se detiene.
@@ -125,11 +134,23 @@ async function requestOnce(params: {
   apiKey: string;
   systemInstruction: string;
   userPrompt: string;
+  inlineData?: GeminiInlineData;
   temperature: number;
   isRetry: boolean;
 }): Promise<AttemptOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
+  const userParts: GeminiPart[] = [
+    {
+      text: params.isRetry
+        ? `${params.userPrompt}\n\nIMPORTANTE: Devuelve ÚNICAMENTE un objeto JSON válido que cumpla exactamente el esquema solicitado.`
+        : params.userPrompt,
+    },
+  ];
+  if (params.inlineData) {
+    userParts.push({ inlineData: params.inlineData });
+  }
 
   try {
     const response = await fetch(params.url, {
@@ -146,13 +167,7 @@ async function requestOnce(params: {
         contents: [
           {
             role: "user",
-            parts: [
-              {
-                text: params.isRetry
-                  ? `${params.userPrompt}\n\nIMPORTANTE: Devuelve ÚNICAMENTE un objeto JSON válido que cumpla exactamente el esquema solicitado.`
-                  : params.userPrompt,
-              },
-            ],
+            parts: userParts,
           },
         ],
         generationConfig: {
@@ -200,16 +215,10 @@ async function requestOnce(params: {
   }
 }
 
-/**
- * Cliente único para Google Gemini API (JSON estricto + Zod + máximo 1 reintento).
- * Retorna `null` si `GEMINI_API_KEY` no está configurada o si fallan ambos intentos,
- * permitiendo degradación limpia hacia mocks/fallbacks.
- * Solo se reintenta ante errores transitorios; un 4xx es permanente y devuelve `null`
- * de inmediato para no gastar el presupuesto de tiempo del request.
- */
-export async function callGeminiJson<T>(params: {
+async function executeGeminiJson<T>(params: {
   systemInstruction: string;
   userPrompt: string;
+  inlineData?: GeminiInlineData;
   schema: ZodSchema<T>;
   temperature?: number;
 }): Promise<T | null> {
@@ -239,6 +248,7 @@ export async function callGeminiJson<T>(params: {
       apiKey,
       systemInstruction: params.systemInstruction,
       userPrompt: params.userPrompt,
+      inlineData: params.inlineData,
       temperature: params.temperature ?? 0.3,
       isRetry: attempt > 0,
     });
@@ -266,4 +276,32 @@ export async function callGeminiJson<T>(params: {
   }
 
   return null;
+}
+
+/**
+ * Cliente único para Google Gemini API (JSON estricto + Zod + máximo 1 reintento).
+ * Retorna `null` si `GEMINI_API_KEY` no está configurada o si fallan ambos intentos,
+ * permitiendo degradación limpia hacia mocks/fallbacks.
+ */
+export async function callGeminiJson<T>(params: {
+  systemInstruction: string;
+  userPrompt: string;
+  schema: ZodSchema<T>;
+  temperature?: number;
+}): Promise<T | null> {
+  return executeGeminiJson(params);
+}
+
+/**
+ * Variante multimodal efímera (audio/imagen en memoria) sobre el mismo cliente,
+ * presupuesto de tokens y esquema Zod estricto.
+ */
+export async function callGeminiMultimodalJson<T>(params: {
+  systemInstruction: string;
+  userPrompt: string;
+  inlineData: GeminiInlineData;
+  schema: ZodSchema<T>;
+  temperature?: number;
+}): Promise<T | null> {
+  return executeGeminiJson(params);
 }

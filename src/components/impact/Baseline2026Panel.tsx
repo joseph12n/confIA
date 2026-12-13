@@ -1,4 +1,4 @@
-import { ClockIcon } from "@radix-ui/react-icons";
+import { Clock } from "lucide-react";
 import { Card, SectionHeader } from "@/components/ui";
 import { BASELINE_2026 } from "@/lib/baseline-2026";
 
@@ -17,7 +17,7 @@ export function Baseline2026Panel() {
           description="Cifras agregadas del seguimiento del programa, sin datos personales."
           actions={
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas-subtle text-interactive">
-              <ClockIcon className="h-4 w-4" aria-hidden="true" />
+              <Clock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </span>
           }
         />

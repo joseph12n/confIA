@@ -12,16 +12,25 @@ const PADDING_CLASSES: Record<Padding, string> = {
 
 /**
  * Superficie de la tarjeta. Va como prop y no por `className` para que el fondo
- * no compita con el de la base (dos utilidades `bg-*` en la misma clase se
- * resuelven por orden del CSS generado, no por el orden del atributo).
+ * no compita con el de la base.
  */
-export type CardSurface = "default" | "muted" | "interactive" | "warning";
+export type CardSurface =
+  | "default"
+  | "muted"
+  | "glass"
+  | "primary"
+  | "night"
+  | "interactive"
+  | "warning";
 
 const SURFACE_CLASSES: Record<CardSurface, string> = {
-  default: "border-line bg-surface",
+  default: "border-transparent bg-surface",
   muted: "border-line bg-surface-muted",
+  glass: "glass-surface",
+  primary: "border-primary bg-primary text-on-color",
+  night: "night-card border-transparent",
   interactive: "border-interactive bg-interactive text-on-color",
-  warning: "border-warning-border bg-warning-bg",
+  warning: "border-warning-border bg-warning-bg text-ink",
 };
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
@@ -76,7 +85,7 @@ export function CardHeader({
       )}
     >
       <div className="min-w-0">
-        <h3 className="font-display text-lg font-semibold">{title}</h3>
+        <h3 className="font-display text-lg font-bold">{title}</h3>
         {description ? (
           <p className="mt-1 text-sm leading-relaxed opacity-80">{description}</p>
         ) : null}
