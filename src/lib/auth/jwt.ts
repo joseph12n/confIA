@@ -40,7 +40,7 @@ function toClaims(payload: JWTPayload): SessionClaims | null {
   };
 }
 
-export async function signSessionToken(
+export function signSessionToken(
   claims: SessionClaims,
   secret: Uint8Array
 ): Promise<string> {

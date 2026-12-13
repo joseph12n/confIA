@@ -26,7 +26,7 @@ interface PreparedUser extends ProvisionInput {
 
 const DEFAULT_INPUT = "db/users.input.json";
 const DEFAULT_OUTPUT = "db/users.output.local.json";
-const ROLES: UserRole[] = ["server", "entity_lead", "admin"];
+const ROLES = new Set<UserRole>(["server", "entity_lead", "admin"]);
 
 function parseEntries(raw: string): ProvisionInput[] {
   const parsed: unknown = JSON.parse(raw);
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
       problems.push(`${label}: documento inválido (6 a 10 dígitos).`);
       continue;
     }
-    if (!ROLES.includes(entry.role)) {
+    if (!ROLES.has(entry.role)) {
       problems.push(`${label}: rol inválido (server, entity_lead o admin).`);
       continue;
     }

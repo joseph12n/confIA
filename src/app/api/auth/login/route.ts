@@ -1,15 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { LoginRequestSchema, SessionUserSchema } from "@/lib/auth/contracts";
 import { getAuthConfig } from "@/lib/auth/config";
-import { hashDocument, verifyPassword } from "@/lib/auth/password";
+import { hashDocument, hashPassword, verifyPassword } from "@/lib/auth/password";
 import { setSessionCookie, toSessionClaims } from "@/lib/auth/session";
 import { isDatabaseConfigured } from "@/lib/db";
 import { findUserByDocumentHash } from "@/lib/repository";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-const DUMMY_PASSWORD_HASH =
-  "scrypt:9d3f9f1d1c1b0a090807060504030201:9c1f7e5a4b3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5";
+const dummyPasswordHash = hashPassword(randomUUID());
 
 export async function POST(req: Request) {
   if (!getAuthConfig()) {
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
   );
 
   if (!user) {
-    await verifyPassword(parsed.data.password, DUMMY_PASSWORD_HASH);
+    await verifyPassword(parsed.data.password, await dummyPasswordHash);
     return NextResponse.json(
       { error: "Documento o contraseña incorrectos." },
       { status: 401, headers: NO_STORE }

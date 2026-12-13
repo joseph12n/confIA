@@ -323,22 +323,27 @@ export async function updateUserPassword(
 export async function insertProvisionedUsers(
   users: ProvisionedUserInput[]
 ): Promise<string[]> {
-  const inserted: string[] = [];
-
-  for (const user of users) {
-    const rows = await query<{ id: string }>(
-      `INSERT INTO users (document_hash, password_hash, display_alias, entity_id, role, must_change_password)
-       VALUES ($1, $2, $3, $4, $5, TRUE)
-       ON CONFLICT (document_hash) DO NOTHING
-       RETURNING id`,
-      [user.documentHash, user.passwordHash, user.displayAlias, user.entityId, user.role]
-    );
-    if (rows.length > 0) {
-      inserted.push(user.documentHash);
-    }
+  if (users.length === 0) {
+    return [];
   }
 
-  return inserted;
+  const rows = await query<{ document_hash: string }>(
+    `INSERT INTO users (document_hash, password_hash, display_alias, entity_id, role, must_change_password)
+     SELECT u.document_hash, u.password_hash, u.display_alias, u.entity_id, u.role, TRUE
+       FROM unnest($1::text[], $2::text[], $3::text[], $4::uuid[], $5::text[])
+         AS u(document_hash, password_hash, display_alias, entity_id, role)
+     ON CONFLICT (document_hash) DO NOTHING
+     RETURNING document_hash`,
+    [
+      users.map((user) => user.documentHash),
+      users.map((user) => user.passwordHash),
+      users.map((user) => user.displayAlias),
+      users.map((user) => user.entityId),
+      users.map((user) => user.role),
+    ]
+  );
+
+  return rows.map((row) => row.document_hash);
 }
 
 export interface UserProgressRecord {
