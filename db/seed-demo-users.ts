@@ -22,7 +22,7 @@ import {
 import { getPool } from "../src/lib/db";
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NEXT_PUBLIC_APP_ENV === "production") {
     throw new Error("Las cuentas demo no se siembran en producción.");
   }
 
@@ -53,38 +53,44 @@ async function main(): Promise<void> {
   );
   const entityBySlug = new Map(entityRows.map((row) => [row.slug, row.id]));
 
-  for (const user of DEMO_ACCOUNTS) {
-    let entityId: string | null = null;
-    if (user.entitySlug) {
-      entityId = entityBySlug.get(user.entitySlug) ?? null;
-      if (!entityId) {
-        throw new Error(
-          `La entidad "${user.entitySlug}" no existe. Ejecuta antes pnpm db:seed.`
-        );
+  const prepared = await Promise.all(
+    DEMO_ACCOUNTS.map(async (user) => {
+      let entityId: string | null = null;
+      if (user.entitySlug) {
+        entityId = entityBySlug.get(user.entitySlug) ?? null;
+        if (!entityId) {
+          throw new Error(
+            `La entidad "${user.entitySlug}" no existe. Ejecuta antes pnpm db:seed.`
+          );
+        }
       }
-    }
+      const passwordHash = await hashPassword(password);
+      return { user, entityId, passwordHash };
+    })
+  );
 
-    const passwordHash = await hashPassword(password);
-
-    await pool.query(
-      `INSERT INTO users (document_hash, password_hash, display_alias, entity_id, role, must_change_password)
-       VALUES ($1, $2, $3, $4, $5, FALSE)
-       ON CONFLICT (document_hash) DO UPDATE
-         SET password_hash = EXCLUDED.password_hash,
-             display_alias = EXCLUDED.display_alias,
-             entity_id = EXCLUDED.entity_id,
-             role = EXCLUDED.role,
-             must_change_password = FALSE,
-             updated_at = NOW()`,
-      [
-        hashDocument(user.document, config.pepper),
-        passwordHash,
-        user.displayAlias,
-        entityId,
-        user.role,
-      ]
-    );
-  }
+  await Promise.all(
+    prepared.map(({ user, entityId, passwordHash }) =>
+      pool.query(
+        `INSERT INTO users (document_hash, password_hash, display_alias, entity_id, role, must_change_password)
+         VALUES ($1, $2, $3, $4, $5, FALSE)
+         ON CONFLICT (document_hash) DO UPDATE
+           SET password_hash = EXCLUDED.password_hash,
+               display_alias = EXCLUDED.display_alias,
+               entity_id = EXCLUDED.entity_id,
+               role = EXCLUDED.role,
+               must_change_password = FALSE,
+               updated_at = NOW()`,
+        [
+          hashDocument(user.document, config.pepper),
+          passwordHash,
+          user.displayAlias,
+          entityId,
+          user.role,
+        ]
+      )
+    )
+  );
 
   console.log("Cuentas de demostración listas (rol · documento · alias):");
   for (const user of DEMO_ACCOUNTS) {
@@ -95,7 +101,7 @@ async function main(): Promise<void> {
   await pool.end();
 }
 
-main().catch(async (error: unknown) => {
+main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 });
