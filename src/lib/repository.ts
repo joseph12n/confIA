@@ -8,6 +8,8 @@ import {
   type LeaderboardSessionRow,
 } from "@/lib/leaderboard";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
+import { ALERT_THRESHOLD } from "@/lib/scoring";
+import { ACTIVITY_DAYS, type UsageInput } from "@/lib/uso";
 import {
   CERTIFICATION_SESSIONS,
   MIN_PEOPLE_PER_ENTITY,
@@ -830,4 +832,124 @@ export async function loadLeaderboardFromDatabase(params: {
     computeStreakDays: (days) => computeStreakDays(days, now),
     now,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Uso de ConfIA (prácticas reales): agregados para /impacto
+// ---------------------------------------------------------------------------
+
+/**
+ * Prácticas reales: sin semilla, sin cohorte sintética y sin cuentas demo
+ * (`$1` = hashes de documento de las cuentas demo). Mismo criterio que
+ * `loadDashboardInputFromDatabase({ realOnly: true })`.
+ */
+const REAL_PRACTICES_CTE = `
+  WITH real AS (
+    SELECT p.*,
+           COALESCE(p.user_id::text, p.participant_key, p.id::text) AS server_key,
+           (p.created_at AT TIME ZONE '${PROGRAM_TIME_ZONE}')::date AS local_day,
+           (p.score_empathy + p.score_clarity + p.score_deescalation + p.score_resolution) / 4.0 AS overall
+      FROM practice_sessions p
+     WHERE p.id::text NOT LIKE '33333333-3333-4333-8333-%'
+       AND COALESCE(p.participant_key, '') NOT LIKE 'seed:%'
+       AND COALESCE(p.participant_key, '') NOT LIKE 'cohort:%'
+       AND (p.user_id IS NULL OR p.user_id NOT IN (
+             SELECT id FROM users WHERE document_hash = ANY($1::text[])))
+  )`;
+
+export async function loadUsageInputFromDatabase(
+  demoDocumentHashes: readonly string[],
+  today: string
+): Promise<UsageInput> {
+  const hashes = [...demoDocumentHashes];
+
+  const [totalsRows, dayRows, entityRows, scenarioRows] = await Promise.all([
+    query<{
+      practices: number;
+      servers: number;
+      active7d: number;
+      returning: number;
+      habitual: number;
+      first_at: Date | null;
+      last_at: Date | null;
+      avg_empathy: string | null;
+      avg_clarity: string | null;
+      avg_deescalation: string | null;
+      avg_resolution: string | null;
+      alerts: number;
+    }>(
+      `${REAL_PRACTICES_CTE}, per_server AS (
+         SELECT server_key, COUNT(*)::int AS n FROM real GROUP BY server_key
+       )
+       SELECT (SELECT COUNT(*)::int FROM real) AS practices,
+              (SELECT COUNT(*)::int FROM per_server) AS servers,
+              (SELECT COUNT(DISTINCT server_key)::int FROM real
+                WHERE local_day > $2::date - 7) AS active7d,
+              (SELECT COUNT(*)::int FROM per_server WHERE n >= 2) AS returning,
+              (SELECT COUNT(*)::int FROM per_server WHERE n >= 3) AS habitual,
+              (SELECT MIN(created_at) FROM real) AS first_at,
+              (SELECT MAX(created_at) FROM real) AS last_at,
+              (SELECT AVG(score_empathy) FROM real) AS avg_empathy,
+              (SELECT AVG(score_clarity) FROM real) AS avg_clarity,
+              (SELECT AVG(score_deescalation) FROM real) AS avg_deescalation,
+              (SELECT AVG(score_resolution) FROM real) AS avg_resolution,
+              (SELECT COUNT(*)::int FROM real
+                WHERE flag_defensive_prob >= ${ALERT_THRESHOLD}
+                   OR flag_no_route_prob >= ${ALERT_THRESHOLD}) AS alerts`,
+      [hashes, today]
+    ),
+    query<{ day: string; practices: number; servers: number }>(
+      `${REAL_PRACTICES_CTE}
+       SELECT to_char(local_day, 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS practices,
+              COUNT(DISTINCT server_key)::int AS servers
+         FROM real
+        WHERE local_day > $2::date - ${ACTIVITY_DAYS}
+        GROUP BY local_day`,
+      [hashes, today]
+    ),
+    query<{ entity: string; practices: number; servers: number; avg_score: string | null }>(
+      `${REAL_PRACTICES_CTE}
+       SELECT e.name AS entity,
+              COUNT(*)::int AS practices,
+              COUNT(DISTINCT real.server_key)::int AS servers,
+              AVG(real.overall) AS avg_score
+         FROM real JOIN entities e ON e.id = real.entity_id
+        GROUP BY e.name`,
+      [hashes]
+    ),
+    query<{ title: string; practices: number; servers: number; avg_score: string | null }>(
+      `${REAL_PRACTICES_CTE}
+       SELECT s.title,
+              COUNT(*)::int AS practices,
+              COUNT(DISTINCT real.server_key)::int AS servers,
+              AVG(real.overall) AS avg_score
+         FROM real JOIN scenarios s ON s.id = real.scenario_id
+        GROUP BY s.id, s.title`,
+      [hashes]
+    ),
+  ]);
+
+  const t = totalsRows[0];
+  const num = (value: string | null | undefined) => (value == null ? null : Number(value));
+
+  return {
+    totals: {
+      practices: t?.practices ?? 0,
+      servers: t?.servers ?? 0,
+      active7d: t?.active7d ?? 0,
+      returning: t?.returning ?? 0,
+      habitual: t?.habitual ?? 0,
+      firstAt: t?.first_at ? toIso(t.first_at) : null,
+      lastAt: t?.last_at ? toIso(t.last_at) : null,
+      avgEmpathy: num(t?.avg_empathy),
+      avgClarity: num(t?.avg_clarity),
+      avgDeescalation: num(t?.avg_deescalation),
+      avgResolution: num(t?.avg_resolution),
+      alerts: t?.alerts ?? 0,
+    },
+    days: dayRows,
+    entities: entityRows.map((r) => ({ ...r, avgScore: num(r.avg_score) })),
+    scenarios: scenarioRows.map((r) => ({ ...r, avgScore: num(r.avg_score) })),
+  };
 }

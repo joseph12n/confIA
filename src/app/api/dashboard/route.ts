@@ -1,7 +1,4 @@
 import { NextResponse } from "next/server";
-import { getAuthConfig } from "@/lib/auth/config";
-import { DEMO_ACCOUNTS } from "@/lib/auth/demo-accounts";
-import { hashDocument } from "@/lib/auth/password";
 import { guardApi } from "@/lib/auth/require";
 import {
   WEEK_LABELS,
@@ -10,6 +7,7 @@ import {
   type DashboardQueryFilters,
 } from "@/lib/dashboard";
 import { isDatabaseConfigured } from "@/lib/db";
+import { demoDocumentHashes } from "@/lib/demo-exclusion";
 import { getMockDashboardResponse } from "@/lib/mocks";
 import { loadDashboardInputFromDatabase } from "@/lib/repository";
 import {
@@ -24,12 +22,6 @@ export const dynamic = "force-dynamic";
 function isRealScope(req?: Request): boolean {
   if (!req) return false;
   return new URL(req.url).searchParams.get("scope") === "real";
-}
-
-function demoDocumentHashes(): string[] {
-  const config = getAuthConfig();
-  if (!config) return [];
-  return DEMO_ACCOUNTS.map((account) => hashDocument(account.document, config.pepper));
 }
 
 function parseFilters(req?: Request): DashboardQueryFilters {
