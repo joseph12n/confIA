@@ -1,6 +1,6 @@
 # Prompt Maestro para Figma — ConfIA (GovTech Hackathon 2026)
 
-> **Para qué sirve:** Copia y pega el **Prompt Maestro** de abajo directamente en **Figma AI / Figma Make** (o en tu asistente de diseño) para generar las **4 pantallas/estados** (sin pantalla de acceso: el acceso es anónimo y el rol se elige en el header) de **ConfIA** con estética cívica sobria (**GOV.UK + Linear**) y alineación exacta con los contratos de la API (`src/lib/schemas.ts`).
+> **Para qué sirve:** Copia y pega el **Prompt Maestro** de abajo directamente en **Figma AI / Figma Make** (o en tu asistente de diseño) para generar las vistas de **ConfIA** con la **Marca Ciudad Bogotá** (Manual de Marca, noviembre 2025), la distribución de referencia **Invo** para el tablero y una cabina de micro-práctica con mecánicas tipo **Duolingo**. La implementación en código vive en `src/app/**`, `src/components/ui/*` y `src/components/motion/*`; los tokens exactos están en `src/app/globals.css`.
 
 ---
 
@@ -8,85 +8,81 @@
 
 | Token | Valor exacto | Uso |
 | :--- | :--- | :--- |
-| **Fondo general** | `#F8FAFC` | Canvas principal de la aplicación |
-| **Superficie / Cards** | `#FFFFFF` con borde `1px solid #E2E8F0` | Paneles, tablas, formularios (prohibido anidar cards dentro de cards) |
-| **Texto primario / secundario** | `#0F172A` / `#475569` | Títulos, párrafos, etiquetas |
-| **Acento primario** | `#1E3A8A` (hover `#1E40AF`) | Botón primario, rol activo, eje *Empatía* |
-| **Detalle cívico / énfasis** | `#D97706` | Botón destacado *Finalizar y Evaluar* (turno 3–4), tarjeta Micro-hábito |
-| **Semántica Positivo (`>= 7.5`)** | `#059669` texto / `#ECFDF5` fondo | Puntaje sólido, sin alerta, botón *Publicar escenario* |
-| **Semántica Intermedio (`5.0–7.4`)** | `#D97706` texto / `#FFFBEB` fondo | En desarrollo, tensión media, brecha prioritaria |
-| **Semántica Crítico (`< 5.0` o alerta `>= 0.6`)** | `#DC2626` texto / `#FEF2F2` fondo | Brecha crítica, alerta activa, micrófono grabando |
-| **Tipografía** | `Plus Jakarta Sans` + `tabular-nums` | Obligatorio `tabular-nums` en puntajes, KPIs y contadores |
+| **Fondo general** | `#F4F4F4` | Canvas de la aplicación |
+| **Superficie / Cards** | `#FFFFFF`, borde `1px solid #E4E6EA`, radio `14px`, sombra suave `0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06)` | Tarjetas, paneles, tablas |
+| **Texto primario / secundario** | `#000000` / `#595A5C` | Títulos, párrafos, etiquetas |
+| **Marca y CTA principal** | `#E3272A` (hover `#C90B00`) | Botón primario, acentos de marca |
+| **Interacción y datos** | `#225495` (hover `#1A4070`) | Foco, enlaces, navegación activa, eje de gráficas |
+| **Destaque** | `#F9D248` | Botón *Finalizar y Evaluar* listo, micro-hábito, marca del header |
+| **Semántica Positivo (`>= 7.5`)** | `#1F7A4D` texto / `#E6F4EC` fondo | Puntaje sólido, sin alerta, *Publicar escenario* |
+| **Semántica Intermedio (`5.0–7.4`)** | `#8A5A00` texto / `#FDF3D3` fondo | En desarrollo, tensión media, brecha prioritaria |
+| **Semántica Crítico (`< 5.0` o alerta `>= 0.6`)** | `#C90B00` texto / `#FBE9E9` fondo | Brecha crítica, alerta activa, micrófono grabando |
+| **Radios** | `6px` controles · `10px` · `14px` tarjetas · `20px` paneles grandes · `full` pills | Nunca radios mayores a 20px en superficies |
+| **Sombras** | `shadow-card`, `shadow-raised`, `shadow-pop` | Suaves y difusas; prohibidas sombras duras o negras |
+| **Movimiento** | `cubic-bezier(0.2, 0, 0, 1)` · 120/240/420 ms | Entradas fade + 12–16 px, stagger 40–60 ms, respeta `prefers-reduced-motion` |
+| **Tipografía** | `Open Sans` (texto y datos) + `Jost` (titulares) | `tabular-nums` + lining obligatorio en puntajes, KPIs y contadores |
+| **Iconografía** | `@radix-ui/react-icons` 15×15 | `currentColor`; prohibidos emojis como iconos |
 
 ---
 
 ## Prompt Maestro para Copiar y Pegar en Figma
 
 ```text
-Diseña la interfaz web completa (desktop 1440px + responsive móvil 390px) de "ConfIA — Gimnasio Diario de Cuidadores de la Confianza" para la Secretaría General de la Alcaldía Mayor de Bogotá (GovTech Hackathon 2026).
+Diseña la interfaz web completa (desktop 1440px + tablet 768px + móvil 390px) de "ConfIA — Gimnasio Diario de Cuidadores de la Confianza" para la Secretaría General de la Alcaldía Mayor de Bogotá (GovTech Hackathon 2026).
 
 ESTÉTICA Y REGLAS ESTRICTAS:
-- Estilo cívico institucional sobrio inspirado en GOV.UK + Linear: máxima claridad editorial, cero gradientes neón, cero sombras pesadas y CERO cards anidadas dentro de otras cards.
-- Tipografía: Plus Jakarta Sans, usando tabular-nums obligatorio en todos los puntajes, contadores de turnos, KPIs y tablas.
-- Paleta exacta: fondo #F8FAFC, superficies #FFFFFF con borde 1px #E2E8F0, texto #0F172A y #475569, acento primario #1E3A8A, énfasis cívico #D97706, estados semánticos #059669/#ECFDF5 (sólido >= 7.5), #D97706/#FFFBEB (intermedio 5.0-7.4) y #DC2626/#FEF2F2 (crítico < 5.0 o alerta >= 0.6).
-- Privacidad por diseño (Ley 1581 de 2012): **no se piden datos personales**. No hay login ni documento; el navegador recibe una cookie anónima (`confia_pid`, UUID opaco) que solo agrupa prácticas para medir hábito. No diseñar campos de documento, correo, teléfono ni contraseña.
+- Identidad oficial de la Marca Ciudad Bogotá (Manual de Marca, noviembre 2025): rojo #E3272A como color de marca y acción, azul #225495 para interacción, navegación activa y datos, amarillo #F9D248 para destaque y negro #000000 para texto. Neutros: fondo #F4F4F4, superficie #FFFFFF, borde #E4E6EA, texto secundario #595A5C.
+- Forma tipo Invo: tarjetas redondeadas (14px) con sombra suave y borde casi imperceptible; pills redondeados para estados; botones con radio 6px. Cero gradientes neón, cero sombras duras.
+- Tipografía: Open Sans para texto, datos y controles; Jost (geométrica tipo Futura) para titulares y cifras grandes. tabular-nums en todos los puntajes, contadores de turnos, KPIs y tablas. Negrita solo para énfasis; mayúsculas solo en eyebrows pequeños.
+- Iconos: Radix Icons 15×15 en currentColor. Cero emojis.
+- Movimiento sobrio: curva cubic-bezier(0.2, 0, 0, 1), duraciones 120/240/420 ms, entradas fade + 12–16 px, cascadas de 40–60 ms. Todo debe verse bien con prefers-reduced-motion (el orbe pasa a una versión estática).
+- Privacidad por diseño (Ley 1581 de 2012): el acceso por defecto es anónimo (cookie opaca participant_key). El login por documento (#52/#54) es un respaldo para la demo: el documento solo se almacena como hash HMAC-SHA256 y nunca aparece en tableros ni exportaciones.
 
-ESTRUCTURA GLOBAL DE LAS VISTAS (Frames 1–4):
-- Header blanco con borde inferior #E2E8F0:
-  - Izquierda: ícono institucional de escudo en #1E3A8A, título "ConfIA", pill "Cuidadores de la Confianza" y subtítulo "Secretaría General · Alcaldía Mayor de Bogotá".
-  - Derecha (sin selector libre de rol): badge/pill con el rol y la entidad elegidos (ej. "Servidor Público · Red CADE", "Líder de Entidad · Hábitat" o "Alcaldía de Bogotá"). Sin nombre de usuario ni "Cerrar sesión": no hay cuenta.
-- Footer discreto recordando Manual de Servicio v3 (Directiva 010 de 2025) y "Privacidad por diseño (Ley 1581 de 2012): sin datos personales; tablero 100 % agregado".
+ESTRUCTURA GLOBAL:
+- Header superior fijo, fondo blanco, borde inferior #E4E6EA, 64px de alto:
+  - Izquierda: escudo de marca sobre placa amarilla #F9D248 (radio 10px) + wordmark "ConfIA" en Jost + subtítulo "Cuidadores de la Confianza · Alcaldía de Bogotá".
+  - Derecha: navegación por rol con píldora activa azul #225495 con texto blanco: "Servidor Público", "Líder de Entidad", "Alcaldía de Bogotá". En móvil, carrusel horizontal sin barra visible.
+- Footer discreto sobre blanco: Manual de Servicio v3 (Directiva 010 de 2025) y "Privacidad por diseño (Ley 1581 de 2012)".
+- El main es full-bleed: cada vista define su propio ancho.
 
-DISEÑA 4 PANTALLAS / ESTADOS EN FRAMES SEPARADOS:
+DISEÑA 5 PANTALLAS / ESTADOS EN FRAMES SEPARADOS:
 
-*(No hay pantalla de acceso: fuera del MVP por vigencia #34. El acceso es anónimo con `participant_key` y el rol se elige en el header de la aplicación.)*
-
-1) FRAME 1 — "/" (Rol: Servidor Público · Cabina de Micro-Práctica):
-Layout de 12 columnas (4 izquierda / 8 derecha):
-- Columna izquierda (2 bloques limpios con borde 1px #E2E8F0):
-  a) Configuración: título "Cabina de Micro-Práctica (2 min)", select "Entidad distrital" (ej. Red CADE (SuperCADE), Alcaldías Locales, Secretaría Distrital del Hábitat), select "Escenario de ventanilla" (ej. "Persona mayor con devolución de documentos en SuperCADE"), input "Alias de práctica (sin cédula ni correo)" prellenado con un alias de práctica (ej. "Camila Rojas — Red CADE").
+1) FRAME 1 — "/" (Rol: Servidor Público · Cabina de Micro-Práctica) — PANTALLA DIVIDIDA:
+- Ocupa el alto completo de la ventana (menos header). Dos columnas: izquierda 400px (configuración + contexto del caso) y derecha flexible (cabina conversacional).
+- Columna izquierda, ocultable con un botón de colapso (icono de panel) en el borde; al ocultarse, la columna se desliza con una animación suave de 240 ms y la cabina ocupa todo el ancho. En móvil, la columna es un drawer a pantalla completa.
+  a) Configuración: select "Entidad distrital", select "Escenario de ventanilla", input "Alias de práctica (sin cédula ni correo)" con labels visibles y ayudas breves.
   b) Contexto del Caso: resumen del trámite, perfil del ciudadano ("Don Álvaro Restrepo, 72 años, pensionado...") y lista numerada 1-2-3 con "Puntos clave del protocolo".
-- Columna derecha (Cabina conversacional):
-  - Barra superior: badge "Turnos servidor: 2 / 4" (tabular-nums), badge de tensión ("Tensión: Alta / Media / Calma"), botón toggle "Voz activa / Silencio" y botón "Finalizar y Evaluar" (resaltado en #D97706 a partir del turno 3).
-  - Área de chat: mensaje 0 siempre del ciudadano ("Buenos días, sumercé. Ya es la segunda vez que me devuelven estos papeles..."), alternando burbujas del servidor (fondo #1E3A8A, texto blanco, alineadas a la derecha) y del ciudadano (fondo #F8FAFC con borde #E2E8F0, alineadas a la izquierda). Máximo 3-4 turnos.
-  - Barra inferior de entrada: botón manual push-to-talk "Hablar / Detener" (con punto rojo pulsante cuando escucha en es-CO), input editable con el texto dictado o escrito, y botón primario "Enviar" (#1E3A8A).
+- Columna derecha (cabina interactiva):
+  - Barra superior: barra de progreso por turnos tipo lección (4 segmentos) con contador "Turnos 2 / 4", badge de tensión ("Calma" verde / "Media" ámbar / "Alta" roja con punto pulsante), toggle "Voz activa / Silencio" y botón "Finalizar y Evaluar" (rojo; pasa a amarillo #F9D248 con texto negro a partir del turno 3).
+  - Orbe de partículas en el centro superior de la cabina: representa el estado del agente (calma = azul tenue y respiración lenta; escuchando = anillo rojo pulsante; pensando = partículas orbitando en amarillo; hablando = onda amplia en azul). Con prefers-reduced-motion, el orbe es un círculo estático con el color del estado.
+  - Área de chat: mensaje 0 del ciudadano ("Buenos días, sumercé. Ya es la segunda vez que me devuelven estos papeles..."), burbujas del servidor en azul #225495 con texto blanco a la derecha y del ciudadano en blanco con borde #E4E6EA a la izquierda (radio 10px). Máximo 4 turnos.
+  - Barra inferior: botón push-to-talk "Hablar / Detener" (rojo con punto pulsante cuando escucha en es-CO), input editable y botón primario "Enviar".
+  - Estados: carga con skeletons, error en banner rojo claro, estado vacío cuando no hay escenario.
 
 2) FRAME 2 — "/" Estado Post-Evaluación (Reporte del Evaluador de Confianza):
-Sustituye la cabina tras pulsar "Finalizar y Evaluar":
-- Cabecera del reporte: badge "Evaluador: Gemini (Calibrado)", contexto "Red CADE (SuperCADE) · Camila Rojas — Red CADE", título "Resultado de Micro-Práctica", resumen de 1-2 frases, caja "Puntaje Global: 8.4 / 10" con pill verde "Sólido" y botón "Nueva práctica".
-- Grid de 4 tarjetas (1 fila en desktop): los 4 Ejes del Modelo de Servicio (FT-177 · Manual v3):
-  1. "EJE CONTENER · Empatía" (8.5)
-  2. "EJE HACER · Claridad" (8.2)
-  3. "EJE REACCIONAR · Desescalamiento" (8.4)
-  4. "EJE SOLUCIONAR · Resolución P2.9" (8.5)
-  Cada tarjeta muestra eje, puntaje tabular-nums, barra de progreso semántica y descripción breve.
-- Fila de 2 alertas binarias (umbral >= 0.6):
-  1. "Alerta tono defensivo (p = 0.12)" en verde #ECFDF5 cuando está inactiva o rojo #FEF2F2 si se activa.
-  2. "Alerta confirmación P2.9 / ruta clara (p = 0.14)".
-- Tabla "Lo que dijiste vs. Cómo decirlo mejor": 3 columnas ("Lo que dijiste", "Cómo decirlo mejor", "Por qué funciona") con citas reales de la sesión.
-- Banner inferior en #FFFBEB con borde #FDE68A: "Micro-hábito para tu próxima atención" con 1 recomendación práctica de <= 18 palabras.
+- Cabecera en dos columnas: izquierda con badges "Evaluador: Gemini (Calibrado)" y contexto, título "Resultado de la micro-práctica" y resumen; derecha con "Puntaje global" grande en tabular-nums (count-up), pill semántica ("Sólido" verde) y botón "Nueva práctica".
+- Tira de 4 tarjetas (1 fila en desktop) con los 4 Ejes del Modelo de Servicio (FT-177 · Manual v3): "EJE CONTENER · Empatía" (8.5), "EJE HACER · Claridad" (8.2), "EJE REACCIONAR · Desescalamiento" (8.4), "EJE SOLUCIONAR · Resolución P2.9" (8.5). Cada una con puntaje tabular-nums y barra de progreso semántica animada.
+- Fila de 2 alertas binarias (umbral >= 0.6): "Alerta tono defensivo (p = 0.12)" y "Alerta confirmación P2.9 / ruta clara (p = 0.14)"; verde #E6F4EC si inactivas, rojo #FBE9E9 si activas.
+- Tabla "Lo que dijiste vs. Cómo decirlo mejor": 3 columnas ("Lo que dijiste", "Cómo decirlo mejor", "Por qué funciona").
+- Banner de micro-hábito (fondo amarillo #F9D248 al 20 %, borde #F9D248): "Micro-hábito para tu próxima atención" con 1 recomendación de <= 18 palabras.
+- Cuando el coach cualitativo degradó (feedback.degraded), aviso claro sin ocultar los 4 puntajes.
 
-3) FRAME 3 — "/entidades" (Rol: Líder de Entidad · Fábrica Autónoma de Escenarios):
-- Banner superior con título "Fábrica Autónoma de Escenarios por Entidad", subtítulo explicando generación en 30 s desde URL oficial (Firecrawl, máx. 7.000 caracteres) o texto de protocolo, y pill "Rol: Líder de Entidad".
-- Layout 5 / 7 columnas:
-  - Izquierda (Formulario generador): select "Entidad responsable", selector binario "URL oficial (Firecrawl)" vs "Texto de protocolo", input URL (ej. https://www.habitatbogota.gov.co/) o textarea de protocolo, y botón primario ancho completo "Generar borrador de escenario".
-  - Derecha (Vista previa editable): badge "Origen: firecrawl / text", campos editables para "Título del escenario", "Contexto del trámite", "Perfil del ciudadano simulado", "Frase inicial hablada (Mensaje 0)", 3 inputs editables para "3 Puntos clave del protocolo", y botón verde (#059669) "Publicar escenario". Incluir también diseño de estado vacío antes de generar.
+3) FRAME 3 — "/entidades" (Rol: Líder de Entidad · Fábrica Autónoma de Escenarios) — PANTALLA DIVIDIDA:
+- Misma mecánica de columnas que la cabina: izquierda 400px ocultable con animación suave, derecha flexible.
+- Izquierda "Paso 1 · Origen del protocolo": select de entidad, control segmentado "URL oficial" vs "Texto", input URL o textarea de protocolo y botón primario ancho completo "Generar borrador de escenario".
+- Derecha "Paso 2 · Ajusta y publica": estado vacío con icono y explicación; al generar, badge "Origen: firecrawl / text", campos editables "Título del escenario", "Contexto del trámite", "Perfil del ciudadano simulado", "Frase inicial hablada (Mensaje 0)", 3 inputs numerados de "Puntos clave del protocolo" y botón verde "Publicar escenario".
 
-4) FRAME 4 — "/impacto" (Rol: Alcaldía de Bogotá · Tablero de Evolución en Vivo):
-- Cabecera: título "Tablero de Evolución — Cuidadores de la Confianza", subtítulo sobre medición objetiva superando encuestas saturadas (97,7 %), y botón "Actualizar sin caché".
-- Banner destacado superior con borde azul #1E3A8A: "Última práctica registrada" mostrando alias del servidor, entidad, escenario, puntaje "/ 10" y motor ("Gemini").
-- Grid de 4 tarjetas KPI (tabular-nums):
-  1. "Sesiones evaluadas": 29 ("4 semanas (Semana 4 activa)")
-  2. "Promedio distrital": 7.1 / 10 ("Calibrado en 4 ejes FT-177")
-  3. "Entidades priorizadas": 3 ("Red CADE · Alcaldías · Hábitat")
-  4. "Tasa de alertas (>= 0.6)": 21% ("Tono defensivo o sin ruta P2.9")
-- Layout 8 / 4 columnas:
-  - Izquierda: gráfica de líneas de 4 semanas ("Semana 1", "Semana 2", "Semana 3", "Semana 4" liviana) con 4 series (Empatía #1E3A8A, Claridad #059669, Tensión #D97706, Resolución P2.9 #0F172A) en escala 1 a 10.
-  - Derecha: tarjeta ámbar (#FFFBEB) "Brecha prioritaria detectada" destacando la entidad y competencia con menor promedio (ej. Secretaría Distrital del Hábitat · Eje Solucionar: Resolución P2.9) y nota de cumplimiento Ley 1581 de 2012.
-- Parte inferior: tabla "Comparativa entre entidades priorizadas (FT-177)" con columnas Entidad, Sesiones, Empatía, Claridad, Tensión, Resolución P2.9, Promedio y Alertas para:
-  1. Red CADE (SuperCADE)
-  2. Alcaldías Locales
-  3. Secretaría Distrital del Hábitat
+4) FRAME 4 — "/impacto" (Rol: Alcaldía de Bogotá · Tablero en vivo) — PANTALLA COMPLETA, DISTRIBUCIÓN INVO:
+- Sidebar izquierdo de secciones (Resumen, Entidades, Brechas, Línea base 2026, Privacidad) con la sección activa en píldora azul.
+- Barra superior del tablero: título "Impacto y brechas de confianza", badge "En vivo", botón "Actualizar datos" y hora de actualización en tabular-nums.
+- Tira de KPIs: una sola tarjeta blanca con 4 celdas separadas por divisores verticales (icono en círculo de color + label, cifra grande en Jost tabular-nums y pill de variación): "Sesiones evaluadas", "Promedio de entidades piloto", "Entidades piloto", "Tasa de alertas (>= 0.6)". Debajo, 2 celdas de hábito (participantes y retorno) que se ocultan cuando hay menos de 5 participantes, con la nota "Oculto por privacidad".
+- Fila principal 8 / 4: izquierda, tarjeta con la gráfica de líneas de 4 semanas ("Semana 1" a "Semana 4") y 4 series (Empatía #225495, Claridad #1F7A4D, Tensión #8A5A00, Resolución P2.9 #000000) en escala 1 a 10; derecha, tarjeta de acento en azul #225495 con la "Brecha prioritaria detectada" (entidad, eje, promedio y recomendación) y nota de Ley 1581.
+- Fila inferior: tarjeta "Última práctica registrada" con barra roja a la izquierda (alias, entidad, escenario, puntaje / 10 y motor) y tabla "Comparativa entre entidades priorizadas (FT-177)" con pills de estado en la columna de alertas.
+
+5) FRAME 5 — "/login" (Respaldo #52/#54):
+- Pantalla dividida: izquierda panel de marca en azul #225495 con el escudo, el propósito y la nota de privacidad; derecha formulario centrado con "Documento" (6–10 dígitos) y "Contraseña", mensajes de error claros, botón primario "Iniciar sesión" y enlace para volver a la práctica anónima.
+- Si mustChangePassword es true: banner ámbar no bloqueante recommending cambiar la contraseña, con modal de cambio.
+- Panel de progreso personal en "/": tarjeta compacta con prácticas realizadas, promedio propio, racha y Puntos de Confianza (sin rankings de otros servidores).
 ```
 
 ---
@@ -103,3 +99,8 @@ Cuando pases el diseño de Figma a código React/Tailwind en Next.js, conecta ú
 | Generar borrador desde URL (Firecrawl) o texto | `/api/scenarios/generate` | `POST` | Permitir editar todo antes de publicar; ofrecer modo texto si falla URL |
 | Publicar nuevo escenario en PostgreSQL | `/api/scenarios` | `POST` | Confirmar creación (`201`) y reflejarlo en `/` |
 | Cargar métricas, banner y gráfica en `/impacto` | `/api/dashboard` | `GET` | Usar `cache: "no-store"` y botón manual de recarga |
+| Iniciar sesión con documento y contraseña | `/api/auth/login` | `POST` | El documento solo viaja al backend; nunca se muestra en la UI |
+| Consultar sesión actual | `/api/auth/me` | `GET` | `cache: "no-store"`; sin sesión, la práctica anónima sigue operativa |
+| Cambiar contraseña autogenerada | `/api/auth/change-password` | `POST` | Al completarse, limpiar el banner de contraseña temporal |
+| Cerrar sesión | `/api/auth/logout` | `POST` | Cancelar TTS antes de redirigir |
+| Progreso y puntos personales | `/api/me/progress` | `GET` | Solo datos propios; sin rankings ni puntajes de otros servidores |

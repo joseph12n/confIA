@@ -2,32 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building2, MessageSquareText, ShieldCheck } from "lucide-react";
+import { motion } from "motion/react";
+import { BarChartIcon, ChatBubbleIcon, Component1Icon } from "@radix-ui/react-icons";
+import { BrandMark } from "@/components/BrandMark";
+import { cn } from "@/lib/cn";
 
 const ROLE_LINKS = [
   {
     href: "/",
     role: "Servidor Público",
+    short: "Servidor",
     hint: "Cabina 2 min",
-    icon: MessageSquareText,
+    icon: ChatBubbleIcon,
   },
   {
     href: "/entidades",
     role: "Líder de Entidad",
+    short: "Entidad",
     hint: "Fábrica de escenarios",
-    icon: Building2,
+    icon: Component1Icon,
   },
   {
     href: "/impacto",
     role: "Alcaldía de Bogotá",
+    short: "Alcaldía",
     hint: "Impacto y brechas",
-    icon: BarChart3,
+    icon: BarChartIcon,
   },
 ] as const;
 
 export function RoleHeader() {
   const pathname = usePathname();
 
+  /** Invariante anti-eco: al cambiar de vista se cancela cualquier locución en curso. */
   function cancelSpeechOnRouteChange() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -35,32 +42,31 @@ export function RoleHeader() {
   }
 
   return (
-    <header className="border-b border-[#E2E8F0] bg-white">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#1E3A8A] text-white">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-bold tracking-tight text-[#0F172A]">
-                ConfIA
-              </span>
-              <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
-                Cuidadores de la Confianza
-              </span>
-            </div>
-            <p className="text-xs text-[#475569]">
-              Secretaría General · Alcaldía Mayor de Bogotá
-            </p>
-          </div>
-        </div>
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-sm">
+      <div className="flex w-full items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          onClick={cancelSpeechOnRouteChange}
+          className="flex min-w-0 shrink-0 items-center gap-3 rounded-xs"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-accent text-ink">
+            <BrandMark className="h-6 w-6" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-display text-xl font-semibold leading-none text-ink">
+              ConfIA
+            </span>
+            <span className="mt-1 hidden truncate text-xs text-muted lg:block">
+              Cuidadores de la Confianza · Alcaldía de Bogotá
+            </span>
+          </span>
+        </Link>
 
         <nav
-          aria-label="Selector de rol"
-          className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1"
+          aria-label="Navegación por rol"
+          className="no-scrollbar ml-auto flex min-w-0 max-w-full items-center gap-1 overflow-x-auto"
         >
-          {ROLE_LINKS.map(({ href, role, hint, icon: Icon }) => {
+          {ROLE_LINKS.map(({ href, role, short, hint, icon: Icon }) => {
             const isActive =
               href === "/" ? pathname === "/" : pathname.startsWith(href);
 
@@ -70,18 +76,34 @@ export function RoleHeader() {
                 href={href}
                 onClick={cancelSpeechOnRouteChange}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium ${
+                aria-label={role}
+                className={cn(
+                  "relative isolate flex min-h-11 shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors duration-150 ease-confia",
                   isActive
-                    ? "bg-[#1E3A8A] text-white"
-                    : "text-[#475569] hover:bg-white hover:text-[#0F172A]"
-                }`}
+                    ? "text-on-color"
+                    : "text-muted hover:bg-canvas-subtle hover:text-ink",
+                )}
               >
+                {isActive ? (
+                  <motion.span
+                    layoutId="role-active-indicator"
+                    className="absolute inset-0 -z-10 rounded-sm bg-interactive"
+                    transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+                  />
+                ) : null}
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{role}</span>
+                <span aria-hidden="true" className="sm:hidden">
+                  {short}
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">
+                  {role}
+                </span>
                 <span
-                  className={`hidden text-[11px] md:inline ${
-                    isActive ? "text-blue-100" : "text-[#64748B]"
-                  }`}
+                  aria-hidden="true"
+                  className={cn(
+                    "hidden text-xs font-normal xl:inline",
+                    isActive ? "text-on-color/80" : "text-muted",
+                  )}
                 >
                   · {hint}
                 </span>
