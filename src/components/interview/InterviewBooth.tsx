@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { LeaderboardModal } from "@/components/auth/LeaderboardModal";
+import { PersonalProgressPanel } from "@/components/auth/PersonalProgressPanel";
 import { useSession } from "@/components/auth/use-session";
 import {
   BoothPresenceDock,
@@ -749,17 +750,20 @@ export function InterviewBooth() {
     };
 
     return (
-      <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8">
-        <EvaluationReport
-          evaluation={evaluation}
-          passingScore={PASSING_SCORE}
-          pointsEarned={earnedPts}
-          nextScenarioTitle={nextScenario?.title ?? null}
-          allEntityLevelsCompleted={entityRoadmap.allCompleted}
-          onContinueNext={handleContinueNext}
-          onReset={() => resetInterviewWithScenario(activeScenario)}
-        />
-      </div>
+      <>
+        <PersonalProgressPanel />
+        <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8">
+          <EvaluationReport
+            evaluation={evaluation}
+            passingScore={PASSING_SCORE}
+            pointsEarned={earnedPts}
+            nextScenarioTitle={nextScenario?.title ?? null}
+            allEntityLevelsCompleted={entityRoadmap.allCompleted}
+            onContinueNext={handleContinueNext}
+            onReset={() => resetInterviewWithScenario(activeScenario)}
+          />
+        </div>
+      </>
     );
   }
 
@@ -806,9 +810,8 @@ export function InterviewBooth() {
     onOpenLeaderboard: () => setIsLeaderboardOpen(true),
   };
 
-  const viewportHeightClasses = user
-    ? "min-h-[540px] h-[calc(100dvh-7.25rem)] max-h-[calc(100dvh-7.25rem)] lg:h-[calc(100dvh-9rem)] lg:max-h-[calc(100dvh-9rem)]"
-    : "min-h-[540px] h-[calc(100dvh-3.75rem)] max-h-[calc(100dvh-3.75rem)] sm:h-[calc(100dvh-4.25rem)] sm:max-h-[calc(100dvh-4.25rem)]";
+  const viewportHeightClasses =
+    "min-h-[540px] h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-4rem)]";
 
   const hasTypedText = inputText.trim().length > 0;
   const isConversarPrimary =
@@ -862,6 +865,8 @@ export function InterviewBooth() {
         aria-label="Cabina conversacional"
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
+        <PersonalProgressPanel />
+
         {/* Barra superior de cabina sobre vidrio */}
         <div className="mx-auto w-full max-w-[1440px] shrink-0 px-3 pt-2 sm:px-6 sm:pt-3 lg:px-8">
           <div className="glass-surface relative z-20 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 shadow-card sm:gap-3 sm:px-4">
