@@ -1,14 +1,18 @@
 import type { UserRole } from "@/lib/auth/jwt";
 import { query } from "@/lib/db";
 import type { DashboardInput, DashboardSessionInput } from "@/lib/dashboard";
+import { computeSessionPoints } from "@/lib/roadmap";
 import type {
   CoachFeedback,
   CompetencyScores,
   Entity,
   EvaluationEngine,
+  RoadmapSummary,
   Scenario,
+  ScenarioProgressEntry,
   TranscriptTurn,
 } from "@/lib/schemas";
+import { MAX_SCORE, PASSING_SCORE } from "@/lib/scoring";
 
 /**
  * Acceso a PostgreSQL (SQL directo con `pg`, sin ORM — ver AGENTS.md).
@@ -424,7 +428,11 @@ export async function loadUserProgress(
   const [totals] = await query<UserProgressRow>(
     `SELECT COUNT(*)::int AS sessions,
             COALESCE(ROUND(AVG((score_empathy + score_clarity + score_deescalation + score_resolution) / 4)::numeric, 1), 0)::text AS average_score,
-            COALESCE(SUM(CASE WHEN ((score_empathy + score_clarity + score_deescalation + score_resolution) / 4) >= 7.5 THEN 15 ELSE 10 END), 0)::int AS points
+            COALESCE(SUM(CASE
+              WHEN ((score_empathy + score_clarity + score_deescalation + score_resolution) / 4) >= 9.0 THEN 35
+              WHEN ((score_empathy + score_clarity + score_deescalation + score_resolution) / 4) >= 8.0 THEN 25
+              ELSE 10
+            END), 0)::int AS points
        FROM practice_sessions
       WHERE user_id = $1`,
     [userId]
@@ -445,4 +453,81 @@ export async function loadUserProgress(
     streakDays: computeStreakDays(dayRows.map((row) => row.day), now),
     points: totals?.points ?? 0,
   };
+}
+
+interface RoadmapSessionRow {
+  scenario_id: string;
+  overall_score: string;
+}
+
+export function aggregateRoadmapFromRows(
+  rows: ReadonlyArray<{ scenarioId: string; overallScore: number }>
+): RoadmapSummary {
+  const byScenario = new Map<string, ScenarioProgressEntry>();
+  let totalPoints = 0;
+
+  for (const row of rows) {
+    const score = Math.round(row.overallScore * 10) / 10;
+    totalPoints += computeSessionPoints(score);
+    const prev = byScenario.get(row.scenarioId);
+    if (!prev) {
+      byScenario.set(row.scenarioId, {
+        scenarioId: row.scenarioId,
+        bestScore: score,
+        lastScore: score,
+        attempts: 1,
+        passed: score >= PASSING_SCORE,
+      });
+    } else {
+      byScenario.set(row.scenarioId, {
+        scenarioId: row.scenarioId,
+        bestScore: Math.max(prev.bestScore, score),
+        lastScore: prev.lastScore,
+        attempts: prev.attempts + 1,
+        passed: prev.passed || score >= PASSING_SCORE,
+      });
+    }
+  }
+
+  const entries = Array.from(byScenario.values());
+  const passedCount = entries.filter((entry) => entry.passed).length;
+
+  return {
+    entries,
+    totalPoints,
+    totalSessions: rows.length,
+    passedCount,
+    passingScore: PASSING_SCORE,
+    maxScore: MAX_SCORE,
+  };
+}
+
+export async function loadRoadmapProgressFromDatabase(params: {
+  userId: string | null;
+  participantKey: string | null;
+}): Promise<RoadmapSummary> {
+  if (!params.userId && !params.participantKey) {
+    return aggregateRoadmapFromRows([]);
+  }
+
+  const whereClause = params.userId
+    ? "user_id = $1"
+    : "participant_key = $1 AND user_id IS NULL AND participant_key NOT LIKE 'seed:%'";
+  const paramValue = params.userId ?? params.participantKey;
+
+  const rows = await query<RoadmapSessionRow>(
+    `SELECT scenario_id,
+            ROUND(((score_empathy + score_clarity + score_deescalation + score_resolution) / 4)::numeric, 1)::text AS overall_score
+       FROM practice_sessions
+      WHERE ${whereClause}
+      ORDER BY created_at DESC`,
+    [paramValue]
+  );
+
+  return aggregateRoadmapFromRows(
+    rows.map((row) => ({
+      scenarioId: row.scenario_id,
+      overallScore: Number(row.overall_score),
+    }))
+  );
 }

@@ -1,11 +1,13 @@
 "use client";
 
-import { AlertTriangle, Plus, Sparkles, Video } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Plus, RotateCcw, Sparkles, Trophy, Video } from "lucide-react";
 import { AnimatedBar, CountUp, Stagger, StaggerItem } from "@/components/motion";
 import { Alert, Badge, Button, Card, SectionHeader } from "@/components/ui";
 import type { CompetencyKey, EvaluateResponse } from "@/lib/schemas";
 import {
   COMPETENCY_META,
+  MAX_SCORE,
+  PASSING_SCORE,
   PILLARS,
   PILLAR_KEYS,
   computePillarScores,
@@ -14,8 +16,13 @@ import {
 } from "@/lib/scoring";
 
 interface EvaluationReportProps {
-  evaluation: EvaluateResponse;
-  onReset: () => void;
+  readonly evaluation: EvaluateResponse;
+  readonly onReset: () => void;
+  readonly passingScore?: number;
+  readonly pointsEarned?: number;
+  readonly nextScenarioTitle?: string | null;
+  readonly allEntityLevelsCompleted?: boolean;
+  readonly onContinueNext?: () => void;
 }
 
 const BAND_META: Record<
@@ -41,9 +48,45 @@ const COMPETENCY_KEYS: CompetencyKey[] = [
 export function EvaluationReport({
   evaluation,
   onReset,
+  passingScore = PASSING_SCORE,
+  pointsEarned,
+  nextScenarioTitle,
+  allEntityLevelsCompleted = false,
+  onContinueNext,
 }: EvaluationReportProps) {
   const overallBand = getScoreBand(evaluation.overallScore);
   const pillarScores = computePillarScores(evaluation.scores);
+  const passedLevel = evaluation.overallScore >= passingScore;
+  const missingPoints = Math.max(
+    0,
+    Math.round((passingScore - evaluation.overallScore) * 10) / 10
+  );
+
+  let actionLabel = "Nueva práctica";
+  if (passedLevel && onContinueNext && nextScenarioTitle) {
+    actionLabel = "Continuar al siguiente nivel";
+  } else if (passedLevel && onContinueNext && allEntityLevelsCompleted) {
+    actionLabel = "Explorar otra entidad";
+  } else if (!passedLevel) {
+    actionLabel = "Reintentar nivel";
+  }
+
+  const handlePrimaryAction =
+    passedLevel && onContinueNext ? onContinueNext : onReset;
+
+  let passedHeadline = "Nivel cerrado en tu ruta de aprendizaje.";
+  if (nextScenarioTitle) {
+    passedHeadline = `Nivel cerrado. Desbloqueaste: "${nextScenarioTitle}".`;
+  } else if (allEntityLevelsCompleted) {
+    passedHeadline = `¡Completaste todos los niveles de ${evaluation.entityName}!`;
+  }
+
+  let primaryIcon = <RotateCcw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
+  if (passedLevel && onContinueNext) {
+    primaryIcon = <ArrowRight className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
+  } else if (passedLevel) {
+    primaryIcon = <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />;
+  }
 
   return (
     <section
@@ -65,6 +108,24 @@ export function EvaluationReport({
                 ? "Gemini (Calibrado)"
                 : "Simulado (sin IA)"}
             </Badge>
+            {passedLevel ? (
+              <Badge tone="positive">
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                  Nivel superado (≥ {passingScore.toFixed(1)})
+                </span>
+              </Badge>
+            ) : (
+              <Badge tone="warning">
+                Faltan {missingPoints.toFixed(1)} pts (mín. {passingScore.toFixed(1)})
+              </Badge>
+            )}
+            {typeof pointsEarned === "number" ? (
+              <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-warning">
+                <Trophy className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                +{pointsEarned} pts
+              </span>
+            ) : null}
             <span className="text-xs font-medium text-muted">
               {evaluation.entityName} · {evaluation.serverName}
             </span>
@@ -75,6 +136,15 @@ export function EvaluationReport({
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             {evaluation.feedback.summary}
           </p>
+          {passedLevel ? (
+            <p className="mt-2 text-xs font-semibold text-positive">
+              {passedHeadline}
+            </p>
+          ) : (
+            <p className="mt-2 text-xs font-medium text-warning">
+              Necesitas entre {passingScore.toFixed(1)} y {MAX_SCORE.toFixed(1)} puntos para cerrar este nivel y avanzar al siguiente.
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
@@ -92,10 +162,10 @@ export function EvaluationReport({
           </div>
           <Button
             variant="primary"
-            onClick={onReset}
-            trailingIcon={<Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+            onClick={handlePrimaryAction}
+            trailingIcon={primaryIcon}
           >
-            Nueva práctica
+            {actionLabel}
           </Button>
         </div>
       </Card>

@@ -170,6 +170,91 @@ export const SEED_SCENARIOS: Scenario[] = [
     ],
     sourceUrl: "https://www.gobiernobogota.gov.co/",
   },
+  {
+    id: "22222222-2222-4222-8222-222222222208",
+    entityId: "11111111-1111-4111-8111-111111111101",
+    title: "Consulta telefónica en Línea 195 por radicado SDQS sin respuesta",
+    tramiteContext:
+      "En atención telefónica de la Red CADE / Línea 195, una ciudadana consulta por un requerimiento radicado en Bogotá Te Escucha (SDQS) hace 12 días hábiles y teme haberlo perdido porque el portal le mostró un estado técnico confuso.",
+    citizenPersona:
+      "Nubia Esperanza Gil, 44 años, comerciante de Bosa, conectada por llamada mientras trabaja y preocupada por no entender códigos del sistema.",
+    initialMessage:
+      "Aló, buenos días. Puse una petición en Bogotá Te Escucha hace casi dos semanas y en internet me sale 'en traslado por competencia'. ¿Eso quiere decir que no me van a responder?",
+    protocolPoints: [
+      "Saludo telefónico cálido y verificación ágil del número SDQS sin transferir a ciegas.",
+      "Traducir el estado interno ('en traslado por competencia') a palabras sencillas y fecha límite real.",
+      "Confirmar comprensión auditiva y recordar el canal exacto de seguimiento antes de colgar (P2.9).",
+    ],
+    sourceUrl: "https://bogota.gov.co/sdqs/crear-peticion",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222209",
+    entityId: "11111111-1111-4111-8111-111111111101",
+    title: "Reclamo en hora pico por cita vencida y devolución en cadena en SuperCADE",
+    tramiteContext:
+      "En hora de máxima afluencia en el SuperCADE Américas, un ciudadano perdió su turno de atención porque en recepción le indicaron mal la fila y ahora exige atención inmediata para no perder el permiso laboral.",
+    citizenPersona:
+      "Mauricio Beltrán, 51 años, operario de mantenimiento, visiblemente molesto por la demora y escéptico ante respuestas protocolarias.",
+    initialMessage:
+      "Llevaba una hora esperando donde me dijeron en la entrada y ahora me dicen que el turno ya pasó. ¿Quién me responde por el día de trabajo que perdí?",
+    protocolPoints: [
+      "Contener la molestia con calma, mirada atenta y cero tono defensivo sin culpar a recepción.",
+      "Revisar alternativa de atención en el momento o reagendamiento prioritario concreto en ventanilla.",
+      "Confirmar hora exacta, módulo y documento necesario verificando que el ciudadano entendió (P2.9).",
+    ],
+    sourceUrl: "https://secretariageneral.gov.co/node/33347/",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222210",
+    entityId: "11111111-1111-4111-8111-111111111102",
+    title: "Seguimiento virtual a petición vencida por ruido e inspección local",
+    tramiteContext:
+      "A través del canal virtual de la Alcaldía Local, un residente solicita respuesta por una solicitud de control de ruido comercial radicada hace 22 días hábiles sin notificación formal según Ley 1755.",
+    citizenPersona:
+      "Fernando Galvis, 39 años, docente que trabaja desde casa, exigente con los tiempos legales y frustrado por respuestas automáticas en chat.",
+    initialMessage:
+      "Buenas tardes. Por este chat siempre me responden lo mismo, pero mi petición por ruido comercial ya pasó los 15 días hábiles de ley. ¿Qué solución concreta me dan hoy?",
+    protocolPoints: [
+      "Reconocer la demora en canal virtual con lenguaje cercano y evitar respuestas tipo plantilla automática.",
+      "Explicar en términos claros la ruta de inspección local y el seguimiento al radicado sin jerga jurídica.",
+      "Entregar paso verificable con número de seguimiento y confirmar claridad en el cierre (P2.9).",
+    ],
+    sourceUrl: "https://www.gobiernobogota.gov.co/",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222211",
+    entityId: "11111111-1111-4111-8111-111111111103",
+    title: "Madre cabeza de hogar consultando requisitos de arriendo solidario en canal virtual",
+    tramiteContext:
+      "Por canal virtual de atención ciudadana de la Secretaría Distrital del Hábitat, una madre cuidadora pregunta cómo postularse al apoyo temporal de arrendamiento sin ser rechazada por un documento incompleto.",
+    citizenPersona:
+      "Sandra Milena Rodríguez, 33 años, trabajadora informal y madre cuidadora; se conecta desde celular con poca estabilidad y teme equivocarse al cargar archivos.",
+    initialMessage:
+      "Hola, buenas tardes. Necesito saber exactamente qué papeles debo subir desde el celular para el apoyo de arriendo porque en la página aparecen muchas palabras difíciles.",
+    protocolPoints: [
+      "Aplicar enfoque diferencial y lenguaje claro adaptado a consulta virtual desde celular (Manual v3 / SEP 2026).",
+      "Listar en máximo 3 pasos cotidianos los documentos requeridos y el formato válido.",
+      "Confirmar explícitamente qué entendió la ciudadana y dónde validar si el cargue quedó exitoso (P2.9).",
+    ],
+    sourceUrl: "https://www.habitatbogota.gov.co/",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222212",
+    entityId: "11111111-1111-4111-8111-111111111103",
+    title: "Postulante con rechazo por error de radicación documental exigiendo solución hoy",
+    tramiteContext:
+      "Un ciudadano llega muy alterado al punto de atención de Hábitat porque su postulación al subsidio apareció rechazada por una certificación bancaria vencida que él afirma haber entregado a tiempo.",
+    citizenPersona:
+      "Óscar Iván Paredes, 47 años, vigilante, salió de turno nocturno para reclamar y desconfía de que su carpeta se pierda otra vez.",
+    initialMessage:
+      "Yo traje esa carta del banco hace ocho días y ahora me sale rechazada la postulación. No me salga con que me toca empezar todo de cero porque no es justo.",
+    protocolPoints: [
+      "Validar el cansancio del ciudadano con empatía y contener la tensión sin responsabilizar al usuario.",
+      "Verificar si procede subsanación directa sin reiniciar postulación y explicar el documento exacto con fecha vigente.",
+      "Entregar constancia clara de radicabilidad, plazo y confirmar comprensión antes de cerrar (P2.9).",
+    ],
+    sourceUrl: "https://www.habitatbogota.gov.co/",
+  },
 ];
 
 /**

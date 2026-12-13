@@ -6,6 +6,12 @@ import type { CompetencyKey, CompetencyScores } from "@/lib/schemas";
 export const ALERT_THRESHOLD = 0.6;
 
 /**
+ * Puntaje mínimo exigido para superar un nivel del roadmap formativo (escala 1.0–10.0).
+ */
+export const PASSING_SCORE = 8.0;
+export const MAX_SCORE = 10.0;
+
+/**
  * Fórmula única de escalamiento: convierte puntaje calibrado [0..4] a [1.0..10.0].
  * Invariante definida en el plan maestro: Math.round((1 + (raw / 4) * 9) * 10) / 10
  */
