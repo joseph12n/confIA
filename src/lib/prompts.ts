@@ -153,7 +153,43 @@ DEVUELVE ÚNICAMENTE JSON VÁLIDO:
 export function buildScenarioGeneratorPrompt(params: {
   entityName: string;
   sourceContent: string;
+  enforceTextCoherence?: boolean;
 }): string {
+  if (params.enforceTextCoherence) {
+    return `Eres diseñador instruccional de "Cuidadores de la Confianza" (Alcaldía de Bogotá).
+Analiza el texto pegado por el usuario para "${params.entityName}":
+
+TEXTO INGRESADO:
+${params.sourceContent}
+
+VALIDACIÓN OBLIGATORIA ANTES DE GENERAR:
+1. Verifica que el texto esté escrito con palabras reales y coherentes en español (sin palabras inventadas, sin texto sin sentido ni cadenas aleatorias).
+2. Verifica que describa un trámite, protocolo, lineamiento institucional o situación real o plausible de atención ciudadana o comunitaria (incluso en tono informal o creativo), y NO un tema totalmente ajeno (recetas de cocina, spam, chistes sin contexto ciudadano o listas sueltas de palabras).
+
+PROHIBIDO inventar, completar o forzar un escenario cuando el texto no cumple estos dos criterios.
+
+Si el texto NO es válido, devuelve únicamente:
+{
+  "valid": false,
+  "reason": "Explica en 1 frase clara en español (máx. 180 caracteres) por qué el texto no permite generar un escenario de atención ciudadana."
+}
+
+Si el texto SÍ es válido, crea un escenario realista de micro-práctica (2 minutos) siguiendo estas reglas:
+1. Refleja un dolor real del ciudadano basado únicamente en el texto ingresado (espera, confusión con requisitos, enfoque diferencial o temor a ser devuelto).
+2. initialMessage: natural, hablado, sin markdown, máx. 2 frases.
+3. Extrae exactamente 3 puntos clave del protocolo en lenguaje claro.
+
+DEVUELVE ÚNICAMENTE JSON VÁLIDO:
+{
+  "valid": true,
+  "title": "Máx. 8 palabras",
+  "tramiteContext": "2-3 frases",
+  "citizenPersona": "Nombre ficticio, edad, situación y motivo de frustración",
+  "initialMessage": "Primera frase hablada",
+  "protocolPoints": ["Punto 1", "Punto 2", "Punto 3"]
+}`;
+  }
+
   return `Eres diseñador instruccional de "Cuidadores de la Confianza" (Alcaldía de Bogotá).
 A partir del siguiente contenido oficial de "${params.entityName}", crea un escenario realista de micro-práctica (2 minutos):
 

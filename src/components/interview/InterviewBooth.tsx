@@ -863,7 +863,8 @@ export function InterviewBooth() {
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
         {/* Barra superior de cabina sobre vidrio */}
-        <div className="glass-surface relative z-20 mx-3 mt-2 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 shadow-card sm:mx-6 sm:mt-3 sm:gap-3 sm:px-4">
+        <div className="mx-auto w-full max-w-[1440px] shrink-0 px-3 pt-2 sm:px-6 sm:pt-3 lg:px-8">
+          <div className="glass-surface relative z-20 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 shadow-card sm:gap-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <Button
               variant="secondary"
@@ -1085,11 +1086,12 @@ export function InterviewBooth() {
             </div>
           </div>
         </div>
+        </div>
 
         {/* Escenario de 3 columnas en escritorio (Orbe | Chat | Cámara) o columna única fija en móvil */}
         <div
           className={cn(
-            "mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3 lg:max-w-[1400px] lg:flex-row lg:items-stretch lg:px-6 lg:py-3",
+            "mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-2 px-3 py-2 sm:px-6 sm:py-3 lg:flex-row lg:items-stretch lg:px-8 lg:py-3",
             isSidebarOpen ? "lg:gap-3" : "lg:gap-5"
           )}
         >

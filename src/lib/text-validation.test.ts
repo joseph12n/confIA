@@ -3,13 +3,17 @@ import { describe, it } from "node:test";
 import { validateProtocolText } from "@/lib/text-validation";
 
 describe("validateProtocolText", () => {
-  it("rechaza cadenas pegadas al azar o teclas sin sentido", () => {
+  it("rechaza cadenas pegadas al azar, palabras inventadas o repetición sin sentido", () => {
     const samples = [
       "testakjhsdhjasdshagjsaojjhgdshgjsdahgjdshg",
       "asdfghjkl qwertyuiop zxcvbnm jklmnop qazwsx",
       "aaaaaaaaaaa bbbbbbbbbbb ccccccccccc ddddddddddd",
       "123456 789012 345678 901234 567890 112233",
       "texto demasiado corto",
+      "bata molo rupi sana leko fira nobe",
+      "hola hola hola hola hola hola hola",
+      "blabla qweqwe asdasd lololo tatata",
+      "lorem ipsum dolor sit amet consectetur adipiscing",
     ];
 
     for (const sample of samples) {

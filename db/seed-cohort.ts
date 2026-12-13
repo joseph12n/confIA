@@ -1,9 +1,9 @@
 /**
- * Siembra una cohorte sintética de 100 servidores públicos en PostgreSQL (Ley 1581:
+ * Siembra una cohorte sintética de 250 servidores públicos en PostgreSQL (Ley 1581:
  * documentos ficticios guardados únicamente como hash HMAC-SHA256, cero PII real).
  *
  * Idempotente:
- * - Upsert de los 100 usuarios sintéticos por `document_hash`.
+ * - Upsert de los 250 usuarios sintéticos por `document_hash`.
  * - Reemplaza únicamente las sesiones con `participant_key LIKE 'cohort:%'`
  *   sin tocar cuentas demo, sesiones reales ni `seguimiento_2026_asistencias`.
  *
@@ -24,9 +24,9 @@ import type { EvaluationEngine } from "../src/lib/schemas";
 import { scaleRawScore } from "../src/lib/scoring";
 
 const ENTITY_SLUGS = [
-  { slug: "red-cade", shortLabel: "Red CADE", count: 38 },
-  { slug: "alcaldias-locales", shortLabel: "Alcaldías", count: 32 },
-  { slug: "secretaria-habitat", shortLabel: "Hábitat", count: 30 },
+  { slug: "red-cade", shortLabel: "Red CADE", count: 95 },
+  { slug: "alcaldias-locales", shortLabel: "Alcaldías", count: 80 },
+  { slug: "secretaria-habitat", shortLabel: "Hábitat", count: 75 },
 ] as const;
 
 const FIRST_NAMES = [
@@ -50,6 +50,11 @@ const FIRST_NAMES = [
   "Felipe",
   "Andrea",
   "Esteban",
+  "Camilo",
+  "Laura",
+  "David",
+  "Valeria",
+  "Juan",
 ] as const;
 
 const LAST_NAMES = [
@@ -63,6 +68,16 @@ const LAST_NAMES = [
   "Vargas",
   "Pinzón",
   "Lozano",
+  "Gómez",
+  "Rodríguez",
+  "Martínez",
+  "López",
+  "González",
+  "Pérez",
+  "Sánchez",
+  "Ramírez",
+  "Torres",
+  "Rojas",
 ] as const;
 
 interface CohortUserSpec {
@@ -104,20 +119,48 @@ function roundThree(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-function resolveTierBand(index: number): CohortUserSpec["tierBand"] {
-  if (index < 15) return "high";
-  if (index < 50) return "mid";
-  if (index < 80) return "progress";
+function resolveTierBand(
+  localIndex: number,
+  entityTotal: number,
+  entitySlug: string
+): CohortUserSpec["tierBand"] {
+  const ratio = entityTotal > 0 ? localIndex / entityTotal : 0;
+  // Variación realista por entidad manteniendo las 4 bandas dentro de cada una.
+  if (entitySlug === "red-cade") {
+    if (ratio < 0.18) return "high";
+    if (ratio < 0.56) return "mid";
+    if (ratio < 0.84) return "progress";
+    return "start";
+  }
+  if (entitySlug === "alcaldias-locales") {
+    if (ratio < 0.14) return "high";
+    if (ratio < 0.48) return "mid";
+    if (ratio < 0.80) return "progress";
+    return "start";
+  }
+  if (ratio < 0.12) return "high";
+  if (ratio < 0.44) return "mid";
+  if (ratio < 0.76) return "progress";
   return "start";
 }
 
 function buildUserSpecs(pepper: string): CohortUserSpec[] {
   const specs: CohortUserSpec[] = [];
-  const entityAssignments: Array<{ slug: string; shortLabel: string }> = [];
+  const entityAssignments: Array<{
+    slug: string;
+    shortLabel: string;
+    localIndex: number;
+    entityTotal: number;
+  }> = [];
 
   for (const item of ENTITY_SLUGS) {
     for (let k = 0; k < item.count; k += 1) {
-      entityAssignments.push({ slug: item.slug, shortLabel: item.shortLabel });
+      entityAssignments.push({
+        slug: item.slug,
+        shortLabel: item.shortLabel,
+        localIndex: k,
+        entityTotal: item.count,
+      });
     }
   }
 
@@ -134,7 +177,11 @@ function buildUserSpecs(pepper: string): CohortUserSpec[] {
       displayAlias: `${first} ${last} · ${assignment.shortLabel}`,
       entitySlug: assignment.slug,
       participantKey: `cohort:u${seq}`,
-      tierBand: resolveTierBand(index),
+      tierBand: resolveTierBand(
+        assignment.localIndex,
+        assignment.entityTotal,
+        assignment.slug
+      ),
     });
   }
 
@@ -392,8 +439,18 @@ async function main(): Promise<void> {
       ]
     );
 
+    const countsByEntity = ENTITY_SLUGS.map(
+      (item) => `${item.shortLabel}: ${item.count}`
+    ).join(" · ");
+    const sampleDocs = Array.from({ length: 5 }, (_, idx) =>
+      String(20_000_101 + idx)
+    ).join(", ");
+
     console.log(
-      `Cohorte sembrada: ${upsertedUsers.length} usuarios sintéticos y ${sessionRows.length} sesiones distribuidas en 3 entidades.`
+      `Cohorte sembrada: ${upsertedUsers.length} usuarios sintéticos (${countsByEntity}) y ${sessionRows.length} sesiones distribuidas en 3 entidades.`
+    );
+    console.log(
+      `Documentos sintéticos de prueba (usan DEMO_USER_PASSWORD en /login): ${sampleDocs} (rango completo 20000101–20000350).`
     );
   } finally {
     await pool.end();

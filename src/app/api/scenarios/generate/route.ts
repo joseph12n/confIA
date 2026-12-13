@@ -64,20 +64,29 @@ export async function POST(req: Request) {
     }
 
     const boundedContent = truncateOfficialContent(sourceContent);
-    const aiDraft = boundedContent
+    const aiResult = boundedContent
       ? await generateScenarioDraft({
           entityName: entity.name,
           sourceContent: boundedContent,
+          enforceTextCoherence: parsed.data.sourceType === "text",
         })
-      : null;
+      : { status: "unavailable" as const };
 
-    const draft = aiDraft
-      ? ScenarioDraftSchema.parse({
-          ...aiDraft,
-          sourceUrl: parsed.data.sourceUrl ?? null,
-          sourceMode,
-        })
-      : ScenarioDraftSchema.parse(generateMockScenarioDraft(parsed.data));
+    if (aiResult.status === "rejected") {
+      return NextResponse.json(
+        { error: aiResult.reason },
+        { status: 422, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const draft =
+      aiResult.status === "generated"
+        ? ScenarioDraftSchema.parse({
+            ...aiResult.draft,
+            sourceUrl: parsed.data.sourceUrl ?? null,
+            sourceMode,
+          })
+        : ScenarioDraftSchema.parse(generateMockScenarioDraft(parsed.data));
 
     return NextResponse.json(draft, {
       headers: { "Cache-Control": "no-store" },

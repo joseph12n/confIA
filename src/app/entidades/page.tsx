@@ -168,6 +168,8 @@ export default function EntidadesPage() {
       const check = validateProtocolText(rawText);
       if (!check.valid) {
         setErrorMessage(check.reason);
+        setDraft(null);
+        setDraftFromUnreadableUrl(false);
         setPublishedScenario(null);
         return;
       }
@@ -204,6 +206,8 @@ export default function EntidadesPage() {
         sourceType === "url" && generated.sourceMode !== "firecrawl"
       );
     } catch (err) {
+      setDraft(null);
+      setDraftFromUnreadableUrl(false);
       setErrorMessage(
         err instanceof Error ? err.message : "Error generando borrador."
       );
