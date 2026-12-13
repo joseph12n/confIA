@@ -14,7 +14,7 @@
 | **Formato y límite** | 24 horas presenciales (~15–16 h efectivas) · Equipo de 4 personas (**Joseph, Juan Manuel, Juan Felipe, Kevin**) |
 | **Entregables oficiales** | 1) Repositorio público en GitHub · 2) Demo funcional en HTTPS (Vercel) · 3) Video pitch en YouTube *(confirmar tope: 2 o 3 min)* |
 | **Stack objetivo (Alcaldía)** | Next.js (App Router, React + Node.js) + TypeScript + Tailwind CSS + `lucide-react` + Zod + Recharts + PostgreSQL (Neon/Supabase) + Vercel (HTTPS) + Docker/Kubernetes/Azure documentados |
-| **Motores de IA (Activos)** | **Google Gemini (`gemini-2.5-flash`)** (ciudadano simulado + evaluador calibrado + coach comparativo + generador de escenarios) · **Firecrawl** (ingesta de URLs oficiales, créditos activos) |
+| **Motores de IA (Activos)** | **Google Gemini (`gemini-3.5-flash-lite`)** (ciudadano simulado + evaluador calibrado + coach comparativo + generador de escenarios) · **Firecrawl** (ingesta de URLs oficiales, créditos activos) |
 
 ---
 

@@ -74,7 +74,7 @@ async function main() {
     process.exit(2);
   }
 
-  const engine = useHeuristic ? "heurístico local" : `Gemini (${process.env.GEMINI_MODEL || "gemini-2.5-flash"})`;
+  const engine = useHeuristic ? "heurístico local" : `Gemini (${process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"})`;
   console.log(`Calibrando evaluador: ${engine} · ${CALIBRATION_SET.length} casos\n`);
 
   const rows = [];

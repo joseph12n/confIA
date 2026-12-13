@@ -44,7 +44,7 @@ Antes de proponer o implementar cualquier cambio:
 - **Contratos:** Zod en [`src/lib/schemas.ts`](src/lib/schemas.ts).
 - **Base de datos:** Instancia compartida **Neon / Supabase** (con Docker PostgreSQL local opcional) usando `pg` en [`src/lib/db.ts`](src/lib/db.ts) con SSL automático para hosts remotos, esquema en [`db/schema.sql`](db/schema.sql) y seed reseteable (`pnpm db:reset`) en [`db/seed.ts`](db/seed.ts).
 - **IA (separada por dueño para cero conflictos de merge):**
-  - [`src/lib/ai/gemini-client.ts`](src/lib/ai/gemini-client.ts): cliente compartido Google Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`) con `parseJsonSafe()`, `responseMimeType: "application/json"`, timeout 12s y máximo 1 reintento. *(Propiedad: Juan Manuel `#4`)*
+  - [`src/lib/ai/gemini-client.ts`](src/lib/ai/gemini-client.ts): cliente compartido Google Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`) con `parseJsonSafe()`, `responseMimeType: "application/json"`, timeout 12s y máximo 1 reintento. *(Propiedad: Juan Manuel `#4`)*
   - [`src/lib/ai/citizen.ts`](src/lib/ai/citizen.ts): ciudadano bogotano simulado. *(Propiedad: Juan Manuel `#5`)*
   - [`src/lib/ai/scenario-gen.ts`](src/lib/ai/scenario-gen.ts): generador de escenarios. *(Propiedad: Juan Manuel `#6`)*
   - [`src/lib/ai/firecrawl.ts`](src/lib/ai/firecrawl.ts): scraper Firecrawl (`onlyMainContent: true`, máx. 7.000 chars, créditos activos). *(Propiedad: Juan Manuel `#6`)*

@@ -103,7 +103,7 @@ async function main(): Promise<void> {
   check(
     "petición: endpoint y modelo por defecto",
     ok.calls[0]?.url ===
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
     String(ok.calls[0]?.url)
   );
   const headers = (ok.calls[0]?.init.headers ?? {}) as unknown as Record<string, string>;
