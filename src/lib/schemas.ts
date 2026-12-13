@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateProtocolText } from "@/lib/text-validation";
 import { NON_VERBAL_ACTION_IDS } from "@/lib/non-verbal";
 
 /**
@@ -185,12 +186,23 @@ export const GenerateScenarioRequestSchema = z
         path: ["sourceUrl"],
       });
     }
-    if (val.sourceType === "text" && (!val.rawText || val.rawText.length < 30)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Pega al menos 30 caracteres del protocolo cuando sourceType es 'text'.",
-        path: ["rawText"],
-      });
+    if (val.sourceType === "text") {
+      if (!val.rawText || val.rawText.length < 30) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Pega al menos 30 caracteres del protocolo cuando sourceType es 'text'.",
+          path: ["rawText"],
+        });
+        return;
+      }
+      const check = validateProtocolText(val.rawText);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.reason,
+          path: ["rawText"],
+        });
+      }
     }
   });
 export type GenerateScenarioRequest = z.infer<typeof GenerateScenarioRequestSchema>;
