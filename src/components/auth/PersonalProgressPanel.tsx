@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Activity, Flame, Star, Trophy } from "lucide-react";
+import { LeaderboardModal } from "@/components/auth/LeaderboardModal";
 import { onPracticeCompleted } from "@/components/auth/practice-event";
 import { useSession } from "@/components/auth/use-session";
+import { Button } from "@/components/ui";
 import type { UserProgress } from "@/lib/auth/contracts";
 
 type ProgressState =
@@ -30,6 +32,7 @@ function isUserProgress(value: unknown): value is UserProgress {
 export function PersonalProgressPanel() {
   const { user, isLoading } = useSession();
   const [state, setState] = useState<ProgressState>({ status: "loading" });
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (!user) {
@@ -149,13 +152,21 @@ export function PersonalProgressPanel() {
       className="mx-auto w-full max-w-[1440px] px-3 pt-1.5 sm:px-6 sm:pt-3 lg:px-8"
     >
       <div className="glass-surface flex flex-col gap-1 rounded-md px-3 py-1.5 shadow-card sm:gap-2.5 sm:px-4 sm:py-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center justify-between gap-2 sm:block">
+        <div className="flex items-center justify-between gap-2 lg:block">
           <h2
             id="personal-progress-title"
             className="font-display text-xs font-bold text-ink sm:text-sm"
           >
             Mi avance
           </h2>
+          <button
+            type="button"
+            onClick={() => setIsLeaderboardOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-warning transition-colors hover:bg-warning-bg lg:hidden"
+          >
+            <Trophy className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
+            Ranking y cursos
+          </button>
         </div>
 
         <div className="grid grid-cols-4 gap-2 sm:gap-5">
@@ -183,7 +194,27 @@ export function PersonalProgressPanel() {
             </div>
           ))}
         </div>
+
+        <span className="hidden lg:inline-flex">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsLeaderboardOpen(true)}
+            leadingIcon={
+              <Trophy className="h-3.5 w-3.5 text-warning" strokeWidth={1.6} aria-hidden="true" />
+            }
+          >
+            Ver ranking y cursos
+          </Button>
+        </span>
       </div>
+
+      <LeaderboardModal
+        open={isLeaderboardOpen}
+        initialTab="courses"
+        onClose={() => setIsLeaderboardOpen(false)}
+      />
     </section>
   );
 }

@@ -1,6 +1,12 @@
 import type { UserRole } from "@/lib/auth/jwt";
 import { query } from "@/lib/db";
 import type { DashboardInput, DashboardSessionInput } from "@/lib/dashboard";
+import {
+  buildLeaderboardResponse,
+  type LeaderboardEntityCatalogItem,
+  type LeaderboardResponse,
+  type LeaderboardSessionRow,
+} from "@/lib/leaderboard";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
 import { CERTIFICATION_SESSIONS, type SeguimientoInput } from "@/lib/seguimiento";
 import type {
@@ -600,4 +606,107 @@ export async function loadSeguimientoInputFromDatabase(): Promise<SeguimientoInp
     })),
     entities: entityRows,
   };
+}
+
+interface LeaderboardEntityDbRow {
+  id: string;
+  name: string;
+  total_scenarios: number;
+}
+
+interface LeaderboardSessionDbRow {
+  user_id: string | null;
+  participant_key: string | null;
+  alias: string;
+  entity_id: string;
+  scenario_id: string;
+  score_empathy: string;
+  score_clarity: string;
+  score_deescalation: string;
+  score_resolution: string;
+  day_bogota: string;
+  created_at: Date;
+}
+
+/**
+ * Construye el Cuadro de Honor y el progreso personal por entidad desde PostgreSQL
+ * sin exponer PII ni hashes de documento.
+ */
+export async function loadLeaderboardFromDatabase(params: {
+  userId: string | null;
+  participantKey: string | null;
+  fallbackAlias?: string | null;
+  now?: Date;
+}): Promise<LeaderboardResponse> {
+  const now = params.now ?? new Date();
+  const [entityRows, sessionRows] = await Promise.all([
+    query<LeaderboardEntityDbRow>(
+      `SELECT e.id, e.name, COUNT(s.id)::int AS total_scenarios
+         FROM entities e
+         LEFT JOIN scenarios s ON s.entity_id = e.id
+        GROUP BY e.id, e.name, e.created_at
+        ORDER BY e.created_at, e.name`
+    ),
+    query<LeaderboardSessionDbRow>(
+      `SELECT ps.user_id,
+              ps.participant_key,
+              COALESCE(u.display_alias, ps.server_name) AS alias,
+              ps.entity_id,
+              ps.scenario_id,
+              ps.score_empathy,
+              ps.score_clarity,
+              ps.score_deescalation,
+              ps.score_resolution,
+              to_char(ps.created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS day_bogota,
+              ps.created_at
+         FROM practice_sessions ps
+         LEFT JOIN users u ON u.id = ps.user_id
+        ORDER BY ps.created_at DESC
+        LIMIT $2`,
+      [PROGRAM_TIME_ZONE, DASHBOARD_SESSION_LIMIT]
+    ),
+  ]);
+
+  const entities: LeaderboardEntityCatalogItem[] = entityRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    totalScenarios: row.total_scenarios,
+  }));
+
+  const currentParticipantIds: string[] = [];
+  if (params.userId) currentParticipantIds.push(`user:${params.userId}`);
+  if (params.participantKey && !params.participantKey.startsWith("seed:")) {
+    currentParticipantIds.push(`pk:${params.participantKey}`);
+  }
+
+  const sessions: LeaderboardSessionRow[] = sessionRows.map((row) => {
+    let participantId = `anon:${row.alias}`;
+    if (row.user_id) participantId = `user:${row.user_id}`;
+    else if (row.participant_key) participantId = `pk:${row.participant_key}`;
+
+    return {
+      participantId,
+      alias: row.alias,
+      entityId: row.entity_id,
+      scenarioId: row.scenario_id,
+      scores: {
+        empathy: Number(row.score_empathy),
+        clarity: Number(row.score_clarity),
+        deescalation: Number(row.score_deescalation),
+        resolution: Number(row.score_resolution),
+      },
+      dayBogota: row.day_bogota,
+      createdAt: toIso(row.created_at),
+    };
+  });
+
+  return buildLeaderboardResponse({
+    source: "database",
+    entities,
+    sessions,
+    currentParticipantIds,
+    fallbackAlias: params.fallbackAlias,
+    computeStreakDays: (days) => computeStreakDays(days, now),
+    now,
+  });
 }
