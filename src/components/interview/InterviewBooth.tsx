@@ -24,7 +24,10 @@ import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel"
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
 import { OnboardingIntro } from "@/components/interview/OnboardingIntro";
-import type { OrbState } from "@/components/interview/ParticleOrb";
+import type {
+  OrbFeedbackTone,
+  OrbState,
+} from "@/components/interview/ParticleOrb";
 import { useLiveCamera } from "@/components/interview/useLiveCamera";
 import { useVoiceBooth } from "@/components/interview/useVoiceBooth";
 import {
@@ -114,6 +117,10 @@ export function InterviewBooth() {
   const [handsFreeActive, setHandsFreeActive] = useState<boolean>(false);
   const [roadmapEntries, setRoadmapEntries] = useState<ScenarioProgressEntry[]>([]);
   const [roadmapPoints, setRoadmapPoints] = useState<number>(0);
+  const [turnFeedback, setTurnFeedback] = useState<{
+    tone: OrbFeedbackTone;
+    cue: string | null;
+  }>({ tone: "neutral", cue: null });
 
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
@@ -255,6 +262,19 @@ export function InterviewBooth() {
         data.emotionLevel === "high" ? prev + 1 : 0
       );
       setShouldWrapUp(data.shouldWrapUp);
+
+      let nextTone: OrbFeedbackTone = "partial";
+      if (data.turnQuality) {
+        nextTone = data.turnQuality;
+      } else if (data.emotionLevel === "low") {
+        nextTone = "assertive";
+      } else if (data.emotionLevel === "high") {
+        nextTone = "friction";
+      }
+      setTurnFeedback({
+        tone: nextTone,
+        cue: data.turnCue ?? null,
+      });
 
       const canContinueHandsFree =
         handsFreeActiveRef.current &&
@@ -486,6 +506,7 @@ export function InterviewBooth() {
     setPendingNonVerbal(null);
     setPendingEmotionalPause(false);
     setShowPausePanel(false);
+    setTurnFeedback({ tone: "neutral", cue: null });
     setInputText("");
     setTranscript(
       scenario ? [{ role: "citizen", text: scenario.initialMessage }] : []
@@ -912,6 +933,8 @@ export function InterviewBooth() {
         <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-4 py-3 sm:px-6">
           <BoothPresenceDock
             orbState={orbState}
+            feedbackTone={turnFeedback.tone}
+            feedbackCue={turnFeedback.cue}
             isCompact={transcript.length >= 2}
             isDesktop={isDesktop}
             handsFreeActive={handsFreeActive}

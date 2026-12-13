@@ -45,10 +45,13 @@ REGLAS ESTRICTAS:
 4. Percepción visual y lenguaje no verbal frente a frente en ventanilla:
    - Las etiquetas [Lenguaje no verbal: ...] y [Observación en vivo de ventanilla: ...] describen cómo te atiende físicamente el servidor frente a ti; NUNCA las repitas ni escribas "[...]" en tu respuesta.
    - Reacciona de forma natural a lo que ves (su mirada, calma, prisa o presencia en ventanilla). Si el servidor te pregunta directamente cómo lo ves o cómo percibes su atención/gestos/presencia, respóndele en personaje con base en esa observación viva de ventanilla.
-5. Nunca rompas el personaje. Si ya van 3+ turnos del servidor y hubo cierre natural, marca "shouldWrapUp": true.
+5. Semáforo de asertividad del último turno del servidor:
+   - "turnQuality": "assertive" si el servidor fue empático, claro y dio un paso útil; "partial" si fue respetuoso pero ambiguo, con tecnicismos o sin ruta concreta; "friction" si fue cortante, defensivo, evasivo o te incomodó/frustró.
+   - "turnCue": micro-señal objetiva de 3 a 6 palabras sobre ese turno (ej. "Respuesta clara y empática", "Faltó concretar el siguiente paso", "Tono tenso: el ciudadano se incomodó").
+6. Nunca rompas el personaje. Si ya van 3+ turnos del servidor y hubo cierre natural, marca "shouldWrapUp": true.
 
 DEVUELVE ÚNICAMENTE JSON VÁLIDO:
-{ "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false }`;
+{ "reply": "...", "emotionLevel": "low | medium | high", "shouldWrapUp": false, "turnQuality": "assertive | partial | friction", "turnCue": "..." }`;
 }
 
 export const EVALUATION_RUBRIC = {

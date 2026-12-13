@@ -86,6 +86,8 @@ describe("getMockChatResponse (#37)", () => {
       ],
     });
     assert.equal(res.emotionLevel, "high");
+    assert.equal(res.turnQuality, "friction");
+    assert.ok((res.turnCue ?? "").length > 0);
     assert.equal(res.shouldWrapUp, false);
     assert.match(res.reply.toLowerCase(), /afán|mirando/);
   });
@@ -105,6 +107,8 @@ describe("getMockChatResponse (#37)", () => {
       ],
     });
     assert.equal(res.emotionLevel, "low");
+    assert.equal(res.turnQuality, "assertive");
+    assert.ok((res.turnCue ?? "").length > 0);
   });
 });
 

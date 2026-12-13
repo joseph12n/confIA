@@ -115,6 +115,8 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
           : "Gracias por hablarme con calma y no mandarme de un lado a otro. Con gusto espero un momento para que revisemos bien el caso.",
       emotionLevel: "low",
       shouldWrapUp: serverTurns.length >= 3,
+      turnQuality: "assertive",
+      turnCue: "Regulación tranquila y trato respetuoso",
     };
   }
 
@@ -127,6 +129,8 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
         "Siento que ni me está mirando y me despacha con afán. Por favor regáleme un minuto de atención y dígame en palabras sencillas qué debo hacer.",
       emotionLevel: "high",
       shouldWrapUp: false,
+      turnQuality: "friction",
+      turnCue: "Actitud apresurada generó incomodidad",
     };
   }
 
@@ -134,20 +138,34 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
   const warmOrPositive = showsEmpathyAndClarity || hasPositiveNonVerbal;
 
   if (serverTurns.length >= 3) {
+    const isRushed =
+      lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen";
+    let closingReply =
+      "Bueno, todavía me queda una duda con lo que me dice, pero ya tengo que irme. Ojalá esta vez sí me reciban bien el papel.";
+    let closingEmotion: ChatResponse["emotionLevel"] = "medium";
+    let closingQuality: ChatResponse["turnQuality"] = "partial";
+    let closingCue = "Faltó confirmar claridad antes de despedir";
+
+    if (isRushed) {
+      closingReply =
+        "Bueno, igual sentí que estaba de afán mirando la pantalla, pero me llevo el dato. Ojalá esta vez sí me reciban bien el papel.";
+      closingEmotion = "high";
+      closingQuality = "friction";
+      closingCue = "El ciudadano sintió afán al cierre";
+    } else if (warmOrPositive) {
+      closingReply =
+        "Ahora sí le entendí perfecto, muchas gracias por explicarme sin vueltas. Ya me voy tranquilo con ese dato.";
+      closingEmotion = "low";
+      closingQuality = "assertive";
+      closingCue = "Cierre claro y ciudadano tranquilo";
+    }
+
     return {
-      reply:
-        lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen"
-          ? "Bueno, igual sentí que estaba de afán mirando la pantalla, pero me llevo el dato. Ojalá esta vez sí me reciban bien el papel."
-          : warmOrPositive
-          ? "Ahora sí le entendí perfecto, muchas gracias por explicarme sin vueltas. Ya me voy tranquilo con ese dato."
-          : "Bueno, todavía me queda una duda con lo que me dice, pero ya tengo que irme. Ojalá esta vez sí me reciban bien el papel.",
-      emotionLevel:
-        lastServerTurn?.nonVerbalAction === "rushed_gesture_look_screen"
-          ? "high"
-          : warmOrPositive
-          ? "low"
-          : "medium",
+      reply: closingReply,
+      emotionLevel: closingEmotion,
       shouldWrapUp: true,
+      turnQuality: closingQuality,
+      turnCue: closingCue,
     };
   }
 
@@ -157,6 +175,8 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
         "Discúlpeme, pero con esas palabras tan enredadas quedo en las mismas. Dígame en español sencillo qué papel traigo y a dónde voy.",
       emotionLevel: "high",
       shouldWrapUp: false,
+      turnQuality: "friction",
+      turnCue: "Tecnicismos generaron confusión y molestia",
     };
   }
 
@@ -167,6 +187,10 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
         : "Sí, pero es que llevo horas dando vueltas. ¿Usted me confirma si este trámite sí se radica acá o me va a mandar a otro piso?",
       emotionLevel: warmOrPositive ? "medium" : "high",
       shouldWrapUp: false,
+      turnQuality: warmOrPositive ? "assertive" : "partial",
+      turnCue: warmOrPositive
+        ? "Escucha cálida; falta detallar el soporte"
+        : "Falta confirmar ruta concreta sin rodeos",
     };
   }
 
@@ -176,6 +200,10 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
       : "Sigo preocupado porque no quiero perder el viaje otra vez. ¿Me puede confirmar paso a paso qué sigue?",
     emotionLevel: warmOrPositive ? "low" : "medium",
     shouldWrapUp: false,
+    turnQuality: warmOrPositive ? "assertive" : "partial",
+    turnCue: warmOrPositive
+      ? "Respuesta clara y empática"
+      : "Faltó concretar paso a paso",
   };
 }
 
