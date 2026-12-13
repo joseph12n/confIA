@@ -22,22 +22,22 @@ export function LessonProgress({
   className,
 }: LessonProgressProps) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuenow={current}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        className="flex items-center gap-1.5"
-      >
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={current}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      className={cn("flex shrink-0 items-center gap-2 sm:gap-2.5", className)}
+    >
+      <div aria-hidden="true" className="hidden items-center gap-1.5 sm:flex">
         {Array.from({ length: total }, (_, index) => {
           const isFilled = index < current;
 
           return (
             <span
               key={index}
-              className="h-2.5 w-8 overflow-hidden rounded-full bg-primary-soft sm:w-10"
+              className="h-2.5 w-5 overflow-hidden rounded-full bg-primary-soft md:w-7 lg:w-8"
             >
               <motion.span
                 className="block h-full rounded-full bg-primary"
@@ -49,7 +49,10 @@ export function LessonProgress({
           );
         })}
       </div>
-      <span className="tabular-nums text-xs font-semibold text-muted">
+      <span className="inline-flex shrink-0 items-center rounded-full bg-primary-soft px-2 py-0.5 tabular-nums text-[11px] font-bold text-primary-hover sm:hidden">
+        {current}/{total}
+      </span>
+      <span className="hidden shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold text-muted sm:inline">
         {current} / {total}
       </span>
     </div>

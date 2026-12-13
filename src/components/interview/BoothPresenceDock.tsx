@@ -7,7 +7,7 @@ import {
   type OrbState,
 } from "@/components/interview/ParticleOrb";
 import type { UseLiveCameraResult } from "@/components/interview/useLiveCamera";
-import { Button, IconButton } from "@/components/ui";
+import { Badge, Button, IconButton, type BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 const VOICE_BAR_HEIGHTS = [0.45, 0.75, 1, 0.85, 0.6, 0.95, 0.7, 0.5];
@@ -47,6 +47,10 @@ export interface PresencePanelBaseProps {
 interface BoothPresenceDockProps extends PresencePanelBaseProps {
   readonly isDesktop: boolean;
   readonly camera: UseLiveCameraResult;
+  readonly levelLabel?: string | null;
+  readonly tensionLabel?: string;
+  readonly tensionTone?: BadgeTone;
+  readonly emotionalLoadAlert?: { label: string; tone: BadgeTone } | null;
 }
 
 function VoiceMeterBars({ micLevel }: Readonly<{ micLevel: number }>) {
@@ -146,7 +150,7 @@ function PresenceStatusBlock({
           aria-live="polite"
           className={cn(
             "text-xs font-medium text-muted",
-            centered ? "text-center" : "truncate"
+            centered ? "text-center" : "line-clamp-2 sm:truncate"
           )}
         >
           {displayStatus}
@@ -447,11 +451,11 @@ export function BoothPresenceDock({
   micLevel,
   statusText,
   camera,
+  levelLabel,
+  tensionLabel,
+  tensionTone = "warning",
+  emotionalLoadAlert,
 }: BoothPresenceDockProps) {
-  if (isDesktop) {
-    return null;
-  }
-
   const displayStatus = resolveDisplayStatus(
     statusText,
     feedbackTone,
@@ -460,12 +464,12 @@ export function BoothPresenceDock({
   );
 
   return (
-    <div className="glass-surface flex shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 shadow-card sm:gap-3 sm:px-3.5 sm:py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <div className="glass-surface flex shrink-0 items-center justify-between gap-2.5 rounded-2xl px-3 py-2 shadow-card sm:gap-3 sm:px-4 lg:hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
         <ParticleOrb
           state={orbState}
           feedbackTone={feedbackTone}
-          size={50}
+          size={44}
           className="shrink-0"
         />
         <PresenceStatusBlock
@@ -478,7 +482,23 @@ export function BoothPresenceDock({
         />
       </div>
 
-      {camera.isCameraOn ? <CompactCameraInline camera={camera} /> : null}
+      {camera.isCameraOn && !isDesktop ? (
+        <CompactCameraInline camera={camera} />
+      ) : (
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {levelLabel ? (
+            <span className="hidden sm:inline-flex">
+              <Badge tone="interactive">{levelLabel}</Badge>
+            </span>
+          ) : null}
+          {tensionLabel ? (
+            <Badge tone={tensionTone}>Tensión: {tensionLabel}</Badge>
+          ) : null}
+          {emotionalLoadAlert ? (
+            <Badge tone={emotionalLoadAlert.tone}>{emotionalLoadAlert.label}</Badge>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
