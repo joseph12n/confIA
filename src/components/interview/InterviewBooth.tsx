@@ -523,7 +523,7 @@ export function InterviewBooth() {
   };
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col lg:h-[calc(100dvh-4rem)] lg:flex-row">
+    <div className="flex min-h-0 w-full flex-1 flex-col lg:h-[calc(100dvh-9.75rem)] lg:max-h-[calc(100dvh-9.75rem)] lg:overflow-hidden lg:flex-row">
       <CollapsiblePanel
         id="booth-sidebar"
         label="Configuración y contexto del caso"
@@ -681,7 +681,7 @@ export function InterviewBooth() {
           {/* Aro de partículas + estado de voz + vista previa de cámara sin grabación */}
           <div className="flex flex-wrap items-center justify-center gap-6">
             <div className="flex flex-col items-center gap-1">
-              <ParticleOrb state={orbState} size={116} />
+              <ParticleOrb state={orbState} size={96} />
               <div className="flex items-center gap-2">
                 {voice.isListening ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-hover">
