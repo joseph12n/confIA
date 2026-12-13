@@ -20,6 +20,12 @@ import type {
   GenerateScenarioRequest,
   ScenarioDraft,
 } from "@/lib/schemas";
+import {
+  assertNoInternalsLeak,
+  jsonRequest,
+  rawRequest,
+  readJson,
+} from "./helpers/http";
 
 /**
  * Variables que cambian el comportamiento de las rutas. Se limpian antes de cada test
@@ -52,37 +58,6 @@ function isolateEnv() {
       }
     },
   };
-}
-
-function jsonRequest(path: string, body: unknown): Request {
-  return new Request(`http://localhost:3000${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-function rawRequest(path: string, body: string): Request {
-  return new Request(`http://localhost:3000${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-  });
-}
-
-async function readJson(res: Response): Promise<Record<string, unknown>> {
-  return (await res.json()) as Record<string, unknown>;
-}
-
-/** Ningún error debe filtrar stack ni detalles internos al cliente. */
-function assertNoInternalsLeak(payload: Record<string, unknown>) {
-  assert.equal("stack" in payload, false, "la respuesta no debe incluir stack");
-  const serialized = JSON.stringify(payload);
-  assert.equal(
-    /at\s+\w+\s+\(|node_modules|\.ts:\d+/.test(serialized),
-    false,
-    "la respuesta no debe incluir rastros internos"
-  );
 }
 
 async function readCatalog(): Promise<EntitiesResponse> {
