@@ -111,10 +111,10 @@ describe("POST /api/scenarios/generate (S2, S3)", () => {
   beforeEach(env.clear);
   afterEach(env.restore);
 
-  it("body no-JSON degrada a 500 genérico: hallazgo H1 registrado en #78", async () => {
-    // Comportamiento actual: el handler no guarda el parseo de `req.json()`, así que un
-    // cuerpo malformado cae en el catch general y responde 500 en vez del 400 que ya usa
-    // /api/auth/login. Se fija acá para que un cambio sea visible; el arreglo se decide en #78.
+  it("responde 500 genérico cuando el cuerpo no es JSON (contrato de #78)", async () => {
+    // Criterio acordado en #78: el handler no guarda el parseo de `req.json()`, así que un
+    // cuerpo malformado cae en el catch general y responde 500. `login` sí responde 400 en
+    // el mismo caso: la asimetría es consciente y queda fijada, no es un olvido.
     const res = await generateScenarioPost(
       rawRequest("/api/scenarios/generate", "esto no es json")
     );
