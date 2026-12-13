@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "9cc12a47-691f-43de-beb4-4169e73fd79e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/despliegue-infraestructura.json",
+  "output": "/home/joseph/Documentos/confIA/docs/diagramas/despliegue-infraestructura.html",
+  "specification": {
+    "sha256": "39d73f48e41cf4ff9b39beb9b114521aef9997cf76a8d0267c3f80bc0d43b3c5",
+    "bytes": 5965
+  },
+  "artifact": {
+    "sha256": "806fd4b968f9f39734707f98e6275537d6a29b65ed9d4e331b0b749795b54292",
+    "bytes": 965367
+  }
+}

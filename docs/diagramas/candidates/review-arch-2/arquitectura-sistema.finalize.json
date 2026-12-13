@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-13T15:26:53.440Z",
+  "specification": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+    "sha256": "05bf211721a3a56000790a30e531bc33d7a3975eed22eca92227f5fc82789905",
+    "bytes": 8054
+  },
+  "artifact": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/arquitectura-sistema.html",
+    "sha256": "9156d179363fdf3128b267814f65f86e36b1d08907e3ccc958f6bf80c00a82cd",
+    "bytes": 977341
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "/home/joseph/.nvm/versions/node/v24.18.1/bin/node",
+        "/home/joseph/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+        "/home/joseph/Documentos/confIA/docs/diagramas/arquitectura-sistema.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/home/joseph/Documentos/confIA",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "d3b2cfc7-ea34-40b7-a04d-7e9064687cf9",
+        "stage": "render",
+        "type": "architecture",
+        "input": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+        "output": "/home/joseph/Documentos/confIA/docs/diagramas/arquitectura-sistema.html",
+        "error": "Architecture layout validation failed:\n- Label \"Evaluador + Coach (/api/evaluate)\" (~218px) is wider than component \"eval_api\" (205px) — shorten the label or widen size.",
+        "diagnostics": [
+          {
+            "code": "architecture/component-label-overflow",
+            "severity": "error",
+            "message": "Label \"Evaluador + Coach (/api/evaluate)\" (~218px) is wider than component \"eval_api\" (205px) — shorten the label or widen size.",
+            "subject": {
+              "diagramType": "architecture",
+              "nodeId": "eval_api",
+              "path": "/components/5/label"
+            },
+            "evidence": {
+              "text": "Evaluador + Coach (/api/evaluate)",
+              "estimatedWidthPx": 218,
+              "availableWidthPx": 205,
+              "verifiedRepair": {
+                "kind": "optional-component-size",
+                "scope": "complete-architecture-compile",
+                "changes": [
+                  {
+                    "op": "replace",
+                    "path": "/components/5/size",
+                    "value": [
+                      210,
+                      66
+                    ]
+                  }
+                ]
+              }
+            },
+            "supportedFixes": [
+              "If the authored component sizes are flexible, apply these edits together: set /components/5/size to [210,66].",
+              "shorten component \"eval_api\" label \"Evaluador + Coach (/api/evaluate)\" while preserving its meaning",
+              "or widen component \"eval_api\" to at least 210px"
+            ]
+          }
+        ],
+        "provenance": "failed",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "architecture/component-label-overflow",
+      "severity": "error",
+      "message": "Label \"Evaluador + Coach (/api/evaluate)\" (~218px) is wider than component \"eval_api\" (205px) — shorten the label or widen size.",
+      "subject": {
+        "diagramType": "architecture",
+        "nodeId": "eval_api",
+        "path": "/components/5/label"
+      },
+      "evidence": {
+        "text": "Evaluador + Coach (/api/evaluate)",
+        "estimatedWidthPx": 218,
+        "availableWidthPx": 205,
+        "verifiedRepair": {
+          "kind": "optional-component-size",
+          "scope": "complete-architecture-compile",
+          "changes": [
+            {
+              "op": "replace",
+              "path": "/components/5/size",
+              "value": [
+                210,
+                66
+              ]
+            }
+          ]
+        }
+      },
+      "supportedFixes": [
+        "If the authored component sizes are flexible, apply these edits together: set /components/5/size to [210,66].",
+        "shorten component \"eval_api\" label \"Evaluador + Coach (/api/evaluate)\" while preserving its meaning",
+        "or widen component \"eval_api\" to at least 210px"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-2/arquitectura-sistema.finalize.json",
+    "summaryReceipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-2/arquitectura-sistema.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-12-13T15:26:55.334Z",
+  "durationMs": 1894,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T19:11:12.383Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

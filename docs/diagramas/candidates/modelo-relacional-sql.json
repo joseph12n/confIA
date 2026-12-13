@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Modelo Relacional SQL PostgreSQL — ConfIA (Ley 1581)",
+    "locale": "es",
+    "output": "docs/diagramas/modelo-relacional-sql.html",
+    "quality_profile": "standard",
+    "repository": {
+      "url": "https://github.com/joseph12n/confIA.git",
+      "revision": "df3d38b5e67f1e749cea57a938f428e85a6bd215",
+      "provider": "github",
+      "link_mode": "web"
+    },
+    "views": [
+      {
+        "id": "nucleo",
+        "label": "Núcleo ConfIA",
+        "focus": ["entities", "scenarios", "users", "practice_sessions"],
+        "note": "Tablas operativas de catálogo, autenticación seudonimizada y práctica."
+      },
+      {
+        "id": "seguimiento",
+        "label": "Seguimiento 2026",
+        "focus": ["seguimiento_2026_asistencias"],
+        "note": "Tabla aislada de asistencias Power BI seudonimizadas (18.289 filas)."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 64,
+    "gapY": 36
+  },
+  "entities": [
+    {
+      "id": "entities",
+      "label": "entities",
+      "sublabel": "Entidades distritales",
+      "tag": "catalogo",
+      "row": 0,
+      "col": 0,
+      "sources": [{ "path": "db/schema.sql", "line": 8, "end_line": 14 }],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "slug", "type": "text", "key": "uk" },
+        { "name": "name", "type": "text" },
+        { "name": "description", "type": "text" },
+        { "name": "created_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "scenarios",
+      "label": "scenarios",
+      "sublabel": "Escenarios de práctica",
+      "tag": "catalogo",
+      "row": 1,
+      "col": 0,
+      "sources": [{ "path": "db/schema.sql", "line": 17, "end_line": 29 }],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "entity_id", "type": "uuid", "key": "fk", "references": "entities.id" },
+        { "name": "title", "type": "text" },
+        { "name": "tramite_context", "type": "text" },
+        { "name": "citizen_persona", "type": "text" },
+        { "name": "initial_message", "type": "text" },
+        { "name": "protocol_points_json", "type": "jsonb" },
+        { "name": "source_url", "type": "text" },
+        { "name": "created_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "users",
+      "label": "users",
+      "sublabel": "Credenciales hash sin PII",
+      "tag": "operacion",
+      "row": 0,
+      "col": 1,
+      "sources": [{ "path": "db/schema.sql", "line": 67, "end_line": 77 }],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "document_hash", "type": "text", "key": "uk" },
+        { "name": "password_hash", "type": "text" },
+        { "name": "display_alias", "type": "text" },
+        { "name": "entity_id", "type": "uuid", "key": "fk", "references": "entities.id" },
+        { "name": "role", "type": "text" },
+        { "name": "must_change_password", "type": "boolean" },
+        { "name": "created_at", "type": "timestamptz" },
+        { "name": "updated_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "practice_sessions",
+      "label": "practice_sessions",
+      "sublabel": "Sesiones y puntajes 1.0–10.0",
+      "tag": "operacion",
+      "row": 1,
+      "col": 1,
+      "sources": [{ "path": "db/schema.sql", "line": 32, "end_line": 81 }],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "entity_id", "type": "uuid", "key": "fk", "references": "entities.id" },
+        { "name": "scenario_id", "type": "uuid", "key": "fk", "references": "scenarios.id" },
+        { "name": "user_id", "type": "uuid", "key": "fk", "references": "users.id" },
+        { "name": "participant_key", "type": "text" },
+        { "name": "server_name", "type": "text" },
+        { "name": "transcript_json", "type": "jsonb" },
+        { "name": "score_empathy", "type": "numeric(3,1)" },
+        { "name": "score_clarity", "type": "numeric(3,1)" },
+        { "name": "score_deescalation", "type": "numeric(3,1)" },
+        { "name": "score_resolution", "type": "numeric(3,1)" },
+        { "name": "flag_defensive_prob", "type": "numeric(4,3)" },
+        { "name": "flag_no_route_prob", "type": "numeric(4,3)" },
+        { "name": "evaluation_engine", "type": "text" },
+        { "name": "feedback_json", "type": "jsonb" },
+        { "name": "created_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "seguimiento_2026_asistencias",
+      "label": "seguimiento_2026_asistencias",
+      "sublabel": "Power BI oficial seudonimizado",
+      "tag": "seguimiento_2026",
+      "row": 0,
+      "col": 2,
+      "sources": [{ "path": "db/schema.sql", "line": 92, "end_line": 117 }],
+      "attributes": [
+        { "name": "id", "type": "bigserial", "key": "pk" },
+        { "name": "persona_id", "type": "text" },
+        { "name": "fecha", "type": "date" },
+        { "name": "mes", "type": "text" },
+        { "name": "trimestre", "type": "text" },
+        { "name": "entidad", "type": "text" },
+        { "name": "vinculacion", "type": "text" },
+        { "name": "servicio_ciudadania", "type": "text" },
+        { "name": "gestor_territorial", "type": "text" },
+        { "name": "sesion", "type": "text" },
+        { "name": "tematica", "type": "text" },
+        { "name": "linea", "type": "text" },
+        { "name": "modalidad", "type": "text" },
+        { "name": "facilitador_id", "type": "text" },
+        { "name": "accesible", "type": "text" },
+        { "name": "quiz_p1", "type": "numeric" },
+        { "name": "quiz_p2", "type": "numeric" },
+        { "name": "quiz_p3", "type": "numeric" },
+        { "name": "quiz_p4", "type": "numeric" },
+        { "name": "quiz_p5", "type": "numeric" },
+        { "name": "quiz_aciertos", "type": "numeric" },
+        { "name": "quiz_pct_aciertos", "type": "numeric" },
+        { "name": "sat_objetivos", "type": "smallint" },
+        { "name": "sat_aplicabilidad", "type": "smallint" },
+        { "name": "sat_importancia", "type": "smallint" },
+        { "name": "sat_dominio", "type": "smallint" },
+        { "name": "sat_metodologia", "type": "smallint" },
+        { "name": "sat_horarios", "type": "smallint" },
+        { "name": "sat_objetivos_2", "type": "smallint" },
+        { "name": "sat_motivacion", "type": "smallint" },
+        { "name": "sat_general", "type": "smallint" },
+        { "name": "cargado_en", "type": "timestamptz" }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "scenarios_entity",
+      "from": "scenarios",
+      "to": "entities",
+      "label": "pertenece a",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "users_entity",
+      "from": "users",
+      "to": "entities",
+      "label": "adscrito a",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed"
+    },
+    {
+      "id": "sessions_entity",
+      "from": "practice_sessions",
+      "to": "entities",
+      "label": "evalúa en",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "sessions_scenario",
+      "from": "practice_sessions",
+      "to": "scenarios",
+      "label": "practica",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "sessions_user",
+      "from": "practice_sessions",
+      "to": "users",
+      "label": "registra",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Restricciones e Índices SQL",
+      "items": [
+        "CHECK en score_* (1.0..10.0), flag_* (0.0..1.0) y role ('server','entity_lead','admin')",
+        "CHECK en evaluation_engine ('gemini','mock') y ON DELETE CASCADE en catálogo",
+        "Índices en entity_id, created_at DESC, (entity_id, created_at DESC), user_id y participant_key"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Privacidad Ley 1581 (Cero PII)",
+      "items": [
+        "users.document_hash almacena únicamente HMAC-SHA256 irreversible (nunca cédula en claro)",
+        "practice_sessions.server_name guarda solo alias visible sin correos ni teléfonos",
+        "Cero columnas o buckets para audio y video (captura efímera)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Aislamiento de Seguimiento 2026",
+      "items": [
+        "seguimiento_2026_asistencias es independiente y no se borra en pnpm db:reset",
+        "persona_id y facilitador_id llegan ya hasheados externamente",
+        "GET /api/seguimiento aplica supresión estadística con < 5 personas"
+      ]
+    }
+  ]
+}

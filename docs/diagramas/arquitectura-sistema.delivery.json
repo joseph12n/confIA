@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4640f1da-24f4-4aa5-b7df-f41e57233706",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+  "output": "/home/joseph/Documentos/confIA/docs/diagramas/arquitectura-sistema.html",
+  "specification": {
+    "sha256": "a7cd207feaf52e21d4851f2c47eb82ae1c8596d9b831efcfc065327d86c735d8",
+    "bytes": 8054
+  },
+  "artifact": {
+    "sha256": "8ad43dcfedd413410e5f0810cc78e29acdc395c1d8d08252765b4981b4283273",
+    "bytes": 976275
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+    "sha256": "05bf211721a3a56000790a30e531bc33d7a3975eed22eca92227f5fc82789905",
+    "bytes": 8054
+  },
+  "artifact": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/arquitectura-sistema.html",
+    "sha256": "9156d179363fdf3128b267814f65f86e36b1d08907e3ccc958f6bf80c00a82cd",
+    "bytes": 977341
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "architecture/component-label-overflow",
+      "severity": "error",
+      "message": "Label \"Evaluador + Coach (/api/evaluate)\" (~218px) is wider than component \"eval_api\" (205px) — shorten the label or widen size.",
+      "subject": {
+        "diagramType": "architecture",
+        "nodeId": "eval_api",
+        "path": "/components/5/label"
+      },
+      "evidence": {
+        "text": "Evaluador + Coach (/api/evaluate)",
+        "estimatedWidthPx": 218,
+        "availableWidthPx": 205,
+        "verifiedRepair": {
+          "kind": "optional-component-size",
+          "scope": "complete-architecture-compile",
+          "changes": [
+            {
+              "op": "replace",
+              "path": "/components/5/size",
+              "value": [
+                210,
+                66
+              ]
+            }
+          ]
+        }
+      },
+      "supportedFixes": [
+        "If the authored component sizes are flexible, apply these edits together: set /components/5/size to [210,66].",
+        "shorten component \"eval_api\" label \"Evaluador + Coach (/api/evaluate)\" while preserving its meaning",
+        "or widen component \"eval_api\" to at least 210px"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-2/arquitectura-sistema.finalize.json",
+    "summaryReceipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-2/arquitectura-sistema.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T19:11:12.383Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1894,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

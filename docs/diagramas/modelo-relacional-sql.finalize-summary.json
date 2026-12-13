@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "erd",
+  "quality": "standard",
+  "specification": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/modelo-relacional-sql.json",
+    "sha256": "4a3e458e201cc6b7fadf883d33bf88b2a6a3c2365c0082a845ee51810016b1f7",
+    "bytes": 8849
+  },
+  "artifact": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/modelo-relacional-sql.html",
+    "sha256": "01b7d3bca423f61732eedfd2a882eaa0a961591d010f3e7dfe792df420cba3ca",
+    "bytes": 981641
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/joseph/Documentos/confIA/docs/diagramas/modelo-relacional-sql.finalize.json",
+    "summaryReceipt": "/home/joseph/Documentos/confIA/docs/diagramas/modelo-relacional-sql.finalize-summary.json",
+    "browserCheckReceipt": "/home/joseph/Documentos/confIA/docs/diagramas/modelo-relacional-sql.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "df3d38b5e67f1e749cea57a938f428e85a6bd215",
+    "count": 5
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T19:11:12.383Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1762,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a1bc9f3b-cbb9-4d0b-9409-cfcf151d347f",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/flujo-practica-evaluacion.json",
+  "output": "/home/joseph/Documentos/confIA/docs/diagramas/flujo-practica-evaluacion.html",
+  "specification": {
+    "sha256": "86194d431a1092b9b72107c47bae87380a1a0dad075d6cb678484aab97ff13e7",
+    "bytes": 6713
+  },
+  "artifact": {
+    "sha256": "274fe5609ca7d058097d8e981feb2afdba68274fbc0b62497387dccc34b21b74",
+    "bytes": 948588
+  }
+}

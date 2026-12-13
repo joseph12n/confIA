@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura del Sistema ConfIA (Alcaldía de Bogotá)",
+    "locale": "es",
+    "output": "docs/diagramas/arquitectura-sistema.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/joseph12n/confIA.git",
+      "revision": "df3d38b5e67f1e749cea57a938f428e85a6bd215",
+      "provider": "github",
+      "link_mode": "web"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "usuarios",
+      "type": "external",
+      "label": "Usuarios Distritales",
+      "sublabel": "Servidor · Líder · Alcaldía",
+      "tag": "Web / Voz es-CO",
+      "pos": [40, 210],
+      "size": [168, 66],
+      "sources": [
+        { "path": "src/app/login/page.tsx", "line": 1, "end_line": 366 }
+      ]
+    },
+    {
+      "id": "middleware_rbac",
+      "type": "security",
+      "label": "Middleware RBAC + JWT",
+      "sublabel": "HS256 · cookie HttpOnly",
+      "tag": "Ley 1581",
+      "pos": [290, 210],
+      "size": [178, 66],
+      "drilldowns": [
+        {
+          "href": "despliegue-infraestructura.html",
+          "label": "Despliegue Azure / Vercel",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        { "path": "src/middleware.ts", "line": 13, "end_line": 72 },
+        { "path": "src/lib/auth/jwt.ts", "line": 1, "end_line": 75 }
+      ]
+    },
+    {
+      "id": "frontend_ui",
+      "type": "frontend",
+      "label": "Vistas Next.js 15",
+      "sublabel": "/ · /entidades · /impacto · /login",
+      "tag": "React 19",
+      "pos": [550, 210],
+      "size": [190, 66],
+      "sources": [
+        { "path": "src/app/page.tsx", "line": 1, "end_line": 9 },
+        { "path": "src/app/entidades/page.tsx", "line": 1, "end_line": 628 },
+        { "path": "src/app/impacto/page.tsx", "line": 1, "end_line": 497 }
+      ]
+    },
+    {
+      "id": "auth_api",
+      "type": "security",
+      "label": "API Auth (/api/auth/*)",
+      "sublabel": "HMAC-SHA256 + scrypt",
+      "tag": "Cero PII",
+      "pos": [290, 440],
+      "size": [178, 66],
+      "sources": [
+        { "path": "src/app/api/auth/login/route.ts", "line": 1, "end_line": 87 }
+      ]
+    },
+    {
+      "id": "cabina_api",
+      "type": "backend",
+      "label": "Cabina y Voz (/api/chat · voice)",
+      "sublabel": "1–10 turnos · cierre dinámico",
+      "tag": "Cámara efímera",
+      "pos": [830, 50],
+      "size": [218, 66],
+      "href": "flujo-practica-evaluacion.html",
+      "sources": [
+        { "path": "src/app/api/chat/route.ts", "line": 1, "end_line": 53 },
+        { "path": "src/app/api/voice/tts/route.ts", "line": 1, "end_line": 64 },
+        { "path": "src/app/api/voice/gesture/route.ts", "line": 1, "end_line": 93 }
+      ]
+    },
+    {
+      "id": "eval_api",
+      "type": "backend",
+      "label": "Evaluador + Coach (/api/evaluate)",
+      "sublabel": "Promise.allSettled · scaleRawScore",
+      "tag": "Fail-Soft",
+      "pos": [830, 165],
+      "size": [218, 66],
+      "href": "flujo-practica-evaluacion.html",
+      "sources": [
+        { "path": "src/app/api/evaluate/route.ts", "line": 1, "end_line": 337 },
+        { "path": "src/lib/ai/evaluator.ts", "line": 1, "end_line": 78 }
+      ]
+    },
+    {
+      "id": "factory_api",
+      "type": "backend",
+      "label": "Fábrica (/api/scenarios/*)",
+      "sublabel": "URL oficial o texto validado",
+      "tag": "Filtro IA 422",
+      "pos": [830, 280],
+      "size": [218, 66],
+      "sources": [
+        { "path": "src/app/api/scenarios/generate/route.ts", "line": 1, "end_line": 100 },
+        { "path": "src/lib/text-validation.ts", "line": 1, "end_line": 143 }
+      ]
+    },
+    {
+      "id": "impact_api",
+      "type": "backend",
+      "label": "Analítica (/api/impacto · uso)",
+      "sublabel": "dashboard · seguimiento · uso",
+      "tag": "no-store",
+      "pos": [830, 440],
+      "size": [218, 66],
+      "sources": [
+        { "path": "src/app/api/dashboard/route.ts", "line": 1, "end_line": 88 },
+        { "path": "src/app/api/seguimiento/route.ts", "line": 1, "end_line": 69 },
+        { "path": "src/app/api/uso/route.ts", "line": 1, "end_line": 58 }
+      ]
+    },
+    {
+      "id": "pg_db",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "5 tablas · pg SQL directo",
+      "tag": "SSL auto",
+      "pos": [1140, 440],
+      "size": [178, 66],
+      "href": "modelo-relacional-sql.html",
+      "sources": [
+        { "path": "db/schema.sql", "line": 1, "end_line": 117 },
+        { "path": "src/lib/db.ts", "line": 1, "end_line": 57 }
+      ]
+    },
+    {
+      "id": "gemini_api",
+      "type": "cloud",
+      "label": "Google Gemini API",
+      "sublabel": "3.5-flash-lite · 3.8-tts",
+      "tag": "JSON estricto",
+      "pos": [1140, 120],
+      "size": [178, 66],
+      "sources": [
+        { "path": "src/lib/ai/gemini-client.ts", "line": 1, "end_line": 65 },
+        { "path": "src/lib/ai/tts.ts", "line": 1, "end_line": 30 }
+      ]
+    },
+    {
+      "id": "firecrawl_api",
+      "type": "external",
+      "label": "Firecrawl v2 API",
+      "sublabel": "onlyMainContent <= 7k chars",
+      "tag": "10s timeout",
+      "pos": [1140, 280],
+      "size": [178, 66],
+      "sources": [
+        { "path": "src/lib/ai/firecrawl.ts", "line": 1, "end_line": 90 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "Control de Acceso y Privacidad (Ley 1581)",
+      "wraps": ["middleware_rbac", "auth_api"]
+    },
+    {
+      "kind": "region",
+      "label": "Runtime Next.js 15 Standalone (Vercel / Azure)",
+      "wraps": ["frontend_ui", "cabina_api", "eval_api", "factory_api", "impact_api"]
+    }
+  ],
+  "connections": [
+    { "from": "usuarios", "to": "middleware_rbac", "label": "HTTPS", "variant": "emphasis" },
+    { "from": "middleware_rbac", "to": "frontend_ui", "label": "RBAC JWT", "variant": "security" },
+    { "from": "frontend_ui", "to": "auth_api", "label": "login / logout", "variant": "security" },
+    { "from": "frontend_ui", "to": "cabina_api", "label": "chat / voz / gesto", "variant": "emphasis" },
+    { "from": "frontend_ui", "to": "eval_api", "label": "evaluar sesión" },
+    { "from": "frontend_ui", "to": "factory_api", "label": "generar / publicar" },
+    { "from": "frontend_ui", "to": "impact_api", "label": "métricas no-store" },
+    { "from": "auth_api", "to": "pg_db", "label": "users hash", "variant": "security" },
+    { "from": "eval_api", "to": "pg_db", "label": "INSERT session", "variant": "emphasis" },
+    { "from": "factory_api", "to": "pg_db", "label": "scenarios" },
+    { "from": "impact_api", "to": "pg_db", "label": "SELECT agregados" },
+    { "from": "cabina_api", "to": "gemini_api", "label": "chat + TTS + visión", "variant": "emphasis" },
+    { "from": "eval_api", "to": "gemini_api", "label": "eval + coach" },
+    { "from": "factory_api", "to": "gemini_api", "label": "borrador + filtro 422" },
+    { "from": "factory_api", "to": "firecrawl_api", "label": "scrape URL", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Navegación Interactiva",
+      "items": [
+        "Clic en Middleware RBAC abre Despliegue Azure / Vercel",
+        "Clic en Cabina o Evaluador abre Secuencia 1–10 turnos",
+        "Clic en PostgreSQL 16 abre el Modelo Relacional SQL"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Privacidad Ley 1581",
+      "items": [
+        "Cédula hasheada con HMAC-SHA256 + AUTH_PEPPER en /api/auth/*",
+        "Audio y cuadros de cámara efímeros, jamás persistidos en BD",
+        "Tablero /impacto expone solo agregados sin PII ni rankings"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Resiliencia Fail-Soft",
+      "items": [
+        "Evaluador y Coach corren en paralelo vía Promise.allSettled",
+        "Sin claves de IA degrada limpiamente a heurística local y mocks",
+        "Lecturas en vivo sin caché (force-dynamic y Cache-Control: no-store)"
+      ]
+    }
+  ]
+}
