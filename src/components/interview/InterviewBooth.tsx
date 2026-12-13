@@ -336,10 +336,9 @@ export function InterviewBooth() {
           entities: Entity[];
           scenarios: Scenario[];
         };
-        const roadmapSummary =
-          roadmapRes && roadmapRes.ok
-            ? ((await roadmapRes.json()) as RoadmapSummary)
-            : null;
+        const roadmapSummary = roadmapRes?.ok
+          ? ((await roadmapRes.json()) as RoadmapSummary)
+          : null;
         if (!active) return;
 
         setEntities(data.entities);

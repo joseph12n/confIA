@@ -1,6 +1,6 @@
 import { buildDashboardResponse } from "@/lib/dashboard";
 import { getNonVerbalActionMeta } from "@/lib/non-verbal";
-import { computeSessionPoints } from "@/lib/roadmap";
+import { aggregateRoadmapFromRows } from "@/lib/roadmap";
 import type {
   ChatRequest,
   ChatResponse,
@@ -16,10 +16,9 @@ import type {
   RoadmapSummary,
   Scenario,
   ScenarioDraft,
-  ScenarioProgressEntry,
   TranscriptTurn,
 } from "@/lib/schemas";
-import { computeOverallScore, MAX_SCORE, PASSING_SCORE } from "@/lib/scoring";
+import { computeOverallScore } from "@/lib/scoring";
 import { buildSeedSessions, SEED_ENTITIES, SEED_SCENARIOS } from "@/lib/seed-data";
 
 interface StoredSession {
@@ -789,14 +788,7 @@ export function getMockDashboardResponse(now = new Date()): DashboardResponse {
 
 export function getMockRoadmapProgress(participantKey: string | null): RoadmapSummary {
   if (!participantKey) {
-    return {
-      entries: [],
-      totalPoints: 0,
-      totalSessions: 0,
-      passedCount: 0,
-      passingScore: PASSING_SCORE,
-      maxScore: MAX_SCORE,
-    };
+    return aggregateRoadmapFromRows([]);
   }
 
   const sessions = [...getMockStore().sessions]
@@ -807,39 +799,10 @@ export function getMockRoadmapProgress(participantKey: string | null): RoadmapSu
     )
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
-  const byScenario = new Map<string, ScenarioProgressEntry>();
-  let totalPoints = 0;
-
-  for (const session of sessions) {
-    const score = computeOverallScore(session.scores);
-    totalPoints += computeSessionPoints(score);
-    const prev = byScenario.get(session.scenarioId);
-    if (!prev) {
-      byScenario.set(session.scenarioId, {
-        scenarioId: session.scenarioId,
-        bestScore: score,
-        lastScore: score,
-        attempts: 1,
-        passed: score >= PASSING_SCORE,
-      });
-    } else {
-      byScenario.set(session.scenarioId, {
-        scenarioId: session.scenarioId,
-        bestScore: Math.max(prev.bestScore, score),
-        lastScore: prev.lastScore,
-        attempts: prev.attempts + 1,
-        passed: prev.passed || score >= PASSING_SCORE,
-      });
-    }
-  }
-
-  const entries = Array.from(byScenario.values());
-  return {
-    entries,
-    totalPoints,
-    totalSessions: sessions.length,
-    passedCount: entries.filter((entry) => entry.passed).length,
-    passingScore: PASSING_SCORE,
-    maxScore: MAX_SCORE,
-  };
+  return aggregateRoadmapFromRows(
+    sessions.map((session) => ({
+      scenarioId: session.scenarioId,
+      overallScore: computeOverallScore(session.scores),
+    }))
+  );
 }

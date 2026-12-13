@@ -45,6 +45,75 @@ const COMPETENCY_KEYS: CompetencyKey[] = [
   "resolution",
 ];
 
+interface ReportHeaderMeta {
+  passedLevel: boolean;
+  missingPoints: number;
+  actionLabel: string;
+  headline: string;
+  iconKind: "next" | "new" | "retry";
+  onAction: () => void;
+}
+
+function resolveReportHeaderMeta(params: {
+  overallScore: number;
+  entityName: string;
+  passingScore: number;
+  nextScenarioTitle?: string | null;
+  allEntityLevelsCompleted: boolean;
+  onContinueNext?: () => void;
+  onReset: () => void;
+}): ReportHeaderMeta {
+  const passedLevel = params.overallScore >= params.passingScore;
+  const missingPoints = Math.max(
+    0,
+    Math.round((params.passingScore - params.overallScore) * 10) / 10
+  );
+
+  if (!passedLevel) {
+    return {
+      passedLevel: false,
+      missingPoints,
+      actionLabel: "Reintentar nivel",
+      headline: `Necesitas entre ${params.passingScore.toFixed(1)} y ${MAX_SCORE.toFixed(1)} puntos para cerrar este nivel y avanzar al siguiente.`,
+      iconKind: "retry",
+      onAction: params.onReset,
+    };
+  }
+
+  let headline = "Nivel cerrado en tu ruta de aprendizaje.";
+  if (params.nextScenarioTitle) {
+    headline = `Nivel cerrado. Desbloqueaste: "${params.nextScenarioTitle}".`;
+  } else if (params.allEntityLevelsCompleted) {
+    headline = `¡Completaste todos los niveles de ${params.entityName}!`;
+  }
+
+  let actionLabel = "Nueva práctica";
+  if (params.onContinueNext && params.nextScenarioTitle) {
+    actionLabel = "Continuar al siguiente nivel";
+  } else if (params.onContinueNext && params.allEntityLevelsCompleted) {
+    actionLabel = "Explorar otra entidad";
+  }
+
+  return {
+    passedLevel: true,
+    missingPoints: 0,
+    actionLabel,
+    headline,
+    iconKind: params.onContinueNext ? "next" : "new",
+    onAction: params.onContinueNext ?? params.onReset,
+  };
+}
+
+function ReportActionIcon({ iconKind }: Readonly<{ iconKind: ReportHeaderMeta["iconKind"] }>) {
+  if (iconKind === "next") {
+    return <ArrowRight className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
+  }
+  if (iconKind === "new") {
+    return <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />;
+  }
+  return <RotateCcw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
+}
+
 export function EvaluationReport({
   evaluation,
   onReset,
@@ -56,37 +125,15 @@ export function EvaluationReport({
 }: EvaluationReportProps) {
   const overallBand = getScoreBand(evaluation.overallScore);
   const pillarScores = computePillarScores(evaluation.scores);
-  const passedLevel = evaluation.overallScore >= passingScore;
-  const missingPoints = Math.max(
-    0,
-    Math.round((passingScore - evaluation.overallScore) * 10) / 10
-  );
-
-  let actionLabel = "Nueva práctica";
-  if (passedLevel && onContinueNext && nextScenarioTitle) {
-    actionLabel = "Continuar al siguiente nivel";
-  } else if (passedLevel && onContinueNext && allEntityLevelsCompleted) {
-    actionLabel = "Explorar otra entidad";
-  } else if (!passedLevel) {
-    actionLabel = "Reintentar nivel";
-  }
-
-  const handlePrimaryAction =
-    passedLevel && onContinueNext ? onContinueNext : onReset;
-
-  let passedHeadline = "Nivel cerrado en tu ruta de aprendizaje.";
-  if (nextScenarioTitle) {
-    passedHeadline = `Nivel cerrado. Desbloqueaste: "${nextScenarioTitle}".`;
-  } else if (allEntityLevelsCompleted) {
-    passedHeadline = `¡Completaste todos los niveles de ${evaluation.entityName}!`;
-  }
-
-  let primaryIcon = <RotateCcw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
-  if (passedLevel && onContinueNext) {
-    primaryIcon = <ArrowRight className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />;
-  } else if (passedLevel) {
-    primaryIcon = <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />;
-  }
+  const headerMeta = resolveReportHeaderMeta({
+    overallScore: evaluation.overallScore,
+    entityName: evaluation.entityName,
+    passingScore,
+    nextScenarioTitle,
+    allEntityLevelsCompleted,
+    onContinueNext,
+    onReset,
+  });
 
   return (
     <section
@@ -108,7 +155,7 @@ export function EvaluationReport({
                 ? "Gemini (Calibrado)"
                 : "Simulado (sin IA)"}
             </Badge>
-            {passedLevel ? (
+            {headerMeta.passedLevel ? (
               <Badge tone="positive">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -117,7 +164,7 @@ export function EvaluationReport({
               </Badge>
             ) : (
               <Badge tone="warning">
-                Faltan {missingPoints.toFixed(1)} pts (mín. {passingScore.toFixed(1)})
+                Faltan {headerMeta.missingPoints.toFixed(1)} pts (mín. {passingScore.toFixed(1)})
               </Badge>
             )}
             {typeof pointsEarned === "number" ? (
@@ -136,15 +183,15 @@ export function EvaluationReport({
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             {evaluation.feedback.summary}
           </p>
-          {passedLevel ? (
-            <p className="mt-2 text-xs font-semibold text-positive">
-              {passedHeadline}
-            </p>
-          ) : (
-            <p className="mt-2 text-xs font-medium text-warning">
-              Necesitas entre {passingScore.toFixed(1)} y {MAX_SCORE.toFixed(1)} puntos para cerrar este nivel y avanzar al siguiente.
-            </p>
-          )}
+          <p
+            className={
+              headerMeta.passedLevel
+                ? "mt-2 text-xs font-semibold text-positive"
+                : "mt-2 text-xs font-medium text-warning"
+            }
+          >
+            {headerMeta.headline}
+          </p>
         </div>
 
         <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
@@ -162,10 +209,10 @@ export function EvaluationReport({
           </div>
           <Button
             variant="primary"
-            onClick={handlePrimaryAction}
-            trailingIcon={primaryIcon}
+            onClick={headerMeta.onAction}
+            trailingIcon={<ReportActionIcon iconKind={headerMeta.iconKind} />}
           >
-            {actionLabel}
+            {headerMeta.actionLabel}
           </Button>
         </div>
       </Card>

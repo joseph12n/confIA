@@ -1,4 +1,4 @@
-import type { Scenario, ScenarioProgressEntry } from "@/lib/schemas";
+import type { RoadmapSummary, Scenario, ScenarioProgressEntry } from "@/lib/schemas";
 import { MAX_SCORE, PASSING_SCORE } from "@/lib/scoring";
 
 export type RoadmapChannel = "Presencial" | "Telefónico" | "Virtual";
@@ -13,73 +13,31 @@ export const POINTS_EXCELLENCE = 35;
 export const POINTS_PASSING = 25;
 export const POINTS_ATTEMPT = 10;
 
-export const SCENARIO_ROADMAP_META: Record<string, ScenarioRoadmapMeta> = {
-  // Red CADE (SuperCADE)
-  "22222222-2222-4222-8222-222222222201": {
-    order: 1,
-    stageLabel: "Trato preferencial",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222202": {
-    order: 2,
-    stageLabel: "Enfoque diferencial",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222208": {
-    order: 3,
-    stageLabel: "Canal telefónico / SDQS",
-    channel: "Telefónico",
-  },
-  "22222222-2222-4222-8222-222222222209": {
-    order: 4,
-    stageLabel: "Alta tensión P2.9",
-    channel: "Presencial",
-  },
+const SEED_ID_PREFIX = "22222222-2222-4222-8222-22222222";
 
-  // Alcaldías Locales
-  "22222222-2222-4222-8222-222222222204": {
-    order: 1,
-    stageLabel: "Ruta sin ping-pong",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222207": {
-    order: 2,
-    stageLabel: "Enfoque territorial / étnico",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222203": {
-    order: 3,
-    stageLabel: "Crisis Ley 1755",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222210": {
-    order: 4,
-    stageLabel: "Canal virtual vencido",
-    channel: "Virtual",
-  },
+const ROADMAP_META_ROWS: ReadonlyArray<
+  readonly [suffix: string, order: number, stageLabel: string, channel: RoadmapChannel]
+> = [
+  ["2201", 1, "Trato preferencial", "Presencial"],
+  ["2202", 2, "Enfoque diferencial", "Presencial"],
+  ["2208", 3, "Canal telefónico / SDQS", "Telefónico"],
+  ["2209", 4, "Alta tensión P2.9", "Presencial"],
+  ["2204", 1, "Ruta sin ping-pong", "Presencial"],
+  ["2207", 2, "Enfoque territorial / étnico", "Presencial"],
+  ["2203", 3, "Crisis Ley 1755", "Presencial"],
+  ["2210", 4, "Canal virtual vencido", "Virtual"],
+  ["2205", 1, "Lenguaje claro", "Presencial"],
+  ["2206", 2, "Contención territorial", "Presencial"],
+  ["2211", 3, "Arriendo solidario virtual", "Virtual"],
+  ["2212", 4, "Reclamo documental crítico", "Presencial"],
+];
 
-  // Secretaría Distrital del Hábitat
-  "22222222-2222-4222-8222-222222222205": {
-    order: 1,
-    stageLabel: "Lenguaje claro",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222206": {
-    order: 2,
-    stageLabel: "Contención territorial",
-    channel: "Presencial",
-  },
-  "22222222-2222-4222-8222-222222222211": {
-    order: 3,
-    stageLabel: "Arriendo solidario virtual",
-    channel: "Virtual",
-  },
-  "22222222-2222-4222-8222-222222222212": {
-    order: 4,
-    stageLabel: "Reclamo documental crítico",
-    channel: "Presencial",
-  },
-};
+export const SCENARIO_ROADMAP_META: Record<string, ScenarioRoadmapMeta> = Object.fromEntries(
+  ROADMAP_META_ROWS.map(([suffix, order, stageLabel, channel]) => [
+    `${SEED_ID_PREFIX}${suffix}`,
+    { order, stageLabel, channel },
+  ])
+);
 
 export type RoadmapLevelStatus = "completed" | "active" | "locked";
 
@@ -112,6 +70,10 @@ export function computeSessionPoints(overallScore: number): number {
   return POINTS_ATTEMPT;
 }
 
+function roundOneDecimal(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
 function compareScenariosForRoadmap(a: Scenario, b: Scenario): number {
   const orderA = SCENARIO_ROADMAP_META[a.id]?.order ?? Number.MAX_SAFE_INTEGER;
   const orderB = SCENARIO_ROADMAP_META[b.id]?.order ?? Number.MAX_SAFE_INTEGER;
@@ -128,8 +90,53 @@ function compareScenariosForRoadmap(a: Scenario, b: Scenario): number {
   return a.title.localeCompare(b.title, "es-CO");
 }
 
-function roundOneDecimal(value: number): number {
-  return Math.round(value * 10) / 10;
+function resolveLevelStatus(passed: boolean, allPreviousPassed: boolean): RoadmapLevelStatus {
+  if (passed) return "completed";
+  return allPreviousPassed ? "active" : "locked";
+}
+
+function resolveLevelPoints(
+  status: RoadmapLevelStatus,
+  hasAttempts: boolean,
+  bestScore: number | null
+): number {
+  if (status === "completed") {
+    return computeSessionPoints(bestScore ?? PASSING_SCORE);
+  }
+  return status === "active" && hasAttempts ? POINTS_ATTEMPT : 0;
+}
+
+function createLevelItem(
+  scenario: Scenario,
+  levelNumber: number,
+  entry: ScenarioProgressEntry | undefined,
+  allPreviousPassed: boolean
+): { item: RoadmapLevelItem; points: number; passed: boolean } {
+  const meta = SCENARIO_ROADMAP_META[scenario.id];
+  const hasAttempts = Boolean(entry && entry.attempts > 0);
+  const bestScore = hasAttempts && entry ? entry.bestScore : null;
+  const lastScore = hasAttempts && entry ? entry.lastScore : null;
+  const passed = Boolean(entry && (entry.passed || entry.bestScore >= PASSING_SCORE));
+  const status = resolveLevelStatus(passed, allPreviousPassed);
+  const remainingToPass = passed
+    ? 0
+    : roundOneDecimal(Math.max(0, PASSING_SCORE - (bestScore ?? 0)));
+
+  return {
+    item: {
+      scenario,
+      levelNumber,
+      stageLabel: meta?.stageLabel ?? "Protocolo entidad",
+      channel: meta?.channel ?? "Presencial",
+      status,
+      attempts: entry?.attempts ?? 0,
+      bestScore,
+      lastScore,
+      remainingToPass,
+    },
+    points: resolveLevelPoints(status, hasAttempts, bestScore),
+    passed,
+  };
 }
 
 export function buildEntityRoadmap(
@@ -146,66 +153,33 @@ export function buildEntityRoadmap(
 
   for (let index = 0; index < ordered.length; index += 1) {
     const scenario = ordered[index];
-    const levelNumber = index + 1;
-    const meta = SCENARIO_ROADMAP_META[scenario.id];
-    const entry = entriesByScenario.get(scenario.id);
-    const hasAttempts = Boolean(entry && entry.attempts > 0);
-    const bestScore = hasAttempts && entry ? entry.bestScore : null;
-    const lastScore = hasAttempts && entry ? entry.lastScore : null;
-    const passed = Boolean(entry && (entry.passed || entry.bestScore >= PASSING_SCORE));
-
-    let status: RoadmapLevelStatus;
-    if (passed) {
-      status = "completed";
-      completedCount += 1;
-      pointsEarnedInEntity += computeSessionPoints(entry?.bestScore ?? PASSING_SCORE);
-    } else if (allPreviousPassed) {
-      status = "active";
-      if (!activeScenarioId) {
-        activeScenarioId = scenario.id;
-      }
-      if (hasAttempts) {
-        pointsEarnedInEntity += POINTS_ATTEMPT;
-      }
-    } else {
-      status = "locked";
-    }
-
-    if (!passed) {
-      allPreviousPassed = false;
-    }
-
-    const remainingToPass = passed
-      ? 0
-      : roundOneDecimal(Math.max(0, PASSING_SCORE - (bestScore ?? 0)));
-
-    levels.push({
+    const built = createLevelItem(
       scenario,
-      levelNumber,
-      stageLabel: meta?.stageLabel ?? "Protocolo entidad",
-      channel: meta?.channel ?? "Presencial",
-      status,
-      attempts: entry?.attempts ?? 0,
-      bestScore,
-      lastScore,
-      remainingToPass,
-    });
+      index + 1,
+      entriesByScenario.get(scenario.id),
+      allPreviousPassed
+    );
+
+    levels.push(built.item);
+    pointsEarnedInEntity += built.points;
+    if (built.passed) {
+      completedCount += 1;
+    } else {
+      allPreviousPassed = false;
+      activeScenarioId ??= scenario.id;
+    }
   }
 
   const totalCount = levels.length;
-  const pointsTargetInEntity = totalCount * POINTS_PASSING;
-  const progressPercent =
-    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-
   return {
     levels,
     completedCount,
     totalCount,
     pointsEarnedInEntity,
-    pointsTargetInEntity,
+    pointsTargetInEntity: totalCount * POINTS_PASSING,
     activeScenarioId,
     allCompleted: totalCount > 0 && completedCount === totalCount,
-    progressPercent,
+    progressPercent: totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0,
   };
 }
 
@@ -218,11 +192,10 @@ export function findNextScenarioInRoadmap(
   );
 
   if (currentIndex >= 0) {
-    for (let i = currentIndex + 1; i < roadmap.levels.length; i += 1) {
-      if (roadmap.levels[i].status !== "completed") {
-        return roadmap.levels[i].scenario;
-      }
-    }
+    const upcoming = roadmap.levels
+      .slice(currentIndex + 1)
+      .find((item) => item.status !== "completed");
+    if (upcoming) return upcoming.scenario;
   }
 
   const firstPending = roadmap.levels.find((item) => item.status !== "completed");
@@ -252,6 +225,45 @@ export function mergeScenarioProgressEntry(
         passed: safeScore >= PASSING_SCORE,
       };
 
-  const filtered = entries.filter((item) => item.scenarioId !== scenarioId);
-  return [...filtered, nextEntry];
+  return [...entries.filter((item) => item.scenarioId !== scenarioId), nextEntry];
+}
+
+export function aggregateRoadmapFromRows(
+  rows: ReadonlyArray<{ scenarioId: string; overallScore: number }>
+): RoadmapSummary {
+  const byScenario = new Map<string, ScenarioProgressEntry>();
+  let totalPoints = 0;
+
+  for (const row of rows) {
+    const score = roundOneDecimal(row.overallScore);
+    totalPoints += computeSessionPoints(score);
+    const prev = byScenario.get(row.scenarioId);
+    if (prev) {
+      byScenario.set(row.scenarioId, {
+        scenarioId: row.scenarioId,
+        bestScore: Math.max(prev.bestScore, score),
+        lastScore: prev.lastScore,
+        attempts: prev.attempts + 1,
+        passed: prev.passed || score >= PASSING_SCORE,
+      });
+    } else {
+      byScenario.set(row.scenarioId, {
+        scenarioId: row.scenarioId,
+        bestScore: score,
+        lastScore: score,
+        attempts: 1,
+        passed: score >= PASSING_SCORE,
+      });
+    }
+  }
+
+  const entries = Array.from(byScenario.values());
+  return {
+    entries,
+    totalPoints,
+    totalSessions: rows.length,
+    passedCount: entries.filter((entry) => entry.passed).length,
+    passingScore: PASSING_SCORE,
+    maxScore: MAX_SCORE,
+  };
 }

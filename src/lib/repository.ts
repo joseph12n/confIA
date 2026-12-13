@@ -1,7 +1,7 @@
 import type { UserRole } from "@/lib/auth/jwt";
 import { query } from "@/lib/db";
 import type { DashboardInput, DashboardSessionInput } from "@/lib/dashboard";
-import { computeSessionPoints } from "@/lib/roadmap";
+import { aggregateRoadmapFromRows } from "@/lib/roadmap";
 import type {
   CoachFeedback,
   CompetencyScores,
@@ -9,10 +9,8 @@ import type {
   EvaluationEngine,
   RoadmapSummary,
   Scenario,
-  ScenarioProgressEntry,
   TranscriptTurn,
 } from "@/lib/schemas";
-import { MAX_SCORE, PASSING_SCORE } from "@/lib/scoring";
 
 /**
  * Acceso a PostgreSQL (SQL directo con `pg`, sin ORM — ver AGENTS.md).
@@ -458,48 +456,6 @@ export async function loadUserProgress(
 interface RoadmapSessionRow {
   scenario_id: string;
   overall_score: string;
-}
-
-export function aggregateRoadmapFromRows(
-  rows: ReadonlyArray<{ scenarioId: string; overallScore: number }>
-): RoadmapSummary {
-  const byScenario = new Map<string, ScenarioProgressEntry>();
-  let totalPoints = 0;
-
-  for (const row of rows) {
-    const score = Math.round(row.overallScore * 10) / 10;
-    totalPoints += computeSessionPoints(score);
-    const prev = byScenario.get(row.scenarioId);
-    if (!prev) {
-      byScenario.set(row.scenarioId, {
-        scenarioId: row.scenarioId,
-        bestScore: score,
-        lastScore: score,
-        attempts: 1,
-        passed: score >= PASSING_SCORE,
-      });
-    } else {
-      byScenario.set(row.scenarioId, {
-        scenarioId: row.scenarioId,
-        bestScore: Math.max(prev.bestScore, score),
-        lastScore: prev.lastScore,
-        attempts: prev.attempts + 1,
-        passed: prev.passed || score >= PASSING_SCORE,
-      });
-    }
-  }
-
-  const entries = Array.from(byScenario.values());
-  const passedCount = entries.filter((entry) => entry.passed).length;
-
-  return {
-    entries,
-    totalPoints,
-    totalSessions: rows.length,
-    passedCount,
-    passingScore: PASSING_SCORE,
-    maxScore: MAX_SCORE,
-  };
 }
 
 export async function loadRoadmapProgressFromDatabase(params: {
