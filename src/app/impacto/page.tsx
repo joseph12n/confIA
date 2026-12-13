@@ -210,7 +210,7 @@ export default function ImpactoPage() {
                 <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               }
             >
-              Actualizar datos
+              Actualizar sin caché
             </Button>
             {data ? (
               <span className="tabular-nums text-xs text-muted">
