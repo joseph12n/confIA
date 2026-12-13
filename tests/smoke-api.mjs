@@ -193,26 +193,31 @@ async function main() {
   console.log("  [OK] POST /api/evaluate setea confia_pid (HttpOnly)");
 
   // 3b. Frescura de /api/dashboard: la sesión recién evaluada debe aparecer como
-  //     latestPractice en la lectura inmediata (sin caché) del tablero.
+  //     latestPractice en la lectura inmediata (sin caché) del tablero cuando
+  //     la sesión actual tiene permiso de lectura admin.
   const evalSessionId = evalRes.json.sessionId;
   assert(
     typeof evalSessionId === "string" && evalSessionId.length > 0,
     "POST /api/evaluate no devolvió sessionId"
   );
-  const dashFreshRes = await requestJson("/api/dashboard");
-  assert(dashFreshRes.status === 200, `GET /api/dashboard -> HTTP ${dashFreshRes.status}`);
-  assert(
-    /no-store/i.test(dashFreshRes.headers.get("cache-control") ?? ""),
-    "GET /api/dashboard debe responder Cache-Control con no-store (lecturas sin caché)"
-  );
-  const latestPractice = dashFreshRes.json.latestPractice;
-  if (evalRes.json.persistedIn !== "database") {
+  if (!canReadDashboard) {
+    console.log(
+      "  [SKIP] Frescura de /api/dashboard: requiere sesión admin (401/403 verificado en paso 6)."
+    );
+  } else if (evalRes.json.persistedIn !== "database") {
     // El tablero siempre lee de PostgreSQL; si la evaluación se quedó en el store
     // en memoria no hay nada que correlacionar (no es un defecto de frescura).
     console.log(
       "  [SKIP] Frescura de /api/dashboard: la evaluación se guardó en el store en memoria (persistedIn=mock) y el tablero lee de PostgreSQL."
     );
   } else {
+    const dashFreshRes = await requestJson("/api/dashboard");
+    assert(dashFreshRes.status === 200, `GET /api/dashboard -> HTTP ${dashFreshRes.status}`);
+    assert(
+      /no-store/i.test(dashFreshRes.headers.get("cache-control") ?? ""),
+      "GET /api/dashboard debe responder Cache-Control con no-store (lecturas sin caché)"
+    );
+    const latestPractice = dashFreshRes.json.latestPractice;
     assert(
       Boolean(latestPractice),
       "Frescura de /api/dashboard: latestPractice debe existir tras evaluar una sesión (posible caché o lectura sin sesión)."
@@ -261,6 +266,23 @@ async function main() {
     );
   }
   console.log("  [OK] POST /api/evaluate rechaza PII en serverName");
+
+  // 3d. GET /api/roadmap: progreso por escenario usando la cookie confia_pid
+  const roadmapRes = await requestJson("/api/roadmap");
+  assert(roadmapRes.status === 200, `GET /api/roadmap -> HTTP ${roadmapRes.status}`);
+  assert(
+    /no-store/i.test(roadmapRes.headers.get("cache-control") ?? ""),
+    "GET /api/roadmap debe responder Cache-Control con no-store"
+  );
+  assert(roadmapRes.json.passingScore === 8, "passingScore de roadmap debe ser 8.0");
+  assert(Array.isArray(roadmapRes.json.entries), "roadmap.entries debe ser un arreglo");
+  if (evalRes.json.persistedIn === "database") {
+    assert(
+      roadmapRes.json.entries.some((entry) => entry.scenarioId === firstScenario.id),
+      "GET /api/roadmap debe incluir el escenario recién evaluado para confia_pid"
+    );
+  }
+  console.log("  [OK] GET /api/roadmap");
 
   // 4. POST /api/scenarios/generate
   const genRes = await requestJson("/api/scenarios/generate", {
