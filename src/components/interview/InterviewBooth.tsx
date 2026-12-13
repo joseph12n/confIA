@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -21,7 +21,15 @@ import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
 import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
-import { Alert, Badge, Button, IconButton, Skeleton, controlClasses } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  CollapsiblePanel,
+  IconButton,
+  Skeleton,
+  controlClasses,
+} from "@/components/ui";
 import {
   getNonVerbalActionMeta,
   RESPECTFUL_HANDOFF_SCRIPT,
@@ -743,57 +751,22 @@ export function InterviewBooth() {
 
   return (
     <div className="flex w-full flex-col lg:h-[calc(100dvh-4.0625rem)] lg:flex-row">
-      {/* Columna izquierda: se esconde con animación suave (escritorio) */}
-      <motion.aside
+      <CollapsiblePanel
         id="booth-sidebar"
-        aria-label="Configuración y contexto del caso"
-        initial={false}
-        animate={{ width: isSidebarOpen ? SIDEBAR_WIDTH : 0 }}
-        transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
-        className="hidden shrink-0 overflow-hidden border-r border-line bg-surface lg:block"
+        label="Configuración y contexto del caso"
+        isOpen={isSidebarOpen}
+        isMobileOpen={isMobileDrawerOpen}
+        onMobileClose={() => setIsMobileDrawerOpen(false)}
+        width={SIDEBAR_WIDTH}
+        mobileChildren={
+          <BoothSidebar
+            {...sidebarProps}
+            onClose={() => setIsMobileDrawerOpen(false)}
+          />
+        }
       >
-        <div
-          className="h-full overflow-y-auto p-5"
-          style={{ width: SIDEBAR_WIDTH }}
-          inert={!isSidebarOpen}
-        >
-          <BoothSidebar {...sidebarProps} />
-        </div>
-      </motion.aside>
-
-      {/* Drawer móvil */}
-      <AnimatePresence>
-        {isMobileDrawerOpen ? (
-          <motion.div
-            className="fixed inset-0 z-50 lg:hidden"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
-          >
-            <div
-              className="absolute inset-0 bg-ink/40"
-              onClick={() => setIsMobileDrawerOpen(false)}
-              aria-hidden="true"
-            />
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Configuración y contexto del caso"
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
-              className="relative h-full w-[min(92vw,400px)] overflow-y-auto bg-surface p-5 shadow-pop"
-            >
-              <BoothSidebar
-                {...sidebarProps}
-                onClose={() => setIsMobileDrawerOpen(false)}
-              />
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+        <BoothSidebar {...sidebarProps} />
+      </CollapsiblePanel>
 
       {/* Columna derecha: cabina conversacional */}
       <section
@@ -811,7 +784,9 @@ export function InterviewBooth() {
                   : "Abrir configuración y contexto del caso"
               }
               aria-expanded={isDesktop ? isSidebarOpen : isMobileDrawerOpen}
-              aria-controls="booth-sidebar"
+              aria-controls={
+                isDesktop ? "booth-sidebar" : "booth-sidebar-dialog"
+              }
               icon={
                 isDesktop ? (
                   isSidebarOpen ? (
