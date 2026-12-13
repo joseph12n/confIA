@@ -2,15 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
   ExternalLink,
   GraduationCap,
-  LayoutDashboard,
-  Lightbulb,
   Smartphone,
-  Table2,
-  Target,
-  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import { AppUsageView } from "@/components/impact/AppUsageView";
@@ -55,17 +49,17 @@ const VIEWS: readonly { value: View; label: string; icon: LucideIcon }[] = [
   { value: "uso", label: "Uso de ConfIA", icon: Smartphone },
 ];
 
-const SECTIONS: Record<View, readonly { id: string; label: string; icon: LucideIcon }[]> = {
+const SECTIONS: Record<View, readonly { id: string; label: string }[]> = {
   capacitaciones: [
-    { id: "resumen", label: "Resumen", icon: LayoutDashboard },
-    { id: "evolucion", label: "Evolución", icon: TrendingUp },
-    { id: "entidades", label: "Entidades", icon: Table2 },
-    { id: "hallazgos", label: "Hallazgos", icon: Lightbulb },
+    { id: "resumen", label: "Resumen" },
+    { id: "evolucion", label: "Evolución" },
+    { id: "entidades", label: "Entidades" },
+    { id: "hallazgos", label: "Hallazgos" },
   ],
   uso: [
-    { id: "uso-resumen", label: "Resumen", icon: LayoutDashboard },
-    { id: "uso-actividad", label: "Actividad", icon: Activity },
-    { id: "uso-desempeno", label: "Desempeño", icon: Target },
+    { id: "uso-resumen", label: "Resumen" },
+    { id: "uso-actividad", label: "Actividad" },
+    { id: "uso-desempeno", label: "Desempeño" },
   ],
 };
 
@@ -124,12 +118,13 @@ function LoadingSkeleton() {
   );
 }
 
+/** Píldora de vista: protagonista de la barra lateral (vertical en escritorio). */
 function ViewSwitch({ value, onChange }: Readonly<{ value: View; onChange: (view: View) => void }>) {
   return (
     <div
       role="radiogroup"
       aria-label="Vista del tablero"
-      className="inline-flex gap-1 rounded-full border border-line bg-surface p-1 shadow-card"
+      className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 shadow-card lg:grid-cols-1 lg:rounded-[1.75rem]"
     >
       {VIEWS.map(({ value: option, label, icon: Icon }) => {
         const isActive = option === value;
@@ -141,11 +136,11 @@ function ViewSwitch({ value, onChange }: Readonly<{ value: View; onChange: (view
             aria-checked={isActive}
             onClick={() => onChange(option)}
             className={cn(
-              "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
-              isActive ? "bg-primary text-on-color" : "text-muted hover:bg-primary-soft hover:text-ink"
+              "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold transition-colors duration-150 ease-confia active:scale-[0.97] lg:justify-start",
+              isActive ? "bg-primary text-on-color shadow-raised" : "text-muted hover:bg-primary-soft hover:text-ink"
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             {label}
           </button>
         );
@@ -260,12 +255,15 @@ export default function ImpactoPage() {
 
   return (
     <div className="niebla-roja flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:flex-row">
-      <aside className="glass-surface sticky top-14 z-30 border-b border-primary-border/50 px-4 py-2.5 backdrop-blur-md sm:top-16 lg:z-10 lg:h-[calc(100dvh-4rem)] lg:w-60 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-4">
-        <p className="hidden px-3.5 pb-2 text-xs font-bold uppercase tracking-[0.12em] text-muted lg:block">
-          Tablero
-        </p>
-        <nav aria-label="Secciones del tablero" className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col">
-          {sections.map(({ id, label, icon: Icon }) => {
+      <aside className="glass-surface sticky top-14 z-30 flex flex-col gap-2 border-b border-primary-border/50 px-4 py-2.5 backdrop-blur-md sm:top-16 lg:z-10 lg:h-[calc(100dvh-4rem)] lg:w-60 lg:shrink-0 lg:self-start lg:gap-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-4">
+        <ViewSwitch value={view} onChange={handleViewChange} />
+
+        {/* Subnivel de la vista activa */}
+        <nav
+          aria-label="Secciones de la vista"
+          className="no-scrollbar flex gap-1 overflow-x-auto lg:ml-5 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:border-l lg:border-line lg:pl-3"
+        >
+          {sections.map(({ id, label }) => {
             const isActive = activeSection === id;
             return (
               <a
@@ -278,11 +276,12 @@ export default function ImpactoPage() {
                   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 className={cn(
-                  "flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
-                  isActive ? "bg-primary text-on-color" : "text-muted hover:bg-primary-soft hover:text-ink"
+                  "relative flex min-h-9 shrink-0 items-center rounded-full px-3 text-[13px] transition-colors duration-150 ease-confia lg:rounded-sm lg:px-2",
+                  isActive
+                    ? "font-semibold text-primary lg:before:absolute lg:before:-left-[13px] lg:before:top-1.5 lg:before:bottom-1.5 lg:before:w-0.5 lg:before:rounded-full lg:before:bg-primary"
+                    : "text-muted hover:text-ink"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                 {label}
               </a>
             );
@@ -303,7 +302,6 @@ export default function ImpactoPage() {
           </div>
 
           <div className="flex flex-col items-start gap-2 lg:items-end">
-            <ViewSwitch value={view} onChange={handleViewChange} />
             {view === "capacitaciones" ? (
               <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                 {ready ? (
