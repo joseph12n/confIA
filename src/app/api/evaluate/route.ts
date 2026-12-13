@@ -174,6 +174,25 @@ async function persistSession(
       return { ...saved, persistedIn: "database" };
     } catch (err) {
       console.error("[/api/evaluate] No se pudo guardar la sesión en PostgreSQL:", err);
+      // Un `user_id` que ya no existe (típico después de `pnpm db:reset`, que vacía
+      // `users` por CASCADE) rompe la FK 23503 y la práctica se perdería en silencio.
+      // Reintentamos una vez sin usuario, dejando traza de lo que pasó.
+      if (userId) {
+        try {
+          const saved = await insertPracticeSession({
+            ...session,
+            transcript,
+            feedback,
+            userId: null,
+          });
+          console.error(
+            "[/api/evaluate] Sesión guardada sin user_id: el usuario ya no existe en la base."
+          );
+          return { ...saved, persistedIn: "database" };
+        } catch (retryErr) {
+          console.error("[/api/evaluate] Reintento sin user_id también falló:", retryErr);
+        }
+      }
     }
   }
   return { ...recordMockSession(session), persistedIn: "mock" };
