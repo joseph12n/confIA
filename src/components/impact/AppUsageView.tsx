@@ -111,7 +111,7 @@ function ActivityChart({ data }: Data) {
               tick={{ fontSize: 11, fill: CHART_COLORS.axis }}
               axisLine={{ stroke: CHART_COLORS.grid }}
               tickLine={false}
-              interval={6}
+              interval={chartData.length <= 7 ? 0 : 6}
             />
             <YAxis
               allowDecimals={false}
@@ -287,7 +287,9 @@ export function AppUsageView({ data }: Data) {
   if (data.kpis.practices === 0) {
     return (
       <Card>
-        <EmptyState title="Aún no hay prácticas registradas" />
+        <EmptyState
+          title={data.filtered ? "Sin prácticas para estos filtros" : "Aún no hay prácticas registradas"}
+        />
       </Card>
     );
   }

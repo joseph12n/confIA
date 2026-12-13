@@ -20,6 +20,40 @@ export const ACTIVITY_DAYS = 28;
 export const TOP_SCENARIOS = 5;
 
 // ---------------------------------------------------------------------------
+// Filtros: entidad, escenario y periodo
+// ---------------------------------------------------------------------------
+
+export const USAGE_PERIODS = [7, 28] as const;
+
+export interface UsageOption {
+  value: string;
+  label: string;
+}
+
+export interface UsageFilterOptions {
+  entities: UsageOption[];
+  scenarios: UsageOption[];
+}
+
+export interface UsageFilters {
+  entityId?: string;
+  scenarioId?: string;
+  days?: number;
+}
+
+/** Solo valores ofrecidos: nunca llega a SQL un id arbitrario. */
+export function parseUsageFilters(params: URLSearchParams, options: UsageFilterOptions): UsageFilters {
+  const filters: UsageFilters = {};
+  const entity = params.get("entidad");
+  if (entity && options.entities.some((o) => o.value === entity)) filters.entityId = entity;
+  const scenario = params.get("escenario");
+  if (scenario && options.scenarios.some((o) => o.value === scenario)) filters.scenarioId = scenario;
+  const days = Number(params.get("dias"));
+  if ((USAGE_PERIODS as readonly number[]).includes(days)) filters.days = days;
+  return filters;
+}
+
+// ---------------------------------------------------------------------------
 // Entrada (agregada en SQL)
 // ---------------------------------------------------------------------------
 
@@ -71,8 +105,12 @@ export interface UsageInput {
 
 const ScoreSchema = z.number().min(1).max(10).nullable();
 
+const OptionSchema = z.object({ value: z.string(), label: z.string() });
+
 export const UsageResponseSchema = z.object({
   generatedAt: z.string(),
+  filterOptions: z.object({ entities: z.array(OptionSchema), scenarios: z.array(OptionSchema) }).optional(),
+  filtered: z.boolean().optional(),
   /** false si hay menos de MIN_SERVERS_FOR_METRICS servidores: solo conteos totales. */
   showMetrics: z.boolean(),
   kpis: z.object({
@@ -147,7 +185,8 @@ export function buildActivitySeries(rows: UsageDayRow[], today: string, days = A
 export function buildUsageResponse(
   input: UsageInput,
   today: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  activityDays: number = ACTIVITY_DAYS
 ): UsageResponse {
   const t = input.totals;
   const showMetrics = t.servers >= MIN_SERVERS_FOR_METRICS;
@@ -178,7 +217,7 @@ export function buildUsageResponse(
           { key: "resolution", label: "Resolución (P2.9)", average: score(t.avgResolution) },
         ]
       : [],
-    activity: buildActivitySeries(input.days, today),
+    activity: buildActivitySeries(input.days, today, activityDays),
     // Por entidad y escenario, el promedio solo con 5+ servidores (Ley 1581).
     entities: [...input.entities]
       .sort((a, b) => b.practices - a.practices || a.entity.localeCompare(b.entity, "es"))

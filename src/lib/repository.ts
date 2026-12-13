@@ -9,7 +9,7 @@ import {
 } from "@/lib/leaderboard";
 import { aggregateRoadmapFromRows } from "@/lib/roadmap";
 import { ALERT_THRESHOLD } from "@/lib/scoring";
-import { ACTIVITY_DAYS, type UsageInput } from "@/lib/uso";
+import { ACTIVITY_DAYS, type UsageFilters, type UsageInput, type UsageOption } from "@/lib/uso";
 import {
   CERTIFICATION_SESSIONS,
   MIN_PEOPLE_PER_ENTITY,
@@ -843,6 +843,17 @@ export async function loadLeaderboardFromDatabase(params: {
  * (`$1` = hashes de documento de las cuentas demo). Mismo criterio que
  * `loadDashboardInputFromDatabase({ realOnly: true })`.
  */
+const REAL_PRACTICES_WHERE = `
+     WHERE p.id::text NOT LIKE '33333333-3333-4333-8333-%'
+       AND COALESCE(p.participant_key, '') NOT LIKE 'seed:%'
+       AND COALESCE(p.participant_key, '') NOT LIKE 'cohort:%'
+       AND (p.user_id IS NULL OR p.user_id NOT IN (
+             SELECT id FROM users WHERE document_hash = ANY($1::text[])))`;
+
+/**
+ * Parámetros: $1 hashes demo · $2 hoy (YYYY-MM-DD, Bogotá) · $3 entidad ·
+ * $4 escenario · $5 días del periodo (NULL = todo).
+ */
 const REAL_PRACTICES_CTE = `
   WITH real AS (
     SELECT p.*,
@@ -850,18 +861,49 @@ const REAL_PRACTICES_CTE = `
            (p.created_at AT TIME ZONE '${PROGRAM_TIME_ZONE}')::date AS local_day,
            (p.score_empathy + p.score_clarity + p.score_deescalation + p.score_resolution) / 4.0 AS overall
       FROM practice_sessions p
-     WHERE p.id::text NOT LIKE '33333333-3333-4333-8333-%'
-       AND COALESCE(p.participant_key, '') NOT LIKE 'seed:%'
-       AND COALESCE(p.participant_key, '') NOT LIKE 'cohort:%'
-       AND (p.user_id IS NULL OR p.user_id NOT IN (
-             SELECT id FROM users WHERE document_hash = ANY($1::text[])))
+    ${REAL_PRACTICES_WHERE}
+       AND ($3::uuid IS NULL OR p.entity_id = $3::uuid)
+       AND ($4::uuid IS NULL OR p.scenario_id = $4::uuid)
+       AND ($5::int IS NULL
+            OR (p.created_at AT TIME ZONE '${PROGRAM_TIME_ZONE}')::date > $2::date - $5::int)
   )`;
+
+/** Entidades y escenarios con prácticas reales: opciones de los filtros de uso. */
+export async function loadUsageFilterOptions(
+  demoDocumentHashes: readonly string[]
+): Promise<{ entities: UsageOption[]; scenarios: UsageOption[] }> {
+  const params = [[...demoDocumentHashes]];
+  const [entities, scenarios] = await Promise.all([
+    query<UsageOption>(
+      `SELECT DISTINCT e.id::text AS value, e.name AS label
+         FROM practice_sessions p JOIN entities e ON e.id = p.entity_id
+       ${REAL_PRACTICES_WHERE}
+        ORDER BY label`,
+      params
+    ),
+    query<UsageOption>(
+      `SELECT DISTINCT s.id::text AS value, s.title AS label
+         FROM practice_sessions p JOIN scenarios s ON s.id = p.scenario_id
+       ${REAL_PRACTICES_WHERE}
+        ORDER BY label`,
+      params
+    ),
+  ]);
+  return { entities, scenarios };
+}
 
 export async function loadUsageInputFromDatabase(
   demoDocumentHashes: readonly string[],
-  today: string
+  today: string,
+  filters: UsageFilters = {}
 ): Promise<UsageInput> {
-  const hashes = [...demoDocumentHashes];
+  const params = [
+    [...demoDocumentHashes],
+    today,
+    filters.entityId ?? null,
+    filters.scenarioId ?? null,
+    filters.days ?? null,
+  ];
 
   const [totalsRows, dayRows, entityRows, scenarioRows] = await Promise.all([
     query<{
@@ -896,7 +938,7 @@ export async function loadUsageInputFromDatabase(
               (SELECT COUNT(*)::int FROM real
                 WHERE flag_defensive_prob >= ${ALERT_THRESHOLD}
                    OR flag_no_route_prob >= ${ALERT_THRESHOLD}) AS alerts`,
-      [hashes, today]
+      params
     ),
     query<{ day: string; practices: number; servers: number }>(
       `${REAL_PRACTICES_CTE}
@@ -906,7 +948,7 @@ export async function loadUsageInputFromDatabase(
          FROM real
         WHERE local_day > $2::date - ${ACTIVITY_DAYS}
         GROUP BY local_day`,
-      [hashes, today]
+      params
     ),
     query<{ entity: string; practices: number; servers: number; avg_score: string | null }>(
       `${REAL_PRACTICES_CTE}
@@ -916,7 +958,7 @@ export async function loadUsageInputFromDatabase(
               AVG(real.overall) AS avg_score
          FROM real JOIN entities e ON e.id = real.entity_id
         GROUP BY e.name`,
-      [hashes]
+      params
     ),
     query<{ title: string; practices: number; servers: number; avg_score: string | null }>(
       `${REAL_PRACTICES_CTE}
@@ -926,7 +968,7 @@ export async function loadUsageInputFromDatabase(
               AVG(real.overall) AS avg_score
          FROM real JOIN scenarios s ON s.id = real.scenario_id
         GROUP BY s.id, s.title`,
-      [hashes]
+      params
     ),
   ]);
 

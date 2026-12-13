@@ -9,6 +9,7 @@ import {
   buildActivitySeries,
   buildUsageResponse,
   MIN_SERVERS_FOR_METRICS,
+  parseUsageFilters,
   TOP_SCENARIOS,
   UsageResponseSchema,
   type UsageInput,
@@ -113,5 +114,36 @@ describe("buildUsageResponse", () => {
     );
     assert.equal(empty.kpis.practicesPerServer, 0);
     assert.equal(empty.activity.length, ACTIVITY_DAYS);
+  });
+});
+
+describe("parseUsageFilters", () => {
+  const options = {
+    entities: [{ value: "11111111-1111-4111-8111-111111111111", label: "Red CADE" }],
+    scenarios: [{ value: "22222222-2222-4222-8222-222222222222", label: "Persona mayor" }],
+  };
+
+  it("acepta entidad, escenario y periodo ofrecidos", () => {
+    const params = new URLSearchParams({
+      entidad: "11111111-1111-4111-8111-111111111111",
+      escenario: "22222222-2222-4222-8222-222222222222",
+      dias: "7",
+    });
+    assert.deepEqual(parseUsageFilters(params, options), {
+      entityId: "11111111-1111-4111-8111-111111111111",
+      scenarioId: "22222222-2222-4222-8222-222222222222",
+      days: 7,
+    });
+  });
+
+  it("descarta ids no ofrecidos, periodos no válidos e inyección", () => {
+    const params = new URLSearchParams({ entidad: "x' OR 1=1 --", escenario: "otro", dias: "365" });
+    assert.deepEqual(parseUsageFilters(params, options), {});
+  });
+
+  it("la serie de actividad sigue el periodo", () => {
+    const res = buildUsageResponse(INPUT, TODAY, new Date(), 7);
+    assert.equal(res.activity.length, 7);
+    assert.equal(res.activity.at(-1)?.day, TODAY);
   });
 });

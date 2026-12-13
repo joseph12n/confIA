@@ -1,19 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  ExternalLink,
-  GraduationCap,
-  Smartphone,
-  type LucideIcon,
-} from "lucide-react";
+import { ExternalLink, GraduationCap, Smartphone, type LucideIcon } from "lucide-react";
 import { AppUsageView } from "@/components/impact/AppUsageView";
 import {
-  FollowUpFiltersBar,
-  INITIAL_FOLLOW_UP_FILTERS,
-  toFollowUpQuery,
-  type FollowUpFiltersState,
-} from "@/components/impact/FollowUpFiltersBar";
+  emptyFilters,
+  FiltersBar,
+  toFilterQuery,
+  type FilterField,
+  type FilterValues,
+} from "@/components/impact/DashboardFilters";
 import {
   CohortTable,
   EntityRanking,
@@ -24,22 +20,24 @@ import {
 } from "@/components/impact/RealFollowUpPanel";
 import { Alert, Card, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import type {
-  SeguimientoData,
-  SeguimientoFilterOptions,
-  SeguimientoResponse,
+import {
+  monthName,
+  type SeguimientoData,
+  type SeguimientoFilterOptions,
+  type SeguimientoResponse,
 } from "@/lib/seguimiento";
-import type { UsageResponse } from "@/lib/uso";
+import { USAGE_PERIODS, type UsageFilterOptions, type UsageResponse } from "@/lib/uso";
 
 /**
  * /impacto — tablero de la Alcaldía con dos vistas (píldora arriba a la derecha):
  *
  * - «Capacitaciones»: seguimiento oficial 2026 (`/api/seguimiento`), en Z:
- *   título · periodo → KPIs → evolución · oportunidad → retención · entidades → hallazgos.
+ *   título · vista → filtros → KPIs → evolución · oportunidad → retención · entidades → hallazgos.
  * - «Uso de ConfIA»: prácticas reales en la app (`/api/uso`): adopción,
  *   actividad y desempeño por competencia.
  *
- * No se muestran datos semilla ni sintéticos. Dueño: Juan Felipe.
+ * Ambas usan la misma barra de filtros. No se muestran datos semilla ni
+ * sintéticos. Dueño: Juan Felipe.
  */
 
 type View = "capacitaciones" | "uso";
@@ -62,6 +60,49 @@ const SECTIONS: Record<View, readonly { id: string; label: string }[]> = {
     { id: "uso-desempeno", label: "Desempeño" },
   ],
 };
+
+/** Id de campo → parámetro de la API. */
+const FOLLOW_UP_PARAMS = { entity: "entidad", month: "mes", modality: "modalidad" } as const;
+const USAGE_PARAMS = { entity: "entidad", scenario: "escenario", period: "dias" } as const;
+
+function followUpFields(options: SeguimientoFilterOptions | null): FilterField[] {
+  return [
+    {
+      id: "entity",
+      label: "Entidad",
+      allLabel: "Todas las entidades",
+      options: (options?.entities ?? []).map((entity) => ({ value: entity, label: entity })),
+    },
+    {
+      id: "month",
+      label: "Mes de ingreso",
+      allLabel: "Todos los meses de ingreso",
+      options: (options?.months ?? []).map((month) => ({ value: String(month), label: monthName(month) })),
+    },
+    {
+      id: "modality",
+      label: "Modalidad de entrada",
+      allLabel: "Todas las modalidades",
+      options: (options?.modalities ?? []).map((modality) => ({ value: modality, label: modality })),
+    },
+  ];
+}
+
+function usageFields(options: UsageFilterOptions | null): FilterField[] {
+  return [
+    { id: "entity", label: "Entidad", allLabel: "Todas las entidades", options: options?.entities ?? [] },
+    { id: "scenario", label: "Escenario", allLabel: "Todos los escenarios", options: options?.scenarios ?? [] },
+    {
+      id: "period",
+      label: "Periodo",
+      allLabel: "Todo el periodo",
+      options: USAGE_PERIODS.map((days) => ({ value: String(days), label: `Últimos ${days} días` })),
+    },
+  ];
+}
+
+const INITIAL_FOLLOW_UP = emptyFilters(followUpFields(null));
+const INITIAL_USAGE = emptyFilters(usageFields(null));
 
 type FollowUpState =
   | { status: "loading" }
@@ -118,13 +159,12 @@ function LoadingSkeleton() {
   );
 }
 
-/** Píldora de vista: protagonista de la barra lateral (vertical en escritorio). */
 function ViewSwitch({ value, onChange }: Readonly<{ value: View; onChange: (view: View) => void }>) {
   return (
     <div
       role="radiogroup"
       aria-label="Vista del tablero"
-      className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 shadow-card lg:grid-cols-1 lg:rounded-[1.75rem]"
+      className="inline-flex gap-1 rounded-full border border-line bg-surface p-1 shadow-card"
     >
       {VIEWS.map(({ value: option, label, icon: Icon }) => {
         const isActive = option === value;
@@ -136,11 +176,11 @@ function ViewSwitch({ value, onChange }: Readonly<{ value: View; onChange: (view
             aria-checked={isActive}
             onClick={() => onChange(option)}
             className={cn(
-              "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold transition-colors duration-150 ease-confia active:scale-[0.97] lg:justify-start",
-              isActive ? "bg-primary text-on-color shadow-raised" : "text-muted hover:bg-primary-soft hover:text-ink"
+              "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-150 ease-confia active:scale-[0.97]",
+              isActive ? "bg-primary text-on-color" : "text-muted hover:bg-primary-soft hover:text-ink"
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             {label}
           </button>
         );
@@ -152,20 +192,27 @@ function ViewSwitch({ value, onChange }: Readonly<{ value: View; onChange: (view
 export default function ImpactoPage() {
   const powerBiUrl = resolvePowerBiUrl();
   const [view, setView] = useState<View>("capacitaciones");
-  const [followUp, setFollowUp] = useState<FollowUpState>({ status: "loading" });
-  const [usage, setUsage] = useState<UsageState>({ status: "loading" });
-  const [filters, setFilters] = useState<FollowUpFiltersState>(INITIAL_FOLLOW_UP_FILTERS);
-  const [filterOptions, setFilterOptions] = useState<SeguimientoFilterOptions | null>(null);
-  const [isFiltering, setIsFiltering] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string>(SECTIONS.capacitaciones[0].id);
 
-  const loadFollowUp = useCallback(async (active: FollowUpFiltersState) => {
+  const [followUp, setFollowUp] = useState<FollowUpState>({ status: "loading" });
+  const [followUpFilters, setFollowUpFilters] = useState<FilterValues>(INITIAL_FOLLOW_UP);
+  const [followUpOptions, setFollowUpOptions] = useState<SeguimientoFilterOptions | null>(null);
+  const [isFilteringFollowUp, setIsFilteringFollowUp] = useState<boolean>(false);
+
+  const [usage, setUsage] = useState<UsageState>({ status: "loading" });
+  const [usageFilters, setUsageFilters] = useState<FilterValues>(INITIAL_USAGE);
+  const [usageOptions, setUsageOptions] = useState<UsageFilterOptions | null>(null);
+  const [isFilteringUsage, setIsFilteringUsage] = useState<boolean>(false);
+
+  const loadFollowUp = useCallback(async (values: FilterValues) => {
     try {
-      const res = await fetch(`/api/seguimiento${toFollowUpQuery(active)}`, { cache: "no-store" });
+      const res = await fetch(`/api/seguimiento${toFilterQuery(values, FOLLOW_UP_PARAMS)}`, {
+        cache: "no-store",
+      });
       if (redirectOnAuthError(res.status)) return;
       if (!res.ok) throw new Error("seguimiento");
       const json = (await res.json()) as SeguimientoResponse;
-      if (json.filterOptions) setFilterOptions(json.filterOptions);
+      if (json.filterOptions) setFollowUpOptions(json.filterOptions);
       if (json.available) {
         setFollowUp({ status: "ready", seguimiento: json });
       } else {
@@ -174,25 +221,35 @@ export default function ImpactoPage() {
     } catch {
       setFollowUp({ status: "error" });
     } finally {
-      setIsFiltering(false);
+      setIsFilteringFollowUp(false);
     }
   }, []);
 
-  const loadUsage = useCallback(async () => {
+  const loadUsage = useCallback(async (values: FilterValues) => {
     try {
-      const res = await fetch("/api/uso", { cache: "no-store" });
+      const res = await fetch(`/api/uso${toFilterQuery(values, USAGE_PARAMS)}`, { cache: "no-store" });
       if (redirectOnAuthError(res.status)) return;
       if (!res.ok) throw new Error("uso");
-      setUsage({ status: "ready", data: (await res.json()) as UsageResponse });
+      const json = (await res.json()) as UsageResponse;
+      if (json.filterOptions) setUsageOptions(json.filterOptions);
+      setUsage({ status: "ready", data: json });
     } catch {
       setUsage({ status: "error" });
+    } finally {
+      setIsFilteringUsage(false);
     }
   }, []);
 
-  function handleFiltersChange(next: FollowUpFiltersState) {
-    setFilters(next);
-    setIsFiltering(true);
+  function handleFollowUpFilters(next: FilterValues) {
+    setFollowUpFilters(next);
+    setIsFilteringFollowUp(true);
     void loadFollowUp(next);
+  }
+
+  function handleUsageFilters(next: FilterValues) {
+    setUsageFilters(next);
+    setIsFilteringUsage(true);
+    void loadUsage(next);
   }
 
   function handleViewChange(next: View) {
@@ -209,16 +266,17 @@ export default function ImpactoPage() {
     const initial = readInitialView();
     setView(initial);
     setActiveSection(SECTIONS[initial][0].id);
-    void loadFollowUp(INITIAL_FOLLOW_UP_FILTERS);
-    void loadUsage();
+    void loadFollowUp(INITIAL_FOLLOW_UP);
+    void loadUsage(INITIAL_USAGE);
 
     function handlePageShow(event: PageTransitionEvent) {
       if (event.persisted) {
         setFollowUp({ status: "loading" });
         setUsage({ status: "loading" });
-        setFilters(INITIAL_FOLLOW_UP_FILTERS);
-        void loadFollowUp(INITIAL_FOLLOW_UP_FILTERS);
-        void loadUsage();
+        setFollowUpFilters(INITIAL_FOLLOW_UP);
+        setUsageFilters(INITIAL_USAGE);
+        void loadFollowUp(INITIAL_FOLLOW_UP);
+        void loadUsage(INITIAL_USAGE);
       }
     }
 
@@ -227,8 +285,12 @@ export default function ImpactoPage() {
   }, [loadFollowUp, loadUsage]);
 
   const ready = followUp.status === "ready" ? followUp : null;
-  const entityFiltered = filters.entity !== "all";
-  const sections = SECTIONS[view];
+  const entityFiltered = followUpFilters.entity !== "all";
+  // Con pocos servidores en el filtro, la vista de uso no tiene sección de desempeño.
+  const sections = SECTIONS[view].filter(
+    (section) =>
+      section.id !== "uso-desempeno" || usage.status !== "ready" || usage.data.showMetrics
+  );
   const viewReady = view === "capacitaciones" ? ready !== null : usage.status === "ready";
 
   // Marca la sección visible en el índice lateral.
@@ -255,13 +317,10 @@ export default function ImpactoPage() {
 
   return (
     <div className="niebla-roja flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:flex-row">
-      <aside className="glass-surface sticky top-14 z-30 flex flex-col gap-2 border-b border-primary-border/50 px-4 py-2.5 backdrop-blur-md sm:top-16 lg:z-10 lg:h-[calc(100dvh-4rem)] lg:w-60 lg:shrink-0 lg:self-start lg:gap-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-4">
-        <ViewSwitch value={view} onChange={handleViewChange} />
-
-        {/* Subnivel de la vista activa */}
+      <aside className="glass-surface sticky top-14 z-30 border-b border-primary-border/50 px-4 py-2 backdrop-blur-md sm:top-16 lg:z-10 lg:h-[calc(100dvh-4rem)] lg:w-52 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-5 lg:py-6">
         <nav
           aria-label="Secciones de la vista"
-          className="no-scrollbar flex gap-1 overflow-x-auto lg:ml-5 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:border-l lg:border-line lg:pl-3"
+          className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible lg:border-l lg:border-line lg:pl-3"
         >
           {sections.map(({ id, label }) => {
             const isActive = activeSection === id;
@@ -276,7 +335,7 @@ export default function ImpactoPage() {
                   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 className={cn(
-                  "relative flex min-h-9 shrink-0 items-center rounded-full px-3 text-[13px] transition-colors duration-150 ease-confia lg:rounded-sm lg:px-2",
+                  "relative flex min-h-9 shrink-0 items-center rounded-full px-3 text-sm transition-colors duration-150 ease-confia lg:rounded-sm lg:px-2",
                   isActive
                     ? "font-semibold text-primary lg:before:absolute lg:before:-left-[13px] lg:before:top-1.5 lg:before:bottom-1.5 lg:before:w-0.5 lg:before:rounded-full lg:before:bg-primary"
                     : "text-muted hover:text-ink"
@@ -302,7 +361,8 @@ export default function ImpactoPage() {
           </div>
 
           <div className="flex flex-col items-start gap-2 lg:items-end">
-            {view === "capacitaciones" ? (
+            <ViewSwitch value={view} onChange={handleViewChange} />
+            {view === "capacitaciones" && (ready || powerBiUrl) ? (
               <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                 {ready ? (
                   <span className="tabular-nums text-sm text-muted">
@@ -326,82 +386,81 @@ export default function ImpactoPage() {
         </header>
 
         {view === "capacitaciones" ? (
-          <>
-            {followUp.status === "loading" ? (
-              <LoadingSkeleton />
-            ) : followUp.status === "error" ? (
-              <Card>
-                <Alert tone="critical" role="alert" title="No hay datos disponibles">
-                  No fue posible cargar el seguimiento del programa.
-                </Alert>
-              </Card>
-            ) : (
-              <>
-                {filterOptions ? (
-                  <FollowUpFiltersBar
-                    filters={filters}
-                    options={filterOptions}
-                    disabled={isFiltering}
-                    onChange={handleFiltersChange}
-                  />
-                ) : null}
+          followUp.status === "loading" ? (
+            <LoadingSkeleton />
+          ) : followUp.status === "error" ? (
+            <Card>
+              <Alert tone="critical" role="alert" title="No hay datos disponibles">
+                No fue posible cargar el seguimiento del programa.
+              </Alert>
+            </Card>
+          ) : (
+            <>
+              <FiltersBar
+                fields={followUpFields(followUpOptions)}
+                values={followUpFilters}
+                disabled={isFilteringFollowUp}
+                onChange={handleFollowUpFilters}
+              />
 
-                {followUp.status === "empty" ? (
-                  <Card>
-                    <Alert tone="info" title="Sin datos para mostrar">
-                      {followUp.reason}
-                    </Alert>
-                  </Card>
-                ) : null}
-              </>
-            )}
+              {followUp.status === "empty" ? (
+                <Card>
+                  <Alert tone="info" title="Sin datos para mostrar">
+                    {followUp.reason}
+                  </Alert>
+                </Card>
+              ) : null}
 
-            {ready ? (
-              <div
-                className={cn("flex flex-col gap-6 transition-opacity duration-200", isFiltering && "opacity-60")}
-                aria-busy={isFiltering}
-              >
-                <section id="resumen" className="scroll-mt-24">
-                  <FollowUpKpis data={ready.seguimiento} showEntityCount={!entityFiltered} />
-                </section>
-
-                {/* ③ Evolución (izquierda) · ④ oportunidad y acción (derecha) */}
-                <section id="evolucion" className="grid scroll-mt-24 gap-4 lg:grid-cols-12">
-                  <div className="min-w-0 lg:col-span-8">
-                    <MonthlyPeopleChart data={ready.seguimiento} />
-                  </div>
-                  <div className="flex min-w-0 lg:col-span-4">
-                    <OpportunityCard data={ready.seguimiento} />
-                  </div>
-                </section>
-
-                <section id="entidades" className="grid scroll-mt-24 gap-4 lg:grid-cols-12">
-                  <div className={cn("min-w-0", entityFiltered ? "lg:col-span-12" : "lg:col-span-6")}>
-                    <CohortTable data={ready.seguimiento} />
-                  </div>
-                  {/* Con una entidad elegida, el ranking entre entidades no aplica. */}
-                  {entityFiltered ? null : (
-                    <div className="flex min-w-0 lg:col-span-6">
-                      <EntityRanking data={ready.seguimiento} />
-                    </div>
+              {ready ? (
+                <div
+                  className={cn(
+                    "flex flex-col gap-6 transition-opacity duration-200",
+                    isFilteringFollowUp && "opacity-60"
                   )}
-                </section>
+                  aria-busy={isFilteringFollowUp}
+                >
+                  <section id="resumen" className="scroll-mt-24">
+                    <FollowUpKpis data={ready.seguimiento} showEntityCount={!entityFiltered} />
+                  </section>
 
-                <section id="hallazgos" className="scroll-mt-24">
-                  <FollowUpFindings
-                    data={ready.seguimiento}
-                    showModality={filters.modality === "all"}
-                    showEntityGap={!entityFiltered}
-                  />
-                </section>
+                  {/* ③ Evolución (izquierda) · ④ oportunidad y acción (derecha) */}
+                  <section id="evolucion" className="grid scroll-mt-24 gap-4 lg:grid-cols-12">
+                    <div className="min-w-0 lg:col-span-8">
+                      <MonthlyPeopleChart data={ready.seguimiento} />
+                    </div>
+                    <div className="flex min-w-0 lg:col-span-4">
+                      <OpportunityCard data={ready.seguimiento} />
+                    </div>
+                  </section>
 
-                <p className="text-xs text-muted">
-                  Fuente: seguimiento 2026 de Cuidadores de la Confianza, Secretaría General. Datos
-                  agregados, sin información personal (Ley 1581 de 2012).
-                </p>
-              </div>
-            ) : null}
-          </>
+                  <section id="entidades" className="grid scroll-mt-24 gap-4 lg:grid-cols-12">
+                    <div className={cn("min-w-0", entityFiltered ? "lg:col-span-12" : "lg:col-span-6")}>
+                      <CohortTable data={ready.seguimiento} />
+                    </div>
+                    {/* Con una entidad elegida, el ranking entre entidades no aplica. */}
+                    {entityFiltered ? null : (
+                      <div className="flex min-w-0 lg:col-span-6">
+                        <EntityRanking data={ready.seguimiento} />
+                      </div>
+                    )}
+                  </section>
+
+                  <section id="hallazgos" className="scroll-mt-24">
+                    <FollowUpFindings
+                      data={ready.seguimiento}
+                      showModality={followUpFilters.modality === "all"}
+                      showEntityGap={!entityFiltered}
+                    />
+                  </section>
+
+                  <p className="text-xs text-muted">
+                    Fuente: seguimiento 2026 de Cuidadores de la Confianza, Secretaría General. Datos
+                    agregados, sin información personal (Ley 1581 de 2012).
+                  </p>
+                </div>
+              ) : null}
+            </>
+          )
         ) : usage.status === "loading" ? (
           <LoadingSkeleton />
         ) : usage.status === "error" ? (
@@ -412,11 +471,22 @@ export default function ImpactoPage() {
           </Card>
         ) : (
           <>
-            <AppUsageView data={usage.data} />
-            <p className="text-xs text-muted">
-              Prácticas registradas en ConfIA por servidores reales. Datos agregados, sin
-              información personal (Ley 1581 de 2012).
-            </p>
+            <FiltersBar
+              fields={usageFields(usageOptions)}
+              values={usageFilters}
+              disabled={isFilteringUsage}
+              onChange={handleUsageFilters}
+            />
+            <div
+              className={cn("flex flex-col gap-6 transition-opacity duration-200", isFilteringUsage && "opacity-60")}
+              aria-busy={isFilteringUsage}
+            >
+              <AppUsageView data={usage.data} />
+              <p className="text-xs text-muted">
+                Prácticas registradas en ConfIA por servidores reales. Datos agregados, sin
+                información personal (Ley 1581 de 2012).
+              </p>
+            </div>
           </>
         )}
       </div>
