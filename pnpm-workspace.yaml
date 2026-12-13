@@ -1,6 +1,8 @@
 allowBuilds:
+  "@embedded-postgres/windows-x64": true
   esbuild: true
 onlyBuiltDependencies:
   - esbuild
+  - "@embedded-postgres/windows-x64"
   - sharp
   - unrs-resolver
