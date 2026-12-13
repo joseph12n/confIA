@@ -8,12 +8,16 @@
  *
  *   node tests/rehearsal-timed.mjs
  *   BASE_URL=https://… REHEARSAL_HEADLESS=true node tests/rehearsal-timed.mjs
+ *   REHEARSAL_PACED=true node tests/rehearsal-timed.mjs   ← ensayo narrado
  *
  * Variables:
  *   BASE_URL                  URL base (por defecto https://confia-govtech.vercel.app)
  *   REHEARSAL_ARTIFACTS_DIR   carpeta de capturas y JSON (por defecto artifacts/rehearsal)
  *   REHEARSAL_HEADLESS        "true" corre sin ventana (por defecto "false": Edge visible)
  *   REHEARSAL_EDGE_PATH       ruta explícita a msedge.exe si el canal no resuelve
+ *   REHEARSAL_PACED           "true" usa la narración TTS como metrónomo (modo narrado)
+ *   REHEARSAL_NARRATION       MP3 de la narración
+ *                             (por defecto artifacts/rehearsal/narracion/narracion-completa.mp3)
  *
  * ESCRIBE EN LA BASE DE LA DEMO, a propósito: cada corrida publica 1 escenario
  * (`POST /api/scenarios`) y evalúa 1 práctica (`POST /api/evaluate`). Nunca
@@ -23,14 +27,28 @@
  *   acto 1 ≤ 45 s · acto 2 ≤ 60 s · acto 3 ≤ 30 s · suma de actos ≤ 135 s
  *   El cierre hablado de 5 s se suma a mano: total ≤ 140 s.
  *
+ * Modo narrado (REHEARSAL_PACED=true) — ensayo 2, sin tocar el modo normal:
+ *   Lanza `ffplay -nodisp -autoexit -loglevel quiet <narración>` y toma t0 al
+ *   arrancarlo. Cada acto espera el inicio de su ventana del guion y se ejecuta
+ *   contra el reloj de la narración:
+ *     acto 1  0:28–0:58 · acto 2  0:58–1:28 · acto 3  1:50–2:10 · cierre hasta 2:18
+ *   Por acto se registran `inicioReal`, `finReal`, `dentroDeVentana` y
+ *   `desbordeSegundos`; la corrida termina a los 138 s y cierra ffplay.
+ *   La narración dura ~71,84 s (7 líneas), así que a partir de ~1:12 el compás
+ *   es silencio: el video lo cubre con música y animaciones. El ensayo solo
+ *   verifica que cada acto entre en su ventana.
+ *
  * Veredicto y código de salida:
- *   PASA      todo en presupuesto y todas las señales presentes   → 0
- *   LENTO     flujo completo, pero algún acto o la suma excede    → 1
+ *   PASA      todo en presupuesto (o, en modo narrado, los 3 actos dentro de su
+ *             ventana y total ≤ 140 s) y todas las señales        → 0
+ *   LENTO     flujo completo, pero algún acto se desborda          → 1
  *   NO PASA   falta una señal o hubo un error                     → 2
  *
  * Artefactos por corrida:
  *   artifacts/rehearsal/ensayo-<AAAAMMDD-HHmm>.json (sufijo "-2", "-3"… si otra
  *   corrida arrancó en el mismo minuto, para no sobrescribir la anterior)
+ *   artifacts/rehearsal/ensayo-narrado-<AAAAMMDD-HHmm>.json con el bloque
+ *   `ventanas` (solo en REHEARSAL_PACED=true)
  *   artifacts/rehearsal/01-login.png, 02-acto1-borrador.png,
  *   03-acto1-publicado.png, 04-acto2-turnos.png, 05-acto2-reporte.png,
  *   06-acto3-tablero.png
@@ -42,8 +60,9 @@
  * queda disponible *Finalizar y Evaluar*.
  */
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright-core";
@@ -61,6 +80,27 @@ const ARTIFACTS_DIR = path.resolve(
   process.env.REHEARSAL_ARTIFACTS_DIR ?? "artifacts/rehearsal"
 );
 const HEADLESS = (process.env.REHEARSAL_HEADLESS ?? "false").trim().toLowerCase() === "true";
+
+/**
+ * Modo narrado: la narración TTS es el metrónomo y las ventanas son las del
+ * guion (`references/guion-confia.md` y `artifacts/rehearsal/narracion/cues.md`).
+ * Sin `REHEARSAL_PACED` el script se comporta exactamente como antes.
+ */
+const PACED = (process.env.REHEARSAL_PACED ?? "false").trim().toLowerCase() === "true";
+const NARRATION_FILE = path.resolve(
+  process.env.REHEARSAL_NARRATION ??
+    "artifacts/rehearsal/narracion/narracion-completa.mp3"
+);
+const NARRATION_TIMELINE = path.join(path.dirname(NARRATION_FILE), "timeline.json");
+
+/** Ventanas del guion en segundos desde el arranque de la narración. */
+const PACED_WINDOWS = {
+  A1: { inicio: 28, fin: 58, etiqueta: "0:28–0:58" },
+  A2: { inicio: 58, fin: 88, etiqueta: "0:58–1:28" },
+  A3: { inicio: 110, fin: 130, etiqueta: "1:50–2:10" },
+};
+const PACED_CLOSING_UNTIL = 138;
+const PACED_TOTAL_LIMIT = 140;
 
 const VIEWPORT = { width: 1440, height: 900 };
 const DEVICE_SCALE_FACTOR = 2;
@@ -110,7 +150,7 @@ const EDGE_CANDIDATES = [
 ].filter((candidate) => typeof candidate === "string" && candidate.length > 0);
 
 const runStartedAt = new Date();
-const runId = `ensayo-${localStamp(runStartedAt)}`;
+const runId = `${PACED ? "ensayo-narrado" : "ensayo"}-${localStamp(runStartedAt)}`;
 const t0 = performance.now();
 
 const steps = [];
@@ -118,6 +158,20 @@ const signals = [];
 const screenshots = [];
 const httpErrors = [];
 const deployNotes = [];
+
+/** Estado del modo narrado (vacío si `REHEARSAL_PACED` no está activo). */
+const paced = {
+  t0: null, // performance.now() inmediatamente antes de lanzar ffplay
+  audio: false,
+  audioDetalle: null,
+  ffplay: null,
+  arranqueMs: null,
+  detenido: false,
+  narracion: { segundos: null, escenas: [] },
+  actos: {},
+  totalSegundos: null,
+};
+
 const ids = {
   scenarioId: null,
   scenarioTitle: null,
@@ -379,6 +433,170 @@ function uniqueSummaryPath(dir, id) {
     suffix += 1;
   }
   return candidate;
+}
+
+// ─────────────────────────────────────────────────────────────── reloj narrado
+
+/** Segundos desde t0 (el arranque de la narración en modo narrado). */
+function elapsedSeconds() {
+  const origin = paced.t0 ?? t0;
+  return Math.round(((performance.now() - origin) / 1000) * 100) / 100;
+}
+
+/** Espera hasta un instante del reloj narrado; si ya pasó, sigue de inmediato. */
+async function waitUntilSeconds(target) {
+  const deadline = (paced.t0 ?? t0) + target * 1000;
+  while (performance.now() < deadline) {
+    const remaining = deadline - performance.now();
+    await new Promise((resolve) => setTimeout(resolve, Math.min(50, Math.max(1, remaining))));
+  }
+}
+
+/**
+ * Lanza ffplay con la narración completa y arranca el reloj justo antes.
+ * Nunca lanza: si ffplay o el archivo fallan, deja `audio: false` y el ensayo
+ * sigue midiendo sin audio (regla de la issue #14).
+ */
+function startNarration() {
+  return new Promise((resolve) => {
+    const fail = (detalle) => {
+      paced.audio = false;
+      paced.audioDetalle = detalle;
+      console.warn(
+        `  [audio] ffplay no arrancó (${detalle}) — el ensayo sigue midiendo sin audio.`
+      );
+      resolve({ audio: false, detalle });
+    };
+
+    if (!existsSync(NARRATION_FILE)) {
+      fail(`no existe ${path.relative(process.cwd(), NARRATION_FILE)}`);
+      return;
+    }
+
+    paced.t0 = performance.now();
+    let child;
+    try {
+      child = spawn(
+        "ffplay",
+        ["-nodisp", "-autoexit", "-loglevel", "quiet", NARRATION_FILE],
+        { stdio: "ignore", windowsHide: true }
+      );
+    } catch (error) {
+      fail(describe(error));
+      return;
+    }
+
+    paced.ffplay = child;
+    child.once("spawn", () => {
+      paced.audio = true;
+      paced.audioDetalle = null;
+      paced.arranqueMs = Math.round(performance.now() - paced.t0);
+      const file = path.relative(process.cwd(), NARRATION_FILE).split(path.sep).join("/");
+      console.log(`  [audio] ffplay · ${file} (arranque ${paced.arranqueMs} ms desde t0)`);
+      resolve({ audio: true, detalle: null });
+    });
+    child.once("error", (error) => {
+      paced.ffplay = null;
+      fail(describe(error));
+    });
+    child.once("exit", (code) => {
+      if (paced.ffplay === child) paced.ffplay = null;
+      if (paced.detenido || code === 0) return;
+      paced.audio = false;
+      paced.audioDetalle = `ffplay terminó con código ${code}`;
+      console.warn(`  [audio] ffplay terminó con código ${code} — se sigue midiendo sin audio.`);
+    });
+  });
+}
+
+/** Corta ffplay si `-autoexit` todavía no lo hizo. */
+function stopNarration() {
+  const child = paced.ffplay;
+  paced.detenido = true;
+  paced.ffplay = null;
+  if (!child) return;
+  try {
+    child.kill();
+  } catch {
+    // Ya terminó por -autoexit.
+  }
+}
+
+/** Duración real y líneas de la narración, leídas de `timeline.json`. */
+async function readNarrationMeta() {
+  try {
+    const parsed = JSON.parse(await readFile(NARRATION_TIMELINE, "utf8"));
+    const total = Number(parsed?.totalSegundos ?? parsed?.duracionCompletaSegundos);
+    return {
+      segundos: Number.isFinite(total) ? total : null,
+      escenas: Array.isArray(parsed?.escenas)
+        ? parsed.escenas.map((escena) => ({
+            n: escena.n ?? null,
+            escena: escena.escena ?? null,
+            acto: escena.acto ?? null,
+            finSegundos: escena.finSegundos ?? null,
+          }))
+        : [],
+    };
+  } catch {
+    return { segundos: null, escenas: [] };
+  }
+}
+
+function recordPacedAct(key, { inicioReal, finReal, esperaSegundos, error = null }) {
+  const window = PACED_WINDOWS[key];
+  const desbordeSegundos = Math.max(0, Math.round((finReal - window.fin) * 100) / 100);
+  const entry = {
+    titulo: ACTS[key].title,
+    ventanaSegundos: { inicio: window.inicio, fin: window.fin, etiqueta: window.etiqueta },
+    inicioReal,
+    finReal,
+    duracionSegundos: Math.round((finReal - inicioReal) * 100) / 100,
+    esperaSegundos,
+    dentroDeVentana:
+      !error && inicioReal >= window.inicio && finReal <= window.fin,
+    desbordeSegundos,
+    estado: error ? "falla" : desbordeSegundos > 0 ? "desborde" : "dentro",
+    error,
+  };
+  paced.actos[key] = entry;
+  return entry;
+}
+
+/** Espera el inicio de la ventana del acto, lo ejecuta y mide su final. */
+async function runPacedAct(key, fn) {
+  const window = PACED_WINDOWS[key];
+  const esperaDesde = elapsedSeconds();
+  await waitUntilSeconds(window.inicio);
+  const inicioReal = elapsedSeconds();
+  const esperaSegundos = Math.round((inicioReal - esperaDesde) * 100) / 100;
+
+  let entry;
+  try {
+    await fn();
+  } catch (error) {
+    entry = recordPacedAct(key, {
+      inicioReal,
+      finReal: elapsedSeconds(),
+      esperaSegundos,
+      error: describe(error),
+    });
+    console.error(
+      `  [ventana] ${ACTS[key].title}: ${window.etiqueta} · falla a los ${entry.finReal.toFixed(2)} s`
+    );
+    throw error;
+  }
+
+  entry = recordPacedAct(key, { inicioReal, finReal: elapsedSeconds(), esperaSegundos });
+  const estado = entry.dentroDeVentana
+    ? "DENTRO"
+    : `DESBORDE ${entry.desbordeSegundos.toFixed(2)} s`;
+  console.log(
+    `  [ventana] ${ACTS[key].title}: ${window.etiqueta} · inicio ${entry.inicioReal.toFixed(
+      2
+    )} s · fin ${entry.finReal.toFixed(2)} s · ${estado}`
+  );
+  return entry;
 }
 
 // ───────────────────────────────────────────────────────────────────── actos
@@ -826,7 +1044,7 @@ function actSeconds(act) {
   return Math.round(total * 100) / 100;
 }
 
-function printTable(verdict, reasons) {
+function printTable(verdict, reasons, { conVeredicto = true } = {}) {
   const widthAct = 22;
   const widthStep = 50;
   const line = (left, middle, right) =>
@@ -861,6 +1079,63 @@ function printTable(verdict, reasons) {
     )
   );
   console.log("=".repeat(86));
+  if (conVeredicto) {
+    console.log(`VEREDICTO: ${verdict}`);
+    for (const reason of reasons) {
+      console.log(`  - ${reason}`);
+    }
+  }
+}
+
+/**
+ * Tabla del modo narrado: la ventana del guion contra los tiempos reales.
+ * `desborde` es lo que el acto se pasó del final de su ventana (0,00 si entró).
+ */
+function printPacedTable(actos, totalSegundos, verdict, reasons) {
+  const widthAct = 26;
+  const widthWin = 14;
+  const cell = (value, width) => String(value).padStart(width);
+  const row = (act, win, inicio, fin, desborde, estado) =>
+    `${act.padEnd(widthAct)} ${win.padEnd(widthWin)} ${cell(inicio, 11)} ${cell(
+      fin,
+      11
+    )} ${cell(desborde, 10)}  ${estado}`;
+
+  console.log(`\n${"=".repeat(96)}`);
+  console.log(row("ACTO", "VENTANA", "INICIO REAL", "FIN REAL", "DESBORDE", "ESTADO"));
+  console.log("-".repeat(96));
+
+  for (const [key, config] of Object.entries(ACTS)) {
+    const window = PACED_WINDOWS[key];
+    const entry = actos[key];
+    if (!entry) {
+      console.log(
+        row(config.title.slice(0, widthAct), window.etiqueta, "—", "—", "—", "NO EJECUTADO")
+      );
+      continue;
+    }
+    const fmt = (value) => `${value.toFixed(2)} s`;
+    console.log(
+      row(
+        config.title.slice(0, widthAct),
+        window.etiqueta,
+        fmt(entry.inicioReal),
+        fmt(entry.finReal),
+        fmt(entry.desbordeSegundos),
+        entry.dentroDeVentana ? "DENTRO" : entry.estado === "falla" ? "FALLA" : "DESBORDE"
+      )
+    );
+  }
+
+  console.log("-".repeat(96));
+  const total = totalSegundos == null ? null : Number(totalSegundos);
+  const totalText = total == null ? "—" : `${total.toFixed(2)} s`;
+  const totalEstado =
+    total == null ? "" : total <= PACED_TOTAL_LIMIT ? `≤ ${PACED_TOTAL_LIMIT} s` : `> ${PACED_TOTAL_LIMIT} s`;
+  console.log(
+    row("CIERRE · TOTAL", `hasta ${PACED_CLOSING_UNTIL} s`, "", totalText, "", totalEstado).trimEnd()
+  );
+  console.log("=".repeat(96));
   console.log(`VEREDICTO: ${verdict}`);
   for (const reason of reasons) {
     console.log(`  - ${reason}`);
@@ -885,6 +1160,24 @@ async function main() {
   let launchHeadless = HEADLESS;
   let runError = null;
 
+  if (PACED) {
+    console.log(
+      "Modo narrado · ventanas " +
+        Object.values(PACED_WINDOWS)
+          .map((window) => window.etiqueta)
+          .join(" · ") +
+        ` · cierre hasta ${PACED_CLOSING_UNTIL} s\n`
+    );
+    await startNarration();
+    paced.narracion = await readNarrationMeta();
+    if (paced.narracion.segundos !== null) {
+      console.log(
+        `  [audio] narración de ${paced.narracion.segundos.toFixed(2)} s ` +
+          `(${paced.narracion.escenas.length} líneas): después de eso el compás es silencio\n`
+      );
+    }
+  }
+
   await step("A0", "lanzar Edge", async () => {
     const launched = await launchEdge();
     browser = launched.browser;
@@ -899,14 +1192,27 @@ async function main() {
   if (browser) {
     console.log(`Navegador: ${label}${launchHeadless ? " · headless" : " · visible"}\n`);
     try {
-      await act1(browser);
-      await act2(browser);
-      await act3(browser);
+      if (PACED) {
+        await runPacedAct("A1", () => act1(browser));
+        await runPacedAct("A2", () => act2(browser));
+        await runPacedAct("A3", () => act3(browser));
+      } else {
+        await act1(browser);
+        await act2(browser);
+        await act3(browser);
+      }
     } catch (error) {
       runError = error;
     } finally {
       await browser.close().catch(() => {});
     }
+  }
+
+  if (PACED) {
+    // El cierre del guion llega hasta 2:18: el ensayo termina a los 138 s.
+    if (!runError) await waitUntilSeconds(PACED_CLOSING_UNTIL);
+    paced.totalSegundos = elapsedSeconds();
+    stopNarration();
   }
 
   const finishedAt = new Date();
@@ -931,6 +1237,30 @@ async function main() {
       const detail = entry.detalle ? ` (${entry.detalle})` : "";
       reasons.push(`Señal ausente: ${entry.señal}${detail}`);
     }
+  } else if (PACED) {
+    // Veredicto del ensayo narrado: cada acto debe terminar dentro de su ventana
+    // y el total no puede pasar de 140 s (el video dura 2:20).
+    const totalPaced = paced.totalSegundos ?? elapsedSeconds();
+    const desbordados = Object.entries(paced.actos).filter(
+      ([, entry]) => !entry.dentroDeVentana
+    );
+    if (desbordados.length > 0) {
+      verdict = "LENTO";
+      for (const [key, entry] of desbordados) {
+        reasons.push(
+          `${ACTS[key].title}: fin ${entry.finReal.toFixed(2)} s, ` +
+            `${entry.desbordeSegundos.toFixed(2)} s después de la ventana ${entry.ventanaSegundos.etiqueta}`
+        );
+      }
+    } else if (totalPaced > PACED_TOTAL_LIMIT) {
+      verdict = "LENTO";
+      reasons.push(`El total ${totalPaced.toFixed(2)} s supera el tope de ${PACED_TOTAL_LIMIT} s`);
+    } else {
+      verdict = "PASA";
+      reasons.push(
+        `Los 3 actos terminaron dentro de su ventana y el total ${totalPaced.toFixed(2)} s ≤ ${PACED_TOTAL_LIMIT} s.`
+      );
+    }
   } else if (actsOverBudget.length > 0 || sumActs > SUM_ACT_BUDGET) {
     verdict = "LENTO";
     for (const key of actsOverBudget) {
@@ -950,7 +1280,24 @@ async function main() {
     );
   }
 
-  printTable(verdict, reasons);
+  if (PACED) {
+    console.log("Detalle por paso (referencia; el veredicto narrado usa las ventanas):");
+    printTable(null, [], { conVeredicto: false });
+    if (paced.narracion.segundos !== null && paced.actos.A3) {
+      const gap = Math.round((paced.actos.A3.inicioReal - paced.narracion.segundos) * 100) / 100;
+      console.log(
+        gap >= 0
+          ? `Narración: ${paced.narracion.segundos.toFixed(2)} s · el acto 3 arranca a los ` +
+              `${paced.actos.A3.inicioReal.toFixed(2)} s → ${gap.toFixed(2)} s sin voz ` +
+              "(el video los cubre con música y animación)."
+          : `Narración: ${paced.narracion.segundos.toFixed(2)} s · sigue sonando durante el ` +
+              `acto 3 (arranca a los ${paced.actos.A3.inicioReal.toFixed(2)} s).`
+      );
+    }
+    printPacedTable(paced.actos, paced.totalSegundos, verdict, reasons);
+  } else {
+    printTable(verdict, reasons);
+  }
 
   const summary = {
     runId,
@@ -965,6 +1312,33 @@ async function main() {
       cierreHablado: CLOSING_SECONDS,
       total: TOTAL_TARGET,
     },
+    ...(PACED
+      ? {
+          modo: "narrado",
+          ventanas: {
+            reloj: "ffplay · narracion-completa.mp3",
+            archivoNarracion: path
+              .relative(process.cwd(), NARRATION_FILE)
+              .split(path.sep)
+              .join("/"),
+            audio: paced.audio,
+            audioDetalle: paced.audioDetalle,
+            arranqueAudioMs: paced.arranqueMs,
+            narracionSegundos: paced.narracion.segundos,
+            lineasNarracion: paced.narracion.escenas.length,
+            narracionTerminaAntesDelActo3Segundos:
+              paced.narracion.segundos !== null && paced.actos.A3
+                ? Math.round(
+                    (paced.actos.A3.inicioReal - paced.narracion.segundos) * 100
+                  ) / 100
+                : null,
+            cierreHastaSegundos: PACED_CLOSING_UNTIL,
+            limiteTotalSegundos: PACED_TOTAL_LIMIT,
+            totalSegundos: paced.totalSegundos,
+            actos: paced.actos,
+          },
+        }
+      : {}),
     veredicto: verdict,
     motivos: reasons,
     resultado: runError ? "falla" : "ok",
@@ -983,6 +1357,15 @@ async function main() {
             presupuestoSegundos: ACT_BUDGET[key],
             segundos: used,
             dentroDelPresupuesto: used <= ACT_BUDGET[key],
+            ...(PACED && paced.actos[key]
+              ? {
+                  ventanaSegundos: paced.actos[key].ventanaSegundos,
+                  inicioReal: paced.actos[key].inicioReal,
+                  finReal: paced.actos[key].finReal,
+                  dentroDeVentana: paced.actos[key].dentroDeVentana,
+                  desbordeSegundos: paced.actos[key].desbordeSegundos,
+                }
+              : {}),
             pasos: steps.filter((entry) => entry.act === key),
           },
         ];
@@ -1025,6 +1408,7 @@ async function main() {
 try {
   await main();
 } catch (error) {
+  stopNarration();
   console.error(error);
   process.exit(2);
 }
