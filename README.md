@@ -86,28 +86,64 @@ BASE_URL=http://127.0.0.1:3099 pnpm test:smoke
 
 ## Deploy en Vercel (HTTPS para el micrófono)
 
-Chrome solo entrega el micrófono a la `Web Speech API` en un origen seguro, así que la demo tiene que correr en HTTPS; Vercel lo da por defecto.
+1. Importar el repositorio:
 
-1. En Vercel: **Add New → Project** e importá `joseph12n/confIA` con la rama `main`.
-2. Framework preset **Next.js** (se detecta solo) y build `pnpm build`. No hace falta `vercel.json`: `output: "standalone"` de [`next.config.ts`](next.config.ts) solo cambia el artefacto para auto-hospedaje y no interfiere con el build de Vercel.
-3. Cargá en **Settings → Environment Variables** (Production, Preview y Development) las variables de [`.env.example`](.env.example):
+```text
+Vercel → Add New → Project → joseph12n/confIA
+Rama: main
+Framework preset: Next.js (se detecta solo)
+Build command: pnpm build
+```
 
-| Variable | Valor en Vercel |
+2. Cargar en **Settings → Environment Variables** (Production, Preview y Development):
+
+| Variable | Valor |
 | :--- | :--- |
-| `DATABASE_URL` | Cadena PostgreSQL de Neon/Supabase (el SSL lo detecta solo [`db.ts`](src/lib/db.ts)) |
+| `DATABASE_URL` | `postgresql://<user>:<pass>@<host>/<db>?sslmode=require` — host **hosteado** (Neon, Supabase o Azure PostgreSQL); `localhost` no existe para Vercel |
 | `GEMINI_API_KEY` | Clave de Google Gemini API |
-| `GEMINI_MODEL` | `gemini-2.5-flash` |
 | `FIRECRAWL_API_KEY` | Clave de Firecrawl |
+| `JWT_SECRET` | `openssl rand -hex 32` (32 caracteres o más) |
+| `AUTH_PEPPER` | `openssl rand -hex 32` (32 caracteres o más) — el **mismo** valor en local y en Vercel |
 | `NEXT_PUBLIC_APP_ENV` | `production` |
-| `JWT_SECRET` / `AUTH_PEPPER` | 32 caracteres o más cada una; sin ellas `/api/auth/*` responde 503 |
 
-4. Deploy y verificación de la demo publicada:
+3. Bootstrap de la base nueva (en local, contra la `DATABASE_URL` hosteada):
+
+```bash
+pnpm install
+cp .env.example .env   # completar con los mismos valores de la tabla
+
+cat > db/users.input.json <<'JSON'
+[
+  {
+    "document": "10203040",
+    "displayAlias": "Camila Rojas Red CADE",
+    "entitySlug": "red-cade",
+    "role": "server"
+  },
+  {
+    "document": "99887766",
+    "displayAlias": "Lider Habitat",
+    "role": "entity_lead"
+  }
+]
+JSON
+
+pnpm db:schema
+pnpm db:seed
+pnpm users:provision db/users.input.json
+```
+
+4. Verificar la demo publicada:
 
 ```bash
 BASE_URL=https://<tu-deploy>.vercel.app pnpm test:smoke
 ```
 
-`POST /api/evaluate` y `POST /api/scenarios/generate` ya declaran `maxDuration = 30`, así que no hay que tocar timeouts desde Vercel. El `.env` local nunca se sube: Vercel solo lee las variables cargadas en el panel.
+| Dato | Dónde |
+| :--- | :--- |
+| Contraseñas temporales del paso 3 | `db/users.output.local.json` (ignorado por git) |
+| `entitySlug` válidos | `red-cade`, `alcaldias-locales`, `secretaria-habitat` (los crea `pnpm db:seed`) |
+| `.env` local | Nunca se sube: Vercel solo lee las variables del panel |
 
 ---
 
