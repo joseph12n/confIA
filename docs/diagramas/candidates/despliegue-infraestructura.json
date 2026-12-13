@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Despliegue e Infraestructura ConfIA (Demo Vercel/Neon y Azure Soberano)",
+    "locale": "es",
+    "output": "docs/diagramas/despliegue-infraestructura.html",
+    "parentHref": "arquitectura-sistema.html",
+    "quality_profile": "showcase",
+    "engineering_profile": "deployment-ownership",
+    "repository": {
+      "url": "https://github.com/joseph12n/confIA.git",
+      "revision": "df3d38b5e67f1e749cea57a938f428e85a6bd215",
+      "provider": "github",
+      "link_mode": "web"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "dev_repo",
+      "type": "external",
+      "label": "GitHub Repo (confIA)",
+      "sublabel": "PRs protegidos hacia main",
+      "sources": [
+        { "path": ".github/workflows/ci.yml", "line": 1, "end_line": 44 }
+      ]
+    },
+    {
+      "id": "ci_gate",
+      "type": "backend",
+      "label": "CI GitHub + SonarCloud",
+      "sublabel": "typecheck · lint · test · build",
+      "tag": "Quality Gate",
+      "sources": [
+        { "path": ".github/workflows/ci.yml", "line": 1, "end_line": 44 }
+      ]
+    },
+    {
+      "id": "vercel_demo",
+      "type": "cloud",
+      "label": "Vercel Demo (HTTPS)",
+      "sublabel": "Next.js 15 + Edge Middleware",
+      "tag": "Hackathon",
+      "sources": [
+        { "path": "src/middleware.ts", "line": 1, "end_line": 72 }
+      ]
+    },
+    {
+      "id": "neon_pg",
+      "type": "database",
+      "label": "Neon PostgreSQL",
+      "sublabel": "SSL · BD demo compartida",
+      "tag": "5 tablas",
+      "href": "modelo-relacional-sql.html",
+      "sources": [
+        { "path": "src/lib/db.ts", "line": 13, "end_line": 48 }
+      ]
+    },
+    {
+      "id": "azure_tls",
+      "type": "security",
+      "label": "Azure IP Estática + TLS",
+      "sublabel": "HTTPS :443 · .gov.co",
+      "tag": "Piloto / Prod",
+      "sources": [
+        { "path": "docs/MODELO-DE-COSTOS-EVALUADOR.md", "line": 90, "end_line": 130 }
+      ]
+    },
+    {
+      "id": "docker_app",
+      "type": "backend",
+      "label": "Contenedor confia-app",
+      "sublabel": "Node 22 Alpine standalone :3000",
+      "tag": "Dockerfile",
+      "sources": [
+        { "path": "Dockerfile", "line": 1, "end_line": 32 },
+        { "path": "docker-compose.yml", "line": 20, "end_line": 55 }
+      ]
+    },
+    {
+      "id": "docker_pg",
+      "type": "database",
+      "label": "Contenedor confia-postgres",
+      "sublabel": "postgres:16-alpine :5432",
+      "tag": "confia_pgdata",
+      "href": "modelo-relacional-sql.html",
+      "sources": [
+        { "path": "docker-compose.yml", "line": 2, "end_line": 19 },
+        { "path": "db/schema.sql", "line": 1, "end_line": 117 }
+      ]
+    },
+    {
+      "id": "gemini_ext",
+      "type": "cloud",
+      "label": "Google Gemini API",
+      "sublabel": "HTTPS · sin retención PII",
+      "tag": "IA + TTS",
+      "sources": [
+        { "path": "src/lib/ai/gemini-client.ts", "line": 1, "end_line": 65 }
+      ]
+    },
+    {
+      "id": "firecrawl_ext",
+      "type": "external",
+      "label": "Firecrawl v2 Cloud",
+      "sublabel": "HTTPS · scrape oficial",
+      "tag": "7.000 chars",
+      "sources": [
+        { "path": "src/lib/ai/firecrawl.ts", "line": 1, "end_line": 90 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "GitHub Actions CI/CD",
+      "wraps": ["ci_gate"]
+    },
+    {
+      "kind": "region",
+      "label": "Google Cloud (Gemini API)",
+      "wraps": ["gemini_ext"]
+    },
+    {
+      "kind": "region",
+      "label": "Demo Hackathon (Vercel + Neon)",
+      "wraps": ["vercel_demo", "neon_pg"]
+    },
+    {
+      "kind": "security-group",
+      "label": "BD Demo Privada (SSL)",
+      "wraps": ["neon_pg"]
+    },
+    {
+      "kind": "region",
+      "label": "Despliegue Soberano Azure (VM B2s/B4ms · Docker Compose)",
+      "wraps": ["azure_tls", "docker_app", "docker_pg"]
+    },
+    {
+      "kind": "security-group",
+      "label": "Red Privada Docker (Azure VM)",
+      "wraps": ["docker_app", "docker_pg"]
+    }
+  ],
+  "connections": [
+    { "from": "dev_repo", "to": "ci_gate", "label": "PR / push", "variant": "emphasis" },
+    { "from": "ci_gate", "to": "vercel_demo", "label": "deploy main", "variant": "emphasis" },
+    { "from": "ci_gate", "to": "docker_app", "label": "build Docker", "variant": "dashed" },
+    { "from": "vercel_demo", "to": "neon_pg", "label": "SQL SSL", "variant": "security" },
+    { "from": "vercel_demo", "to": "gemini_ext", "label": "API IA" },
+    { "from": "azure_tls", "to": "docker_app", "label": "HTTP :3000", "variant": "security" },
+    { "from": "docker_app", "to": "docker_pg", "label": "SQL interno", "variant": "emphasis" },
+    { "from": "docker_app", "to": "gemini_ext", "label": "API IA" },
+    { "from": "docker_app", "to": "firecrawl_ext", "label": "scrape URL", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Entorno Demo vs. Soberano Azure",
+      "items": [
+        "Hackathon corre en Vercel + Neon (USD 35/mes, HTTPS inmediato)",
+        "Piloto y Producción Distrital corren en VM Azure (B2s / B4ms) con Docker Compose",
+        "PostgreSQL 16 corre en contenedor propio con volumen persistente confia_pgdata"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Portabilidad y Licenciamiento",
+      "items": [
+        "Imagen multi-stage Node 22 Alpine standalone (~100 % portable)",
+        "Cero licencias comerciales por usuario o motor de base de datos",
+        "Compatible con Azure AKS o Acuerdo Marco de Nube Pública"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Seguridad y Secretos",
+      "items": [
+        "JWT_SECRET y AUTH_PEPPER (>= 32 chars) inyectados por entorno/Key Vault",
+        "SSL automático en Neon/Azure DB y red interna Docker en VM",
+        "Healthcheck nativo cada 30s en /api/entities y pg_isready cada 5s"
+      ]
+    }
+  ]
+}

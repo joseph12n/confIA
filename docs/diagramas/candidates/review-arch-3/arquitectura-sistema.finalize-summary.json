@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+    "sha256": "a7cd207feaf52e21d4851f2c47eb82ae1c8596d9b831efcfc065327d86c735d8",
+    "bytes": 8054
+  },
+  "artifact": {
+    "path": "/home/joseph/Documentos/confIA/docs/diagramas/arquitectura-sistema.html",
+    "sha256": "8ad43dcfedd413410e5f0810cc78e29acdc395c1d8d08252765b4981b4283273",
+    "bytes": 976275
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-3/arquitectura-sistema.finalize.json",
+    "summaryReceipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-3/arquitectura-sistema.finalize-summary.json",
+    "browserCheckReceipt": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/review-arch-3/arquitectura-sistema.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "df3d38b5e67f1e749cea57a938f428e85a6bd215",
+    "count": 22
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/home/joseph/.nvm/versions/node/v24.18.1/bin/node",
+        "/home/joseph/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/home/joseph/Documentos/confIA",
+        "--ir",
+        "/home/joseph/Documentos/confIA/docs/diagramas/candidates/arquitectura-sistema.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "linkedDiagrams": true,
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T19:11:12.383Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2139,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "from": "eval_api",
+            "to": "pg_db",
+            "label": "INSERT session",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "right": {
+            "from": "factory_api",
+            "to": "gemini_api",
+            "label": "borrador + filtro 422",
+            "collectionIndex": 13,
+            "artifactIndex": 14
+          },
+          "point": [
+            1156,
+            215
+          ]
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "frontend_ui has 4 relationships facing its right side, which fits 3 ports: make that side at least 74px, or move some of those neighbours so they face another side of frontend_ui.",
+      "pg_db has 4 relationships facing its left side, which fits 3 ports: make that side at least 74px, or move some of those neighbours so they face another side of pg_db.",
+      "eval_api → pg_db crosses factory_api → gemini_api: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

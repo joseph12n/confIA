@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Flujo de Micro-Práctica (1–10 Turnos), Cierre Dinámico y Evaluación",
+    "locale": "es",
+    "output": "docs/diagramas/flujo-practica-evaluacion.html",
+    "parentHref": "arquitectura-sistema.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/joseph12n/confIA.git",
+      "revision": "df3d38b5e67f1e749cea57a938f428e85a6bd215",
+      "provider": "github",
+      "link_mode": "web"
+    }
+  },
+  "participants": [
+    {
+      "id": "servidor",
+      "type": "external",
+      "label": "Servidor Público",
+      "sublabel": "Voz es-CO · cámara",
+      "sources": [{ "path": "src/components/interview/InterviewBooth.tsx", "line": 1, "end_line": 60 }]
+    },
+    {
+      "id": "cabina",
+      "type": "frontend",
+      "label": "Cabina UI (/)",
+      "sublabel": "InterviewBooth",
+      "sources": [{ "path": "src/components/interview/InterviewBooth.tsx", "line": 200, "end_line": 380 }]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API ConfIA",
+      "sublabel": "guardApi + rutas",
+      "sources": [
+        { "path": "src/app/api/chat/route.ts", "line": 1, "end_line": 53 },
+        { "path": "src/app/api/evaluate/route.ts", "line": 243, "end_line": 337 }
+      ]
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Google Gemini",
+      "sublabel": "Ciudadano · Eval · Coach",
+      "sources": [
+        { "path": "src/lib/ai/citizen.ts", "line": 130, "end_line": 231 },
+        { "path": "src/lib/ai/evaluator.ts", "line": 45, "end_line": 78 }
+      ]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "practice_sessions",
+      "href": "modelo-relacional-sql.html",
+      "sources": [{ "path": "src/lib/repository.ts", "line": 144, "end_line": 195 }]
+    },
+    {
+      "id": "impacto",
+      "type": "frontend",
+      "label": "Tablero /impacto",
+      "sublabel": "Alcaldía · no-store",
+      "sources": [{ "path": "src/app/impacto/page.tsx", "line": 1, "end_line": 80 }]
+    }
+  ],
+  "segments": [
+    { "from": 150, "to": 285, "label": "1. Autenticación y catálogo" },
+    { "from": 295, "to": 545, "label": "2. Bucle dinámico (1 a 10 turnos)" },
+    { "from": 555, "to": 825, "label": "3. Evaluación Fail-Soft y tablero en vivo" }
+  ],
+  "messages": [
+    {
+      "id": "login-req",
+      "from": "servidor",
+      "to": "api",
+      "y": 170,
+      "label": "POST /api/auth/login (doc + clave)",
+      "variant": "security",
+      "note": "HMAC-SHA256 + scrypt → cookie JWT HttpOnly"
+    },
+    {
+      "id": "login-ok",
+      "from": "api",
+      "to": "cabina",
+      "y": 235,
+      "label": "200 OK · sesión por rol",
+      "variant": "return"
+    },
+    {
+      "id": "load-entities",
+      "from": "cabina",
+      "to": "api",
+      "y": 270,
+      "label": "GET /api/entities (no-store)",
+      "variant": "default"
+    },
+    {
+      "id": "server-turn",
+      "from": "servidor",
+      "to": "cabina",
+      "y": 320,
+      "label": "Turno voz es-CO o texto (cancela TTS)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gesture-check",
+      "from": "cabina",
+      "to": "api",
+      "y": 356,
+      "label": "POST /api/voice/gesture (si cámara ON)",
+      "variant": "dashed",
+      "note": "Cuadro JPEG efímero; nunca se guarda"
+    },
+    {
+      "id": "chat-post",
+      "from": "cabina",
+      "to": "api",
+      "y": 420,
+      "label": "POST /api/chat (transcript 1..10)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "chat-gemini",
+      "from": "api",
+      "to": "gemini",
+      "y": 456,
+      "label": "Ciudadano JSON + cierre dinámico",
+      "variant": "default",
+      "note": "Cierra en t1+ si agresión (abandoned) o t2+ si P2.9 (resolved)"
+    },
+    {
+      "id": "chat-return",
+      "from": "api",
+      "to": "cabina",
+      "y": 524,
+      "label": "reply · shouldWrapUp · citizenReview",
+      "variant": "return"
+    },
+    {
+      "id": "eval-post",
+      "from": "cabina",
+      "to": "api",
+      "y": 580,
+      "label": "POST /api/evaluate (auto al cerrar)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "eval-parallel",
+      "from": "api",
+      "to": "gemini",
+      "y": 616,
+      "label": "Promise.allSettled(Evaluador, Coach)",
+      "variant": "default",
+      "note": "Si falla Coach, conserva 4 puntajes scaleRawScore()"
+    },
+    {
+      "id": "eval-db",
+      "from": "api",
+      "to": "pg",
+      "y": 684,
+      "label": "INSERT practice_sessions (sin PII)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "eval-report",
+      "from": "api",
+      "to": "cabina",
+      "y": 720,
+      "label": "200 Reporte + reseña ciudadana",
+      "variant": "return"
+    },
+    {
+      "id": "impact-read",
+      "from": "impacto",
+      "to": "api",
+      "y": 760,
+      "label": "GET /api/dashboard y /api/uso",
+      "variant": "default"
+    },
+    {
+      "id": "impact-sql",
+      "from": "api",
+      "to": "pg",
+      "y": 796,
+      "label": "SELECT agregados sin caché",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    { "participant": "api", "from": 165, "to": 280, "type": "backend" },
+    { "participant": "cabina", "from": 315, "to": 730, "type": "frontend" },
+    { "participant": "api", "from": 350, "to": 532, "type": "backend" },
+    { "participant": "gemini", "from": 450, "to": 520, "type": "cloud" },
+    { "participant": "api", "from": 575, "to": 728, "type": "backend" },
+    { "participant": "pg", "from": 678, "to": 700, "type": "database" },
+    { "participant": "pg", "from": 788, "to": 812, "type": "database" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Bucle de 1–10 Turnos",
+      "items": [
+        "Cierre anticipado por abandono (turno 1+) o solución P2.9 (turno 2+)",
+        "Bloquea nuevos envíos al cerrar y evalúa al terminar locución TTS",
+        "Reduce ~51 % el consumo de tokens frente a 10 turnos fijos"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Evaluación Paralela Fail-Soft",
+      "items": [
+        "Promise.allSettled ejecuta Evaluador 0..4 y Coach en paralelo",
+        "scaleRawScore() normaliza 0..4 → 1.0..10.0 con alertas >= 0.6",
+        "citizenReview guía la evaluación cuando el ciudadano desiste"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Privacidad Efímera (Ley 1581)",
+      "items": [
+        "Voz anti-eco cancela speechSynthesis al hablar o enviar turno",
+        "Cuadros JPEG de cámara se procesan en memoria y se descartan",
+        "Solo se persiste alias, transcripción de texto, puntajes y feedback"
+      ]
+    }
+  ]
+}

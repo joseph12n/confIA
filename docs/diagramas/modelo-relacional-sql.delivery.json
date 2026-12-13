@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "021f3568-b019-4deb-baaf-f349ccf078cb",
+  "status": "current",
+  "command": "deliver",
+  "type": "erd",
+  "input": "/home/joseph/Documentos/confIA/docs/diagramas/candidates/modelo-relacional-sql.json",
+  "output": "/home/joseph/Documentos/confIA/docs/diagramas/modelo-relacional-sql.html",
+  "specification": {
+    "sha256": "4a3e458e201cc6b7fadf883d33bf88b2a6a3c2365c0082a845ee51810016b1f7",
+    "bytes": 8849
+  },
+  "artifact": {
+    "sha256": "01b7d3bca423f61732eedfd2a882eaa0a961591d010f3e7dfe792df420cba3ca",
+    "bytes": 981641
+  }
+}
