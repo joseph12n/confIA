@@ -14,6 +14,7 @@ import { POST as loginPost } from "@/app/api/auth/login/route";
 import { GET as entitiesGet } from "@/app/api/entities/route";
 import { POST as createScenarioPost } from "@/app/api/scenarios/route";
 import { POST as generateScenarioPost } from "@/app/api/scenarios/generate/route";
+import { StrictScenarioGenerationSchema } from "@/lib/ai/scenario-gen";
 import { EntitiesResponseSchema, ScenarioDraftSchema } from "@/lib/schemas";
 import type {
   EntitiesResponse,
@@ -233,6 +234,55 @@ describe("POST /api/scenarios/generate (S2, S3)", () => {
       /confirmar|entendi[oó]|comprensi[oó]n/i,
       "el último punto siempre cierra confirmando comprensión (P2.9)"
     );
+  });
+
+  for (const { label, rawText } of [
+    {
+      label: "palabras inventadas pronunciables",
+      rawText: "bata molo rupi sana leko fira nobe zuka",
+    },
+    {
+      label: "repetición de una misma palabra",
+      rawText: "hola hola hola hola hola hola hola hola",
+    },
+  ]) {
+    it(`bloquea con 400 en sourceType=text antes de llamar a IA o mock: ${label}`, async () => {
+      const entityId = await firstEntityId();
+      const res = await generateScenarioPost(
+        jsonRequest("/api/scenarios/generate", {
+          entityId,
+          sourceType: "text",
+          rawText,
+        })
+      );
+
+      assert.equal(res.status, 400);
+      const payload = await readJson(res);
+      assert.equal(payload.error, "Solicitud inválida para /api/scenarios/generate.");
+      assert.ok(payload.issues, "el 400 debe traer el detalle de Zod en `issues`");
+    });
+  }
+
+  it("StrictScenarioGenerationSchema valida borrador completo y rechazo semántico", () => {
+    const accepted = StrictScenarioGenerationSchema.safeParse({
+      valid: true,
+      title: "Orientación de subsidio en ventanilla",
+      tramiteContext: "Ciudadano consulta requisitos para radicar solicitud de subsidio habitacional.",
+      citizenPersona: "Marta Lucía, 49 años, madre cabeza de hogar preocupada por perder el turno.",
+      initialMessage: "Buenos días, me pidieron varios papeles y no entiendo cuál radico primero.",
+      protocolPoints: [
+        "Saludar con calidez y sin jerga.",
+        "Explicar los 3 documentos en orden.",
+        "Confirmar comprensión ciudadana (P2.9).",
+      ],
+    });
+    assert.equal(accepted.success, true);
+
+    const rejected = StrictScenarioGenerationSchema.safeParse({
+      valid: false,
+      reason: "El texto no describe un trámite o situación de atención ciudadana coherente.",
+    });
+    assert.equal(rejected.success, true);
   });
 });
 
