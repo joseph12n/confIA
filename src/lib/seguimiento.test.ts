@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  hasActiveFilters,
+  parseSeguimientoFilters,
   buildEntityRanking,
   buildEntityRows,
   buildFunnel,
@@ -170,5 +172,37 @@ describe("oportunidad y hallazgos", () => {
   it("sin datos de satisfacción devuelve null", () => {
     const sinEncuesta = buildSeguimientoResponse({ ...INPUT, satisfaction: undefined });
     assert.equal(sinEncuesta.findings.satisfactionHighPercent, null);
+  });
+});
+
+describe("parseSeguimientoFilters", () => {
+  const options = {
+    entities: ["Secretaría General", "Red CADE"],
+    months: [3, 4, 5],
+    modalities: ["Presencial", "Virtual sincrónica"],
+  };
+
+  it("acepta valores que están entre las opciones", () => {
+    const params = new URLSearchParams({ entidad: "Red CADE", mes: "4", modalidad: "Presencial" });
+    assert.deepEqual(parseSeguimientoFilters(params, options), {
+      entity: "Red CADE",
+      month: 4,
+      modality: "Presencial",
+    });
+  });
+
+  it("descarta entidades no ofrecidas (p. ej. pequeñas), meses inválidos e inyección", () => {
+    const params = new URLSearchParams({
+      entidad: "Entidad con 2 personas",
+      mes: "13",
+      modalidad: "x' OR 1=1 --",
+    });
+    const filters = parseSeguimientoFilters(params, options);
+    assert.deepEqual(filters, {});
+    assert.equal(hasActiveFilters(filters), false);
+  });
+
+  it("sin parámetros no filtra", () => {
+    assert.deepEqual(parseSeguimientoFilters(new URLSearchParams(), options), {});
   });
 });

@@ -42,7 +42,10 @@ type Data = Readonly<{ data: SeguimientoData }>;
 // Fila 1 · KPIs
 // ---------------------------------------------------------------------------
 
-export function FollowUpKpis({ data }: Data) {
+export function FollowUpKpis({
+  data,
+  showEntityCount = true,
+}: Readonly<{ data: SeguimientoData; showEntityCount?: boolean }>) {
   const { kpis, funnel, opportunity } = data;
   return (
     <Card padding="none" className="overflow-hidden">
@@ -53,7 +56,8 @@ export function FollowUpKpis({ data }: Data) {
             value={fmt(kpis.people)}
             hint={
               <span className="tabular-nums">
-                {fmt(kpis.entities)} entidades · {fmt(kpis.sessions)} sesiones
+                {showEntityCount ? `${fmt(kpis.entities)} entidades · ` : null}
+                {fmt(kpis.sessions)} sesiones
               </span>
             }
             icon={<UsersRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
@@ -151,6 +155,7 @@ export function MonthlyPeopleChart({ data }: Data) {
               stroke={CHART_COLORS.surface}
               strokeWidth={2}
               maxBarSize={36}
+              isAnimationActive={false}
             />
             <Bar
               dataKey="returning"
@@ -161,6 +166,7 @@ export function MonthlyPeopleChart({ data }: Data) {
               strokeWidth={2}
               radius={[4, 4, 0, 0]}
               maxBarSize={36}
+              isAnimationActive={false}
             />
           </BarChart>
         </ResponsiveContainer>
@@ -307,38 +313,53 @@ export function EntityRanking({ data }: Data) {
 // Fila 4 · Hallazgos
 // ---------------------------------------------------------------------------
 
-export function FollowUpFindings({ data }: Data) {
+export function FollowUpFindings({
+  data,
+  showModality = true,
+  showEntityGap = true,
+}: Readonly<{ data: SeguimientoData; showModality?: boolean; showEntityGap?: boolean }>) {
   const { findings, ranking } = data;
-  const best = ranking.top[0];
-  const worst = ranking.bottom[0];
+  const best = showEntityGap ? ranking.top[0] : undefined;
+  const worst = showEntityGap ? ranking.bottom[0] : undefined;
+  const cells = [showModality, Boolean(best && worst), findings.satisfactionHighPercent !== null].filter(
+    Boolean
+  ).length;
+  if (cells === 0) return null;
 
   return (
     <Card padding="none" className="overflow-hidden">
       <div className="border-b border-line px-5 py-4">
         <SectionHeader title="Hallazgos" />
       </div>
-      <div className="grid gap-px bg-line lg:grid-cols-3">
-        <div className="flex flex-col gap-3 bg-surface p-5">
-          <p className="text-sm font-semibold text-ink">Vuelven según cómo empezaron</p>
-          <ul className="flex flex-col gap-2.5">
-            {findings.modalityReturn.map((row) => (
-              <li key={row.modality} className="flex flex-col gap-1">
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="text-muted">{row.modality}</span>
-                  <span className="tabular-nums font-semibold text-ink">
-                    {fmtPct(row.returnRatePercent)}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas-subtle">
-                  <div
-                    className="h-full rounded-full bg-interactive"
-                    style={{ width: `${row.returnRatePercent}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div
+        className={cn(
+          "grid gap-px bg-line",
+          cells === 3 ? "lg:grid-cols-3" : cells === 2 ? "lg:grid-cols-2" : ""
+        )}
+      >
+        {showModality ? (
+          <div className="flex flex-col gap-3 bg-surface p-5">
+            <p className="text-sm font-semibold text-ink">Vuelven según cómo empezaron</p>
+            <ul className="flex flex-col gap-2.5">
+              {findings.modalityReturn.map((row) => (
+                <li key={row.modality} className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-muted">{row.modality}</span>
+                    <span className="tabular-nums font-semibold text-ink">
+                      {fmtPct(row.returnRatePercent)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas-subtle">
+                    <div
+                      className="h-full rounded-full bg-interactive"
+                      style={{ width: `${row.returnRatePercent}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {best && worst ? (
           <div className="flex flex-col gap-2 bg-surface p-5">

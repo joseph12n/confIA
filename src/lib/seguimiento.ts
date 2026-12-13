@@ -104,6 +104,51 @@ export interface SeguimientoInput {
 }
 
 // ---------------------------------------------------------------------------
+// Filtros (por grupo de personas): entidad, mes de ingreso y modalidad de entrada
+// ---------------------------------------------------------------------------
+
+export interface SeguimientoFilters {
+  entity?: string;
+  month?: number; // 1..12, mes de la primera asistencia
+  modality?: string; // modalidad de la primera asistencia
+}
+
+export interface SeguimientoFilterOptions {
+  entities: string[];
+  months: number[];
+  modalities: string[];
+}
+
+export const FilterOptionsSchema = z.object({
+  entities: z.array(z.string()),
+  months: z.array(z.number().int().min(1).max(12)),
+  modalities: z.array(z.string()),
+});
+
+/**
+ * Lee los filtros de la URL y descarta cualquier valor que no esté entre las
+ * opciones ofrecidas (entidades pequeñas incluidas): nunca llega SQL arbitrario
+ * ni un filtro que aísle a pocas personas.
+ */
+export function parseSeguimientoFilters(
+  params: URLSearchParams,
+  options: SeguimientoFilterOptions
+): SeguimientoFilters {
+  const filters: SeguimientoFilters = {};
+  const entity = params.get("entidad")?.trim();
+  if (entity && options.entities.includes(entity)) filters.entity = entity;
+  const month = Number(params.get("mes"));
+  if (Number.isInteger(month) && options.months.includes(month)) filters.month = month;
+  const modality = params.get("modalidad")?.trim();
+  if (modality && options.modalities.includes(modality)) filters.modality = modality;
+  return filters;
+}
+
+export function hasActiveFilters(filters: SeguimientoFilters): boolean {
+  return Boolean(filters.entity || filters.month || filters.modality);
+}
+
+// ---------------------------------------------------------------------------
 // Salida: contrato de GET /api/seguimiento
 // ---------------------------------------------------------------------------
 
@@ -111,11 +156,15 @@ export const SeguimientoResponseSchema = z.discriminatedUnion("available", [
   z.object({
     available: z.literal(false),
     reason: z.string(),
+    filterOptions: FilterOptionsSchema.optional(),
   }),
   z.object({
     available: z.literal(true),
     generatedAt: z.string(),
     period: z.object({ from: z.string(), to: z.string() }),
+    filterOptions: FilterOptionsSchema.optional(),
+    /** true si los KPIs describen solo al grupo filtrado. */
+    filtered: z.boolean().optional(),
     kpis: z.object({
       attendances: z.number().int().nonnegative(),
       people: z.number().int().nonnegative(),

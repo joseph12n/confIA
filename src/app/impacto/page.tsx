@@ -9,6 +9,12 @@ import {
   Table2,
   TrendingUp,
 } from "lucide-react";
+import {
+  FollowUpFiltersBar,
+  INITIAL_FOLLOW_UP_FILTERS,
+  toFollowUpQuery,
+  type FollowUpFiltersState,
+} from "@/components/impact/FollowUpFiltersBar";
 import { PracticePilotSection } from "@/components/impact/PracticePilotSection";
 import {
   CohortTable,
@@ -22,7 +28,11 @@ import { Alert, Card, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { isPilotReady } from "@/lib/dashboard";
 import type { DashboardResponse } from "@/lib/schemas";
-import type { SeguimientoData, SeguimientoResponse } from "@/lib/seguimiento";
+import type {
+  SeguimientoData,
+  SeguimientoFilterOptions,
+  SeguimientoResponse,
+} from "@/lib/seguimiento";
 
 /**
  * /impacto — tablero de la Alcaldía, en lectura en Z:
@@ -45,7 +55,9 @@ const SECTIONS = [
 type LoadState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; seguimiento: SeguimientoData; pilot: DashboardResponse | null };
+  /** El filtro elegido no deja datos mostrables (vacío o menos de 5 personas). */
+  | { status: "empty"; reason: string }
+  | { status: "ready"; seguimiento: SeguimientoData };
 
 function resolvePowerBiUrl(): string | null {
   const candidate = process.env.NEXT_PUBLIC_POWERBI_URL?.trim() ?? "";
@@ -89,30 +101,46 @@ async function fetchPilot(): Promise<DashboardResponse | null> {
 export default function ImpactoPage() {
   const powerBiUrl = resolvePowerBiUrl();
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const [pilot, setPilot] = useState<DashboardResponse | null>(null);
+  const [filters, setFilters] = useState<FollowUpFiltersState>(INITIAL_FOLLOW_UP_FILTERS);
+  const [filterOptions, setFilterOptions] = useState<SeguimientoFilterOptions | null>(null);
+  const [isFiltering, setIsFiltering] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string>(SECTIONS[0].id);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (active: FollowUpFiltersState) => {
     try {
-      const [res, pilot] = await Promise.all([
-        fetch("/api/seguimiento", { cache: "no-store" }),
-        fetchPilot(),
-      ]);
+      const res = await fetch(`/api/seguimiento${toFollowUpQuery(active)}`, { cache: "no-store" });
       if (redirectOnAuthError(res.status)) return;
       if (!res.ok) throw new Error("seguimiento");
       const json = (await res.json()) as SeguimientoResponse;
-      setState(json.available ? { status: "ready", seguimiento: json, pilot } : { status: "error" });
+      if (json.filterOptions) setFilterOptions(json.filterOptions);
+      if (json.available) {
+        setState({ status: "ready", seguimiento: json });
+      } else {
+        setState(json.filterOptions ? { status: "empty", reason: json.reason } : { status: "error" });
+      }
     } catch {
       setState({ status: "error" });
+    } finally {
+      setIsFiltering(false);
     }
   }, []);
 
+  function handleFiltersChange(next: FollowUpFiltersState) {
+    setFilters(next);
+    setIsFiltering(true);
+    void load(next);
+  }
+
   useEffect(() => {
-    void load();
+    void load(INITIAL_FOLLOW_UP_FILTERS);
+    void fetchPilot().then(setPilot);
 
     function handlePageShow(event: PageTransitionEvent) {
       if (event.persisted) {
         setState({ status: "loading" });
-        void load();
+        setFilters(INITIAL_FOLLOW_UP_FILTERS);
+        void load(INITIAL_FOLLOW_UP_FILTERS);
       }
     }
 
@@ -121,7 +149,12 @@ export default function ImpactoPage() {
   }, [load]);
 
   const ready = state.status === "ready" ? state : null;
-  const visibleSections = SECTIONS.filter((section) => section.id !== "piloto" || ready?.pilot);
+  // El piloto describe prácticas de ConfIA, no al grupo filtrado: solo sin filtros.
+  const isFiltered =
+    filters.entity !== "all" || filters.month !== "all" || filters.modality !== "all";
+  const entityFiltered = filters.entity !== "all";
+  const showPilot = Boolean(pilot) && !isFiltered;
+  const visibleSections = SECTIONS.filter((section) => section.id !== "piloto" || showPilot);
 
   // Marca la sección visible en el índice lateral.
   useEffect(() => {
@@ -223,10 +256,43 @@ export default function ImpactoPage() {
             </div>
             <Skeleton className="h-72 w-full" />
           </div>
-        ) : ready ? (
+        ) : state.status === "error" ? (
+          <Card>
+            <Alert tone="critical" role="alert" title="No hay datos disponibles">
+              No fue posible cargar el seguimiento del programa.
+            </Alert>
+          </Card>
+        ) : (
           <>
+            {filterOptions ? (
+              <FollowUpFiltersBar
+                filters={filters}
+                options={filterOptions}
+                disabled={isFiltering}
+                onChange={handleFiltersChange}
+              />
+            ) : null}
+
+            {state.status === "empty" ? (
+              <Card>
+                <Alert tone="info" title="Sin datos para mostrar">
+                  {state.reason}
+                </Alert>
+              </Card>
+            ) : null}
+          </>
+        )}
+
+        {ready ? (
+          <div
+            className={cn(
+              "flex flex-col gap-6 transition-opacity duration-200",
+              isFiltering && "opacity-60"
+            )}
+            aria-busy={isFiltering}
+          >
             <section id="resumen" className="scroll-mt-24">
-              <FollowUpKpis data={ready.seguimiento} />
+              <FollowUpKpis data={ready.seguimiento} showEntityCount={!entityFiltered} />
             </section>
 
             {/* ③ Evolución (izquierda) · ④ oportunidad y acción (derecha) */}
@@ -240,21 +306,28 @@ export default function ImpactoPage() {
             </section>
 
             <section id="entidades" className="grid scroll-mt-24 gap-4 lg:grid-cols-12">
-              <div className="min-w-0 lg:col-span-5">
+              <div className={cn("min-w-0", entityFiltered ? "lg:col-span-12" : "lg:col-span-6")}>
                 <CohortTable data={ready.seguimiento} />
               </div>
-              <div className="flex min-w-0 lg:col-span-7">
-                <EntityRanking data={ready.seguimiento} />
-              </div>
+              {/* Con una entidad elegida, el ranking entre entidades no aplica. */}
+              {entityFiltered ? null : (
+                <div className="flex min-w-0 lg:col-span-6">
+                  <EntityRanking data={ready.seguimiento} />
+                </div>
+              )}
             </section>
 
             <section id="hallazgos" className="scroll-mt-24">
-              <FollowUpFindings data={ready.seguimiento} />
+              <FollowUpFindings
+                data={ready.seguimiento}
+                showModality={filters.modality === "all"}
+                showEntityGap={!entityFiltered}
+              />
             </section>
 
-            {ready.pilot ? (
+            {showPilot && pilot ? (
               <section id="piloto" className="scroll-mt-24">
-                <PracticePilotSection data={ready.pilot} />
+                <PracticePilotSection data={pilot} />
               </section>
             ) : null}
 
@@ -262,14 +335,8 @@ export default function ImpactoPage() {
               Fuente: seguimiento 2026 de Cuidadores de la Confianza, Secretaría General. Datos
               agregados, sin información personal (Ley 1581 de 2012).
             </p>
-          </>
-        ) : (
-          <Card>
-            <Alert tone="critical" role="alert" title="No hay datos disponibles">
-              No fue posible cargar el seguimiento del programa.
-            </Alert>
-          </Card>
-        )}
+          </div>
+        ) : null}
       </div>
     </div>
   );
