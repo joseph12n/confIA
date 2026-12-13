@@ -17,7 +17,7 @@ import { POST as changePasswordPost } from "@/app/api/auth/change-password/route
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as meGet } from "@/app/api/auth/me/route";
-import { SESSION_DURATION_SECONDS } from "@/lib/auth/jwt";
+import { SESSION_DURATION_SECONDS, signSessionToken } from "@/lib/auth/jwt";
 import { hashDocument, hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
   SESSION_COOKIE,
@@ -87,7 +87,7 @@ function createFakePool(initial: UserRow[]) {
         }
         return { rows: [] };
       }
-      return { rows: [] };
+      throw new Error(`consulta inesperada en el pool falso: ${text}`);
     },
   };
 
@@ -154,6 +154,17 @@ describe("rutas de sesión", () => {
     return loginPost(
       jsonRequest("/api/auth/login", { document: DOCUMENT, password })
     );
+  }
+
+  /** Precarga una cookie de sesión sin pasar por el login. */
+  function seedSessionCookie(token: string) {
+    jar.access.set(SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure: false,
+      maxAge: SESSION_DURATION_SECONDS,
+    });
   }
 
   describe("POST /api/auth/login (S2)", () => {
@@ -224,18 +235,33 @@ describe("rutas de sesión", () => {
     it("responde 401 con token inválido sin distinguirlo de 'sin sesión'", async () => {
       // Comportamiento actual: `readSessionClaims` devuelve null tanto si falta la cookie
       // como si el token no verifica, así que ambos casos comparten mensaje.
-      jar.access.set(SESSION_COOKIE, "token-que-no-verifica", {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: false,
-        maxAge: SESSION_DURATION_SECONDS,
-      });
+      seedSessionCookie("token-que-no-verifica");
 
       const res = await meGet();
 
       assert.equal(res.status, 401);
       assert.equal((await readJson(res)).error, "No hay sesión activa.");
+    });
+
+    it("responde 401 cuando el token es válido pero apunta a un id que no es UUID", async () => {
+      // `findUserById` filtra ids no-UUID sin consultar la base, así que la sesión deja de
+      // ser válida con un mensaje distinto al de 'sin sesión'.
+      const token = await signSessionToken(
+        {
+          userId: "no-es-un-uuid",
+          role: "server",
+          entityId: null,
+          mustChangePassword: false,
+        },
+        new TextEncoder().encode(SECRET)
+      );
+      seedSessionCookie(token);
+
+      const res = await meGet();
+
+      assert.equal(res.status, 401);
+      assert.equal((await readJson(res)).error, "La sesión ya no es válida.");
+      assert.equal(fake.updates.length, 0);
     });
 
     it("responde 401 con sesión válida de un usuario que ya no existe", async () => {
@@ -285,6 +311,19 @@ describe("rutas de sesión", () => {
       // Efecto observable: la sesión deja de servir.
       assert.equal((await meGet()).status, 401);
     });
+
+    it("responde 200 y borra la cookie aunque no hubiera sesión", async () => {
+      const res = await logoutPost();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(await readJson(res), { ok: true });
+
+      const write = jar.writes.at(-1);
+      assert.ok(write, "logout siempre escribe el borrado");
+      assert.equal(write.name, SESSION_COOKIE);
+      assert.equal(write.value, "");
+      assert.equal(write.options.maxAge, 0);
+    });
   });
 
   describe("POST /api/auth/change-password (S5)", () => {
@@ -304,6 +343,7 @@ describe("rutas de sesión", () => {
 
     it("responde 401 cuando la contraseña actual no coincide", async () => {
       assert.equal((await signIn()).status, 200);
+      const writesBefore = jar.writes.length;
 
       const res = await changePasswordPost(
         changePassword("clave-que-no-es", NEW_PASSWORD)
@@ -312,10 +352,16 @@ describe("rutas de sesión", () => {
       assert.equal(res.status, 401);
       assert.equal((await readJson(res)).error, "La contraseña actual no coincide.");
       assert.equal(fake.updates.length, 0, "una actualización rechazada no debe escribir en la base");
+      assert.equal(
+        jar.writes.length,
+        writesBefore,
+        "un rechazo no debe renovar ni emitir cookie"
+      );
     });
 
     it("responde 400 cuando la nueva es igual a la actual", async () => {
       assert.equal((await signIn()).status, 200);
+      const writesBefore = jar.writes.length;
 
       const res = await changePasswordPost(changePassword(PASSWORD, PASSWORD));
 
@@ -325,10 +371,12 @@ describe("rutas de sesión", () => {
         "La contraseña nueva debe ser distinta de la actual."
       );
       assert.equal(fake.updates.length, 0);
+      assert.equal(jar.writes.length, writesBefore);
     });
 
     it("responde 400 cuando la nueva no llega a 8 caracteres", async () => {
       assert.equal((await signIn()).status, 200);
+      const writesBefore = jar.writes.length;
 
       const res = await changePasswordPost(changePassword(PASSWORD, "corta"));
 
@@ -338,6 +386,17 @@ describe("rutas de sesión", () => {
         "La contraseña nueva debe tener al menos 8 caracteres."
       );
       assert.equal(fake.updates.length, 0);
+      assert.equal(jar.writes.length, writesBefore);
+    });
+
+    it("acepta la contraseña nueva en el límite exacto de 8 caracteres", async () => {
+      assert.equal((await signIn()).status, 200);
+
+      const res = await changePasswordPost(changePassword(PASSWORD, "abcd1234"));
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(await readJson(res), { ok: true, mustChangePassword: false });
+      assert.equal(fake.updates.length, 1);
     });
 
     it("responde 401 cuando la sesión apunta a un usuario que ya no existe", async () => {
@@ -374,8 +433,16 @@ describe("rutas de sesión", () => {
       );
 
       const write = jar.writes.at(-1);
-      assert.ok(write);
-      assert.equal(write.options.maxAge, SESSION_DURATION_SECONDS, "la sesión se renueva");
+      assert.ok(write, "cambiar la contraseña renueva la cookie de sesión");
+      assert.equal(write.name, SESSION_COOKIE);
+      assert.equal(write.value.length > 40, true, "la cookie renovada lleva un JWT, no un valor vacío");
+      assert.deepEqual(write.options, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: false,
+        maxAge: SESSION_DURATION_SECONDS,
+      });
 
       const me = await meGet();
       assert.equal(me.status, 200);
