@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { cn } from "@/lib/cn";
 
 const TRANSITION = { duration: 0.24, ease: [0.2, 0, 0, 1] as const };
 
@@ -116,8 +117,14 @@ export function CollapsiblePanel({
   }, [isMobileOpen]);
 
   const desktopPanelClasses = overlayDesktop
-    ? "hidden shrink-0 overflow-hidden border-y-0 border-l-0 border-r border-primary-border/60 bg-surface/95 shadow-pop backdrop-blur-md lg:absolute lg:inset-y-0 lg:left-0 lg:z-30 lg:block"
-    : "glass-surface hidden shrink-0 overflow-hidden border-y-0 border-l-0 border-r border-primary-border/60 lg:block";
+    ? cn(
+        "hidden shrink-0 overflow-hidden border-y-0 border-l-0 bg-surface/95 shadow-pop backdrop-blur-md lg:absolute lg:inset-y-0 lg:left-0 lg:z-30 lg:block",
+        isOpen ? "border-r border-primary-border/60" : "border-r-0"
+      )
+    : cn(
+        "glass-surface hidden shrink-0 overflow-hidden border-y-0 border-l-0 lg:block",
+        isOpen ? "border-r border-primary-border/60" : "border-r-0"
+      );
 
   return (
     <>

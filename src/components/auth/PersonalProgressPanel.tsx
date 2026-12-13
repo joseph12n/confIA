@@ -102,7 +102,7 @@ export function PersonalProgressPanel() {
 
   if (state.status === "unavailable") {
     return (
-      <section className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
+      <section className="mx-auto w-full max-w-[1440px] shrink-0 px-4 pt-3 sm:px-6 lg:px-8">
         <div className="rounded-md border border-line bg-surface px-4 py-2.5 text-xs text-muted shadow-card">
           El progreso personal estará disponible cuando la base de datos
           compartida esté configurada. Puedes practicar con normalidad.
@@ -149,9 +149,9 @@ export function PersonalProgressPanel() {
   return (
     <section
       aria-labelledby="personal-progress-title"
-      className="mx-auto w-full max-w-[1440px] px-3 pt-1.5 sm:px-6 sm:pt-3 lg:px-8"
+      className="mx-auto w-full max-w-[1440px] shrink-0 px-3 pt-1.5 sm:px-6 sm:pt-3 lg:px-8"
     >
-      <div className="glass-surface flex flex-col gap-1 rounded-md px-3 py-1.5 shadow-card sm:gap-2.5 sm:px-4 sm:py-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="glass-surface flex flex-col gap-1 rounded-md px-3 py-1.5 shadow-card sm:gap-2.5 sm:px-4 sm:py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between xl:flex-nowrap">
         <div className="flex items-center justify-between gap-2 lg:block">
           <h2
             id="personal-progress-title"
