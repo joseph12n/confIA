@@ -45,7 +45,7 @@ export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
   return (
     <>
       {user ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
           <div className="hidden items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-xs text-muted lg:flex">
             <UserRound
               className="h-3.5 w-3.5 shrink-0 text-primary"
@@ -69,8 +69,9 @@ export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
             <button
               type="button"
               onClick={() => setIsPasswordDialogOpen(true)}
+              aria-label="Cambiar clave temporal"
               title="Tienes una contraseña temporal. Recomendamos cambiarla cuando puedas."
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-xs font-semibold text-ink transition-transform duration-150 ease-confia hover:bg-accent active:scale-[0.97]"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-xs font-semibold text-ink transition-transform duration-150 ease-confia hover:bg-accent active:scale-[0.97] sm:min-h-11 sm:px-3"
             >
               <AlertTriangle className="h-3.5 w-3.5 text-warning" strokeWidth={1.5} aria-hidden="true" />
               <span className="hidden sm:inline">Clave temporal</span>
@@ -81,7 +82,7 @@ export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
               onClick={() => setIsPasswordDialogOpen(true)}
               aria-label="Cambiar contraseña"
               title="Cambiar contraseña"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-muted transition-colors duration-150 ease-confia hover:border-line-strong hover:text-ink active:scale-[0.97]"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-semibold text-muted transition-colors duration-150 ease-confia hover:border-line-strong hover:text-ink active:scale-[0.97] sm:min-h-11 sm:px-3"
             >
               <KeyRound className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span className="hidden md:inline">Cambiar contraseña</span>
@@ -92,20 +93,24 @@ export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
             type="button"
             onClick={handleLogout}
             disabled={isLoggingOut}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink transition-colors duration-150 ease-confia hover:border-primary-border hover:bg-primary-soft hover:text-primary-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition-colors duration-150 ease-confia hover:border-primary-border hover:bg-primary-soft hover:text-primary-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-11 sm:px-3"
           >
             <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-            <span>{isLoggingOut ? "Cerrando…" : "Cerrar sesión"}</span>
+            <span className="hidden sm:inline">
+              {isLoggingOut ? "Cerrando…" : "Cerrar sesión"}
+            </span>
           </button>
         </div>
       ) : (
         <Link
           href="/login"
           onClick={onBeforeNavigate}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-xs font-semibold text-ink transition-colors duration-150 ease-confia hover:border-primary-border hover:bg-primary-soft hover:text-primary-hover active:scale-[0.97]"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink transition-colors duration-150 ease-confia hover:border-primary-border hover:bg-primary-soft hover:text-primary-hover active:scale-[0.97] sm:min-h-11 sm:px-4"
         >
           <LogIn className="h-3.5 w-3.5 text-primary" strokeWidth={1.5} aria-hidden="true" />
-          Iniciar sesión
+          <span>Iniciar sesión</span>
         </Link>
       )}
 
