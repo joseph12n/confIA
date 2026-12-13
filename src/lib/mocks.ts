@@ -176,20 +176,172 @@ export function getMockChatResponse(input: ChatRequest): ChatResponse {
   };
 }
 
+/*
+ * Señales del evaluador heurístico, agrupadas por familia según la rúbrica de
+ * `buildEvaluatorPrompt` (Manual v3). Se buscan sobre el texto del servidor en
+ * minúsculas y sin tildes, así que los patrones van sin tildes. Son frases generales
+ * de atención al ciudadano, no copiadas del set de calibración.
+ */
+
+/** Saludo, cortesía y trato cercano (empathy). */
+const WARMTH = [
+  /buen(os|as) (dias|tardes|noches)/,
+  /con (mucho )?gusto/,
+  /\bentiendo\b/,
+  /que pena/,
+  /tiene (toda la )?razon/,
+  /\bdisculpe\b/,
+  /\blamento\b/,
+  /tranquil/,
+  /sientese|tome asiento/,
+  /\b(lo|la|le) (atiendo|ayudo)\b/,
+  /no se preocupe/,
+  /bienvenid/,
+];
+
+/** Ajuste razonable y enfoque diferencial (empathy). */
+const ACCOMMODATION = [
+  /despacio/,
+  /por escrito|se lo escribo|(le|se lo) anoto/,
+  /\bpreferencial\b/,
+  /con calma/,
+];
+
+/** Validar la emoción del ciudadano (deescalation). */
+const VALIDATION = [
+  /tiene (toda la )?razon/,
+  /\bentiendo\b/,
+  /que pena/,
+  /debe estar/,
+  /es (normal|confuso|entendible)/,
+  /\blamento\b/,
+  /no se preocupe/,
+  /tranquil/,
+  /sientese|tome asiento/,
+];
+
+/** Hacerse cargo del caso (deescalation). */
+const OWNERSHIP = [
+  /\b(lo|la|le) (atiendo|ayudo)\b/,
+  /\brevisamos\b/,
+  /\bpodemos\b/,
+  /aqui mismo/,
+  /me encargo/,
+  /doy la cara/,
+];
+
+/** Tono defensivo, culpar a otros o descalificar (alerta de tono defensivo). */
+const HOSTILE = [
+  /bajele el tono/,
+  /no (es|tengo) (mi |la )?culpa|culpa mia/,
+  /no es mi problema/,
+  /no me toca/,
+  /problema de/,
+  /eso le pasa/,
+  /nadie regala/,
+  /deje de/,
+  /perder el tiempo/,
+  /reglamento/,
+  /asi es el sistema/,
+  /como todo el mundo/,
+];
+
+/** Despachar o cortar al ciudadano. */
+const DISMISSIVE = [
+  /\bsiguiente\b/,
+  /\bsiga\b/,
+  /gente esperando/,
+  /ya le dije/,
+  /espere su turno/,
+  /el que sigue/,
+];
+
+/** Jerga jurídica o institucional (clarity). */
+const JARGON = [
+  /\bacreditar\b/,
+  /\ballega\b|\ballegar\b/,
+  /conforme a/,
+  /resolucion vigente/,
+  /dentro del termino/,
+  /\bmediante\b/,
+  /\bsoportes\b/,
+  /habilitantes/,
+  /sujeto a/,
+  /priorizacion/,
+  /acto administrativo/,
+  /subsana/,
+  /competencia funcional/,
+];
+
+/** Explicar en palabras sencillas (clarity). */
+const PLAIN_LANGUAGE = [/le explico/, /quiere decir/, /es decir/, /sencill/, /o sea/];
+
+/** Datos concretos de la ruta: pasos, documentos, lugar y plazo (clarity y resolution). */
+const CONCRETE = [
+  /\b(uno|dos|tres|primero|segundo|tercero)\b/,
+  /\bpasos?\b/,
+  /\bcopia\b/,
+  /\bcedula\b/,
+  /formulario/,
+  /documento/,
+  /\bcarta\b/,
+  /extracto/,
+  /ventanilla/,
+  /mesa \d/,
+  /\bpiso\b/,
+  /pagina/,
+  /\bhoy\b/,
+  /antes del/,
+  /dias habiles/,
+  /\bnumero\b/,
+  /radica/,
+];
+
+/** Confirmar que el ciudadano entendió (P2.9). */
+const CONFIRMATION = [
+  /quedo claro|queda claro/,
+  /con sus palabras/,
+  /me repite/,
+  /lo leemos/,
+  /(alguna|ninguna) duda/,
+  /para confirmar|confirmemos/,
+  /repas(amos|emos)/,
+];
+
+/** Devolver sin ruta o remitir sin verificar ("ping-pong"). */
+const PING_PONG = [
+  /yo creo que/,
+  /a ver si/,
+  /pregunte (alla|en)/,
+  /no es aca/,
+  /no se[,.]/,
+  /no lo se/,
+  /espere a que/,
+];
+
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+function countHits(text: string, patterns: RegExp[]): number {
+  return patterns.filter((p) => p.test(text)).length;
+}
+
+const clampRubric = (value: number) => Math.min(4, Math.max(0, value));
+
 function readServerSignals(transcript: TranscriptTurn[]) {
   const serverTurns = transcript.filter((t) => t.role === "server");
-  const serverText = serverTurns
-    .map((t) => t.text)
-    .join(" ")
-    .toLowerCase();
+  const text = normalize(serverTurns.map((t) => t.text).join(" "));
 
   const hasNegativeNonVerbal = serverTurns.some(
     (t) => t.nonVerbalAction === "rushed_gesture_look_screen"
   );
-  const hasPositiveNonVerbal = serverTurns.some((t) => {
-    const meta = getNonVerbalActionMeta(t.nonVerbalAction);
-    return meta?.valence === "positive";
-  });
+  const hasPositiveNonVerbal = serverTurns.some(
+    (t) => getNonVerbalActionMeta(t.nonVerbalAction)?.valence === "positive"
+  );
   const hasWrittenGuide = serverTurns.some(
     (t) => t.nonVerbalAction === "point_steps_written_guide"
   );
@@ -199,79 +351,106 @@ function readServerSignals(transcript: TranscriptTurn[]) {
       t.nonVerbalAction === "respectful_handoff_pause"
   );
 
+  const confirmation = countHits(text, CONFIRMATION);
+  const pingPong = countHits(text, PING_PONG);
+
   return {
-    hasWarmth:
-      /buenos días|buenas tardes|con gusto|entiendo|disculpe|tranquil|ayudar/.test(
-        serverText
-      ),
-    hasClarity:
-      /paso|copia|ventanilla|documento|hoy|sencillo|radicado|primer piso/.test(
-        serverText
-      ) || hasWrittenGuide,
-    hasConfirmation:
-      /quedó claro|le queda claro|alguna duda|confirmar|entiende/.test(serverText),
-    hasDefensive:
-      /no es mi culpa|no me toca|reglamento|así es el sistema|espere su turno/.test(
-        serverText
-      ),
+    warmth: countHits(text, WARMTH) + countHits(text, ACCOMMODATION),
+    validation: countHits(text, VALIDATION),
+    ownership: countHits(text, OWNERSHIP),
+    hostile: countHits(text, HOSTILE),
+    dismissive: Math.min(2, countHits(text, DISMISSIVE)),
+    jargon: countHits(text, JARGON),
+    // Señalar los pasos en papel cuenta como explicación concreta y sencilla.
+    plainLanguage: countHits(text, PLAIN_LANGUAGE) + (hasWrittenGuide ? 1 : 0),
+    concrete: countHits(text, CONCRETE) + (hasWrittenGuide ? 2 : 0),
+    pingPong,
+    hasConfirmation: confirmation > 0 && pingPong === 0,
     hasNegativeNonVerbal,
     hasPositiveNonVerbal,
     hasEmotionalPause,
   };
 }
 
+type ServerSignals = ReturnType<typeof readServerSignals>;
+
+/** Penalización por tono: hostil resta más que despachar. */
+function tonePenalty(s: ServerSignals): number {
+  let penalty = s.dismissive;
+  if (s.hostile > 0) penalty += 2;
+  if (s.hostile > 1) penalty += 1;
+  return penalty;
+}
+
+function scoreEmpathy(s: ServerSignals): number {
+  let score = 2 + Math.min(2, s.warmth);
+  if (s.warmth === 0 && s.hasPositiveNonVerbal) score += 1;
+  if (s.hasNegativeNonVerbal) score -= 2;
+  return clampRubric(score - tonePenalty(s));
+}
+
+function scoreClarity(s: ServerSignals): number {
+  let score = 2;
+  if (s.concrete >= 2) score += 1;
+  if (s.plainLanguage > 0 || s.concrete >= 4) score += 1;
+  if (s.jargon >= 2) score -= 2;
+  else if (s.jargon === 1) score -= 1;
+  // Con trato hostil o despachando, la explicación no llega aunque tenga datos.
+  if (s.hostile > 0 || s.dismissive >= 2) score = Math.min(score, 2);
+  else if (s.dismissive === 1) score = Math.min(score, 3);
+  return clampRubric(score);
+}
+
+function scoreDeescalation(s: ServerSignals): number {
+  const calming = s.validation + (s.hasPositiveNonVerbal ? 1 : 0) + (s.hasEmotionalPause ? 1 : 0);
+  let score = 2;
+  if (calming >= 1) score += 1;
+  if (calming >= 2 || (calming >= 1 && s.ownership > 0)) score += 1;
+  if (s.hasNegativeNonVerbal) score -= 1;
+  return clampRubric(score - tonePenalty(s));
+}
+
+function scoreResolution(s: ServerSignals): number {
+  if (s.pingPong > 0) return s.hostile > 0 ? 0 : 1;
+  let score = 1;
+  if (s.hasConfirmation) {
+    // Confirmar no sirve si la explicación fue en jerga.
+    score = s.jargon >= 2 ? 3 : 4;
+  } else if (s.concrete >= 2) {
+    score = 2;
+  }
+  if (s.hostile > 0 || s.dismissive >= 2) score = Math.min(score, 1);
+  return score;
+}
+
+function defensiveToneProbability(s: ServerSignals): number {
+  if (s.hostile > 0 || s.dismissive >= 2) return 0.72;
+  if (s.hasNegativeNonVerbal) return 0.65;
+  return 0.12;
+}
+
 /**
  * Evaluador heurístico local (palabras clave, sin IA) para desarrollo y demos sin
  * llaves. Devuelve puntajes crudos 0..4 igual que Gemini; quien lo use
- * debe reportarlo como motor "mock".
+ * debe reportarlo como motor "mock". Se mide con `scripts/calibrar-evaluador.ts --heuristico`.
  */
 export function evaluateHeuristically(transcript: TranscriptTurn[]): {
   rawScores: CompetencyScores;
   defensiveToneProb: number;
   noClearRouteProb: number;
 } {
-  const {
-    hasWarmth,
-    hasClarity,
-    hasConfirmation,
-    hasDefensive,
-    hasNegativeNonVerbal,
-    hasPositiveNonVerbal,
-    hasEmotionalPause,
-  } = readServerSignals(transcript);
-
-  let empathy = hasWarmth ? 4 : 2;
-  if (hasPositiveNonVerbal && !hasWarmth) empathy = 3;
-  if (hasNegativeNonVerbal) empathy = Math.max(0, empathy - 2);
-
-  const clarity = hasClarity ? 3 : 2;
-
-  let deescalation = 2;
-  if (hasDefensive || hasNegativeNonVerbal) {
-    deescalation = hasDefensive && hasNegativeNonVerbal ? 0 : 1;
-  } else if (hasWarmth || hasPositiveNonVerbal || hasEmotionalPause) {
-    deescalation = hasEmotionalPause && hasWarmth ? 4 : 3;
-  }
-
-  let resolution = 1;
-  if (hasConfirmation) resolution = 4;
-  else if (hasClarity) resolution = 3;
-
+  const signals = readServerSignals(transcript);
   return {
     // Rúbrica 0..4 entera, igual que Gemini: `scaleRawScore` solo debe recibir
     // niveles de la rúbrica (1.0/3.3/5.5/7.8/10.0), no valores fraccionarios.
     rawScores: {
-      empathy,
-      clarity,
-      deescalation,
-      resolution,
+      empathy: scoreEmpathy(signals),
+      clarity: scoreClarity(signals),
+      deescalation: scoreDeescalation(signals),
+      resolution: scoreResolution(signals),
     },
-    defensiveToneProb: hasDefensive
-      ? 0.72
-      : hasNegativeNonVerbal
-      ? 0.65
-      : 0.12,
-    noClearRouteProb: hasConfirmation ? 0.14 : 0.64,
+    defensiveToneProb: defensiveToneProbability(signals),
+    noClearRouteProb: signals.hasConfirmation ? 0.14 : 0.64,
   };
 }
 
