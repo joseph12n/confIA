@@ -10,7 +10,8 @@ export type ButtonVariant =
   | "accent"
   | "secondary"
   | "ghost"
-  | "danger";
+  | "danger"
+  | "positive";
 
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -26,6 +27,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost: "bg-transparent text-interactive hover:bg-interactive-soft",
   danger:
     "bg-critical-bg text-critical border border-critical-border hover:bg-critical hover:text-on-color",
+  positive:
+    "bg-positive text-on-color hover:opacity-90 active:translate-y-px shadow-card",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

@@ -5,6 +5,8 @@ export type { BadgeProps, BadgeTone } from "./Badge";
 export { Button } from "./Button";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button";
 export { Card, CardHeader } from "./Card";
+export { CollapsiblePanel } from "./CollapsiblePanel";
+export type { CollapsiblePanelProps } from "./CollapsiblePanel";
 export type { CardHeaderProps, CardProps } from "./Card";
 export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
