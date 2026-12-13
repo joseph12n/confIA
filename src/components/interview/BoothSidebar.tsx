@@ -100,7 +100,7 @@ export function BoothSidebar({
             maxLength={80}
             autoComplete="off"
             aria-describedby="server-alias-hint"
-            placeholder="Camila Rojas — Red CADE"
+            placeholder="Alias seguro para el reporte"
             className={controlClasses}
           />
         </Field>

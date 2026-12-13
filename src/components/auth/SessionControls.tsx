@@ -48,10 +48,10 @@ export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
               </span>
               <span aria-hidden="true">·</span>
               <span>{ROLE_LABELS[user.role]}</span>
-              {user.entityId && (
+              {user.entityName && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>Entidad {user.entityId}</span>
+                  <span>{user.entityName}</span>
                 </>
               )}
             </div>

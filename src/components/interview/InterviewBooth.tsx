@@ -18,6 +18,7 @@ import { BoothSidebar } from "@/components/interview/BoothSidebar";
 import { MicIcon, MicOffIcon } from "@/components/interview/BoothIcons";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
 import { announcePracticeCompleted } from "@/components/auth/practice-event";
+import { useSession } from "@/components/auth/use-session";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
 import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
@@ -89,11 +90,21 @@ function useIsDesktop(): boolean {
 }
 
 export function InterviewBooth() {
+  const { user } = useSession();
   const [entities, setEntities] = useState<Entity[]>([]);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [selectedEntityId, setSelectedEntityId] = useState<string>("");
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>("");
-  const [serverName, setServerName] = useState<string>("Camila Rojas — Red CADE");
+  // Sin identidad inventada: si hay sesión se propone el alias de la cuenta.
+  const [serverName, setServerName] = useState<string>("");
+
+  useEffect(() => {
+    if (user?.displayAlias) {
+      setServerName((current) =>
+        current.trim().length === 0 ? user.displayAlias : current
+      );
+    }
+  }, [user]);
 
   const [transcript, setTranscript] = useState<TranscriptTurn[]>([]);
   const [inputText, setInputText] = useState<string>("");

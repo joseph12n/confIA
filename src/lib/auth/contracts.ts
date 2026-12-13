@@ -18,6 +18,7 @@ export const SessionUserSchema = z.object({
   id: z.string(),
   displayAlias: z.string(),
   entityId: z.string().nullable(),
+  entityName: z.string().nullable(),
   role: z.enum(["server", "entity_lead", "admin"]),
   mustChangePassword: z.boolean(),
 });

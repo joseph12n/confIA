@@ -78,6 +78,7 @@ export async function POST(req: Request) {
     id: user.id,
     displayAlias: user.displayAlias,
     entityId: user.entityId,
+    entityName: user.entityName,
     role: user.role,
     mustChangePassword: user.mustChangePassword,
   });

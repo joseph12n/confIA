@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { generateScenarioDraft } from "@/lib/ai/scenario-gen";
 import { scrapeOfficialUrl, truncateOfficialContent } from "@/lib/ai/firecrawl";
 import { findEntityById } from "@/lib/catalog";
+import { guardApi } from "@/lib/auth/require";
 import { generateMockScenarioDraft } from "@/lib/mocks";
 import {
   GenerateScenarioRequestSchema,
@@ -11,6 +12,12 @@ import {
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
+  // Guardia antes de Firecrawl/Gemini: un rol sin permiso no debe gastar crédito.
+  const auth = await guardApi(["entity_lead"]);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   try {
     const body: unknown = await req.json();
     const parsed = GenerateScenarioRequestSchema.safeParse(body);
@@ -30,6 +37,17 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "La entidad no existe en el catálogo." },
         { status: 404 }
+      );
+    }
+
+    if (
+      auth.user &&
+      auth.user.role !== "admin" &&
+      (!auth.user.entityId || auth.user.entityId !== parsed.data.entityId)
+    ) {
+      return NextResponse.json(
+        { error: "Solo puedes generar escenarios de tu entidad." },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
       );
     }
 

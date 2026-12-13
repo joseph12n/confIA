@@ -246,6 +246,7 @@ export interface AuthUserRecord {
   passwordHash: string;
   displayAlias: string;
   entityId: string | null;
+  entityName: string | null;
   role: UserRole;
   mustChangePassword: boolean;
 }
@@ -264,6 +265,7 @@ interface AuthUserRow {
   password_hash: string;
   display_alias: string;
   entity_id: string | null;
+  entity_name: string | null;
   role: UserRole;
   must_change_password: boolean;
 }
@@ -275,6 +277,7 @@ function toAuthUser(row: AuthUserRow): AuthUserRecord {
     passwordHash: row.password_hash,
     displayAlias: row.display_alias,
     entityId: row.entity_id,
+    entityName: row.entity_name,
     role: row.role,
     mustChangePassword: row.must_change_password,
   };
@@ -284,9 +287,11 @@ export async function findUserByDocumentHash(
   documentHash: string
 ): Promise<AuthUserRecord | null> {
   const rows = await query<AuthUserRow>(
-    `SELECT id, document_hash, password_hash, display_alias, entity_id, role, must_change_password
-       FROM users
-      WHERE document_hash = $1
+    `SELECT u.id, u.document_hash, u.password_hash, u.display_alias, u.entity_id,
+            e.name AS entity_name, u.role, u.must_change_password
+       FROM users u
+       LEFT JOIN entities e ON e.id = u.entity_id
+      WHERE u.document_hash = $1
       LIMIT 1`,
     [documentHash]
   );
@@ -298,9 +303,11 @@ export async function findUserById(id: string): Promise<AuthUserRecord | null> {
   if (!isUuid(id)) return null;
 
   const rows = await query<AuthUserRow>(
-    `SELECT id, document_hash, password_hash, display_alias, entity_id, role, must_change_password
-       FROM users
-      WHERE id = $1
+    `SELECT u.id, u.document_hash, u.password_hash, u.display_alias, u.entity_id,
+            e.name AS entity_name, u.role, u.must_change_password
+       FROM users u
+       LEFT JOIN entities e ON e.id = u.entity_id
+      WHERE u.id = $1
       LIMIT 1`,
     [id]
   );

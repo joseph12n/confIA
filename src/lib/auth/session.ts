@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { getAuthConfig } from "@/lib/auth/config";
+import { SESSION_COOKIE } from "@/lib/auth/constants";
 import {
   SESSION_DURATION_SECONDS,
   signSessionToken,
@@ -7,7 +8,7 @@ import {
   type SessionClaims,
 } from "@/lib/auth/jwt";
 
-export const SESSION_COOKIE = "confia_session";
+export { SESSION_COOKIE };
 
 const COOKIE_BASE = {
   httpOnly: true,
