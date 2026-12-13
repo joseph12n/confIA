@@ -18,18 +18,19 @@ interface SessionControlsProps {
 }
 
 export function SessionControls({ onBeforeNavigate }: SessionControlsProps) {
-  const { user, isLoading, refresh } = useSession();
+  const { user, isLoading, refresh, clearSession } = useSession();
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function handleLogout() {
     onBeforeNavigate();
     setIsLoggingOut(true);
+    clearSession();
     await fetch("/api/auth/logout", {
       method: "POST",
       cache: "no-store",
     }).catch(() => undefined);
-    window.location.assign("/");
+    window.location.replace("/");
   }
 
   if (isLoading) {

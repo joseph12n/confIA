@@ -54,7 +54,7 @@ async function bootstrapAuth() {
   });
 
   if (probe.status === 503) {
-    return { canWriteFactory: true, smokeUser: null };
+    return { canWriteFactory: true, canReadDashboard: true, smokeUser: null };
   }
 
   const credentials = {
@@ -66,7 +66,7 @@ async function bootstrapAuth() {
     console.log(
       "  [INFO] login activo sin SMOKE_PASSWORD: se verificará el 401/403 de las rutas de escritura."
     );
-    return { canWriteFactory: false, smokeUser: null };
+    return { canWriteFactory: false, canReadDashboard: false, smokeUser: null };
   }
 
   const loginRes = await requestJson("/api/auth/login", {
@@ -75,13 +75,17 @@ async function bootstrapAuth() {
   });
   assert(loginRes.status === 200, `POST /api/auth/login -> HTTP ${loginRes.status}`);
   console.log("  [OK] POST /api/auth/login");
-  return { canWriteFactory: true, smokeUser: loginRes.json };
+  return {
+    canWriteFactory: true,
+    canReadDashboard: loginRes.json?.role === "admin",
+    smokeUser: loginRes.json,
+  };
 }
 
 async function main() {
   console.log(`Ejecutando smoke tests contra ${BASE_URL}...`);
 
-  const { canWriteFactory, smokeUser } = await bootstrapAuth();
+  const { canWriteFactory, canReadDashboard, smokeUser } = await bootstrapAuth();
 
   // 1. GET /api/entities
   const entitiesRes = await requestJson("/api/entities");
@@ -249,29 +253,37 @@ async function main() {
 
   // 6. GET /api/dashboard
   const dashRes = await requestJson("/api/dashboard");
-  assert(dashRes.status === 200, `GET /api/dashboard -> HTTP ${dashRes.status}`);
-  assert(Boolean(dashRes.json.latestPractice), "latestPractice debe estar presente");
-  assert(
-    Array.isArray(dashRes.json.weeklyEvolution) && dashRes.json.weeklyEvolution.length === 4,
-    "weeklyEvolution debe tener 4 semanas"
-  );
-  assert(
-    Array.isArray(dashRes.json.entityComparison) && dashRes.json.entityComparison.length >= 3,
-    "entityComparison debe incluir al menos 3 entidades"
-  );
-  assert(
-    typeof dashRes.json.kpis.participants === "number",
-    "kpis.participants debe existir (#34)"
-  );
-  assert(
-    typeof dashRes.json.kpis.repeatRatePercent === "number",
-    "kpis.repeatRatePercent debe existir (#34)"
-  );
-  assert(
-    dashRes.json.kpis.participants >= dashRes.json.kpis.sessionsDistribution.one,
-    "la distribución no puede superar el total de participantes"
-  );
-  console.log("  [OK] GET /api/dashboard");
+  if (canReadDashboard) {
+    assert(dashRes.status === 200, `GET /api/dashboard -> HTTP ${dashRes.status}`);
+    assert(Boolean(dashRes.json.latestPractice), "latestPractice debe estar presente");
+    assert(
+      Array.isArray(dashRes.json.weeklyEvolution) && dashRes.json.weeklyEvolution.length === 4,
+      "weeklyEvolution debe tener 4 semanas"
+    );
+    assert(
+      Array.isArray(dashRes.json.entityComparison) && dashRes.json.entityComparison.length >= 3,
+      "entityComparison debe incluir al menos 3 entidades"
+    );
+    assert(
+      typeof dashRes.json.kpis.participants === "number",
+      "kpis.participants debe existir (#34)"
+    );
+    assert(
+      typeof dashRes.json.kpis.repeatRatePercent === "number",
+      "kpis.repeatRatePercent debe existir (#34)"
+    );
+    assert(
+      dashRes.json.kpis.participants >= dashRes.json.kpis.sessionsDistribution.one,
+      "la distribución no puede superar el total de participantes"
+    );
+    console.log("  [OK] GET /api/dashboard");
+  } else {
+    assert(
+      dashRes.status === 401 || dashRes.status === 403,
+      `GET /api/dashboard sin rol admin debe ser 401/403 (recibió ${dashRes.status})`
+    );
+    console.log("  [OK] GET /api/dashboard exige rol admin");
+  }
 
   console.log("Todos los smoke tests de ConfIA pasaron correctamente.");
 }

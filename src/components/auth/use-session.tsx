@@ -16,6 +16,7 @@ export interface UseSessionResult {
   user: SessionUser | null;
   isLoading: boolean;
   refresh: () => Promise<void>;
+  clearSession: () => void;
 }
 
 function isSessionUser(value: unknown): value is SessionUser {
@@ -102,13 +103,37 @@ export function SessionProvider({
     }
   }, []);
 
+  const clearSession = useCallback(() => {
+    setUser(null);
+  }, []);
+
   useEffect(() => {
     void refresh();
+
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        void refresh();
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [refresh]);
 
   const value = useMemo<UseSessionResult>(
-    () => ({ user, isLoading, refresh }),
-    [user, isLoading, refresh]
+    () => ({ user, isLoading, refresh, clearSession }),
+    [user, isLoading, refresh, clearSession]
   );
 
   return (

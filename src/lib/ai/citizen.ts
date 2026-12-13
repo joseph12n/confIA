@@ -116,7 +116,7 @@ export async function generateCitizenTurn(params: {
     }),
     userPrompt: `Turnos previos del servidor: ${serverTurnsCount}.\nHISTORIAL DE CONVERSACIÓN:\n${formatTranscriptText(
       params.transcript
-    )}\n\nResponde ahora como el ciudadano en máximo 2-3 frases habladas (< 55 palabras) en JSON válido.`,
+    )}\n\nResponde ahora como el ciudadano en máximo 1-2 frases directas y habladas (< 45 palabras) en JSON válido.`,
     schema: ChatResponseSchema,
     temperature: 0.45,
   });

@@ -18,12 +18,13 @@ import {
 } from "lucide-react";
 import { announcePracticeCompleted } from "@/components/auth/practice-event";
 import { useSession } from "@/components/auth/use-session";
+import { BoothPresenceDock } from "@/components/interview/BoothPresenceDock";
 import { BoothSidebar } from "@/components/interview/BoothSidebar";
 import { EmotionalPausePanel } from "@/components/interview/EmotionalPausePanel";
 import { EvaluationReport } from "@/components/interview/EvaluationReport";
 import { LessonProgress } from "@/components/interview/LessonProgress";
 import { OnboardingIntro } from "@/components/interview/OnboardingIntro";
-import { ParticleOrb, type OrbState } from "@/components/interview/ParticleOrb";
+import type { OrbState } from "@/components/interview/ParticleOrb";
 import { useLiveCamera } from "@/components/interview/useLiveCamera";
 import { useVoiceBooth } from "@/components/interview/useVoiceBooth";
 import {
@@ -51,11 +52,10 @@ import { useIsDesktop } from "@/lib/use-is-desktop";
 
 const MAX_SERVER_TURNS = 4;
 const SIDEBAR_WIDTH = 380;
-const VOICE_BAR_HEIGHTS = [0.45, 0.75, 1, 0.85, 0.6, 0.95, 0.7, 0.5];
 
 const ORB_STATUS: Record<OrbState, string> = {
-  idle: "Toca el micrófono y responde como en ventanilla",
-  listening: "Te escucho…",
+  idle: "Toca Conversar y responde como en ventanilla",
+  listening: "Te escucho… habla con naturalidad",
   thinking: "El ciudadano está respondiendo…",
   speaking: "El ciudadano está hablando",
 };
@@ -102,12 +102,17 @@ export function InterviewBooth() {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
+  const [handsFreeActive, setHandsFreeActive] = useState<boolean>(false);
 
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const transcriptRef = useRef<TranscriptTurn[]>([]);
   const selectedEntityIdRef = useRef<string>("");
   const selectedScenarioIdRef = useRef<string>("");
   const isSendingTurnRef = useRef<boolean>(false);
+  const isEvaluatingRef = useRef<boolean>(false);
+  const showPausePanelRef = useRef<boolean>(false);
+  const handsFreeActiveRef = useRef<boolean>(false);
+  const handsFreeTimerRef = useRef<number | null>(null);
   const pendingNonVerbalRef = useRef<NonVerbalAction | null>(null);
   const pendingPauseRef = useRef<boolean>(false);
 
@@ -115,6 +120,9 @@ export function InterviewBooth() {
   selectedEntityIdRef.current = selectedEntityId;
   selectedScenarioIdRef.current = selectedScenarioId;
   isSendingTurnRef.current = isSendingTurn;
+  isEvaluatingRef.current = isEvaluating;
+  showPausePanelRef.current = showPausePanel;
+  handsFreeActiveRef.current = handsFreeActive;
   pendingNonVerbalRef.current = pendingNonVerbal;
   pendingPauseRef.current = pendingEmotionalPause;
 
@@ -123,13 +131,29 @@ export function InterviewBooth() {
     [transcript]
   );
 
-  const camera = useLiveCamera();
-  const analyzeMomentRef = useRef(camera.analyzeCurrentMoment);
-  analyzeMomentRef.current = camera.analyzeCurrentMoment;
+  const camera = useLiveCamera({
+    paused: isSendingTurn || isEvaluating || Boolean(evaluation),
+  });
+  const getFreshObservationRef = useRef(camera.getFreshObservation);
+  getFreshObservationRef.current = camera.getFreshObservation;
   const isCameraOnRef = useRef(camera.isCameraOn);
   isCameraOnRef.current = camera.isCameraOn;
 
-  const speakRef = useRef<(text: string) => void>(() => {});
+  const speakRef = useRef<(text: string, onDone?: () => void) => void>(() => {});
+  const startListeningRef = useRef<() => Promise<void>>(async () => {});
+
+  const clearHandsFreeTimer = useCallback(() => {
+    if (handsFreeTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(handsFreeTimerRef.current);
+      handsFreeTimerRef.current = null;
+    }
+  }, []);
+
+  const stopHandsFree = useCallback(() => {
+    clearHandsFreeTimer();
+    handsFreeActiveRef.current = false;
+    setHandsFreeActive(false);
+  }, [clearHandsFreeTimer]);
 
   const submitServerTurn = useCallback(async (rawText: string) => {
     const trimmed = rawText.trim();
@@ -155,13 +179,23 @@ export function InterviewBooth() {
     setInputText("");
 
     let resolvedAction = pendingNonVerbalRef.current;
-    if (!resolvedAction && isCameraOnRef.current) {
+    let resolvedVisualCue: string | undefined;
+
+    if (isCameraOnRef.current) {
       const gesture = await Promise.race([
-        analyzeMomentRef.current(),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
+        getFreshObservationRef.current(12_000),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
       ]);
-      if (gesture?.nonVerbalAction) {
-        resolvedAction = gesture.nonVerbalAction;
+      if (gesture) {
+        if (!resolvedAction && gesture.nonVerbalAction) {
+          resolvedAction = gesture.nonVerbalAction;
+        }
+        const cueParts = [gesture.observation, gesture.visualContext]
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0);
+        if (cueParts.length > 0) {
+          resolvedVisualCue = cueParts.join(" · ").slice(0, 220);
+        }
       }
     }
 
@@ -170,12 +204,14 @@ export function InterviewBooth() {
       text: trimmed,
       ...(resolvedAction ? { nonVerbalAction: resolvedAction } : {}),
       ...(pendingPauseRef.current ? { emotionalPauseUsed: true } : {}),
+      ...(resolvedVisualCue ? { visualCue: resolvedVisualCue } : {}),
     };
 
     const updatedTranscript: TranscriptTurn[] = [
       ...currentTranscript,
       serverTurn,
     ];
+    const updatedServerTurns = currentServerTurns + 1;
     setTranscript(updatedTranscript);
     setPendingNonVerbal(null);
     setPendingEmotionalPause(false);
@@ -205,23 +241,59 @@ export function InterviewBooth() {
         data.emotionLevel === "high" ? prev + 1 : 0
       );
       setShouldWrapUp(data.shouldWrapUp);
-      speakRef.current(data.reply);
+
+      const canContinueHandsFree =
+        handsFreeActiveRef.current &&
+        updatedServerTurns < MAX_SERVER_TURNS &&
+        !data.shouldWrapUp &&
+        !showPausePanelRef.current &&
+        !isEvaluatingRef.current;
+
+      if (!canContinueHandsFree && handsFreeActiveRef.current) {
+        stopHandsFree();
+      }
+
+      speakRef.current(data.reply, () => {
+        if (
+          handsFreeActiveRef.current &&
+          updatedServerTurns < MAX_SERVER_TURNS &&
+          !data.shouldWrapUp &&
+          !showPausePanelRef.current &&
+          !isEvaluatingRef.current
+        ) {
+          clearHandsFreeTimer();
+          handsFreeTimerRef.current = window.setTimeout(() => {
+            if (handsFreeActiveRef.current && !showPausePanelRef.current) {
+              void startListeningRef.current();
+            }
+          }, 380);
+        }
+      });
     } catch {
+      stopHandsFree();
       setErrorMessage("No fue posible recibir la respuesta del ciudadano.");
     } finally {
       setIsSendingTurn(false);
     }
-  }, []);
+  }, [clearHandsFreeTimer, stopHandsFree]);
 
   const voice = useVoiceBooth({
     ttsEnabled,
+    autoStopOnSilence: true,
     onInterimText: (text) => setInputText(text),
     onTranscriptReady: (text) => {
       void submitServerTurn(text);
     },
+    onSilenceNoSpeech: () => {
+      stopHandsFree();
+    },
   });
 
-  speakRef.current = (text: string) => voice.speakText(text);
+  speakRef.current = (text: string, onDone?: () => void) =>
+    voice.speakText(text, onDone);
+  startListeningRef.current = voice.startListening;
+
+  useEffect(() => () => clearHandsFreeTimer(), [clearHandsFreeTimer]);
 
   useEffect(() => {
     let active = true;
@@ -293,7 +365,7 @@ export function InterviewBooth() {
   useEffect(() => {
     const log = chatLogRef.current;
     if (!log) return;
-    log.scrollTop = log.scrollHeight;
+    log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
   }, [transcript, isSendingTurn]);
 
   // Atajos de teclado (§12.7): Espacio abre/cierra micrófono cuando no escribes; Esc cancela.
@@ -332,9 +404,11 @@ export function InterviewBooth() {
   }, [evaluation, isOnboardingOpen, isSendingTurn, serverTurnsCount, voice]);
 
   function resetInterviewWithScenario(scenario: Scenario | null) {
+    stopHandsFree();
     voice.cancelSpeech();
     voice.cancelListening();
     voice.clearVoiceError();
+    camera.resetCameraSession();
     setEvaluation(null);
     setErrorMessage(null);
     setShouldWrapUp(false);
@@ -366,19 +440,25 @@ export function InterviewBooth() {
 
   async function handleSendTurn(e: React.FormEvent) {
     e.preventDefault();
+    stopHandsFree();
     if (voice.isListening) voice.stopListening();
     await submitServerTurn(inputText);
   }
 
   function handleMicToggle() {
-    if (voice.isListening) {
-      voice.stopListening();
+    if (handsFreeActive || voice.isListening) {
+      stopHandsFree();
+      voice.cancelListening();
+      voice.cancelSpeech();
       return;
     }
+    handsFreeActiveRef.current = true;
+    setHandsFreeActive(true);
     void voice.startListening();
   }
 
   function handleOpenPausePanel() {
+    stopHandsFree();
     voice.cancelSpeech();
     voice.cancelListening();
     voice.setVoiceStatusMessage("Práctica pausada para regulación emocional.");
@@ -414,6 +494,7 @@ export function InterviewBooth() {
       return;
     }
 
+    stopHandsFree();
     voice.cancelSpeech();
     voice.cancelListening();
     setShowPausePanel(false);
@@ -421,6 +502,13 @@ export function InterviewBooth() {
     setErrorMessage(null);
 
     try {
+      if (camera.isCameraOn && camera.samplesCount === 0) {
+        await Promise.race([
+          getFreshObservationRef.current(60_000),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+      }
+
       const res = await fetch("/api/evaluate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -429,6 +517,7 @@ export function InterviewBooth() {
           scenarioId: selectedScenarioId,
           serverName: serverName.trim() || "Servidor Demo",
           transcript,
+          cameraSummary: camera.getCameraSummary(),
         }),
       });
 
@@ -522,8 +611,17 @@ export function InterviewBooth() {
     onServerNameChange: setServerName,
   };
 
+  const viewportHeightClasses = user
+    ? "h-[calc(100dvh-14rem)] max-h-[calc(100dvh-14rem)] lg:h-[calc(100dvh-9.5rem)] lg:max-h-[calc(100dvh-9.5rem)]"
+    : "h-[calc(100dvh-8rem)] max-h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-4.75rem)] lg:max-h-[calc(100dvh-4.75rem)]";
+
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col lg:h-[calc(100dvh-9.75rem)] lg:max-h-[calc(100dvh-9.75rem)] lg:overflow-hidden lg:flex-row">
+    <div
+      className={cn(
+        "flex min-h-0 w-full flex-1 flex-col overflow-hidden lg:flex-row",
+        viewportHeightClasses
+      )}
+    >
       <CollapsiblePanel
         id="booth-sidebar"
         label="Configuración y contexto del caso"
@@ -599,20 +697,32 @@ export function InterviewBooth() {
             />
 
             <Button
-              variant={camera.isCameraOn ? "interactive" : "secondary"}
+              variant="secondary"
               size="sm"
               disabled={!camera.cameraSupported}
               aria-pressed={camera.isCameraOn}
               onClick={() => void camera.toggleCamera()}
               leadingIcon={
                 camera.isCameraOn ? (
-                  <Video className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="relative flex items-center">
+                    <Video className="h-3.5 w-3.5 text-positive" strokeWidth={1.5} aria-hidden="true" />
+                  </span>
                 ) : (
                   <VideoOff className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 )
               }
             >
-              {camera.isCameraOn ? "Cámara activa" : "Cámara"}
+              {camera.isCameraOn ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="voice-pulse-dot h-2 w-2 rounded-full bg-positive"
+                  />
+                  Cámara activa
+                </span>
+              ) : (
+                "Cámara"
+              )}
             </Button>
 
             <Button
@@ -678,74 +788,16 @@ export function InterviewBooth() {
 
         {/* Columna central de conversación (máx 760 px) + cámara en vivo opcional */}
         <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-4 py-3 sm:px-6">
-          {/* Aro de partículas + estado de voz + vista previa de cámara sin grabación */}
-          <div className="flex flex-wrap items-center justify-center gap-6">
-            <div className="flex flex-col items-center gap-1">
-              <ParticleOrb state={orbState} size={96} />
-              <div className="flex items-center gap-2">
-                {voice.isListening ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-hover">
-                    <span className="voice-pulse-dot h-2 w-2 rounded-full bg-primary" />
-                    Micrófono activo
-                  </span>
-                ) : null}
-                <p
-                  aria-live="polite"
-                  className="text-center text-xs font-medium text-muted"
-                >
-                  {voice.voiceStatusMessage ?? ORB_STATUS[orbState]}
-                </p>
-              </div>
-              {voice.isListening ? (
-                <div
-                  aria-hidden="true"
-                  className="mt-1 flex h-5 items-center gap-1"
-                >
-                  {VOICE_BAR_HEIGHTS.map((factor, index) => (
-                    <span
-                      key={index}
-                      className="w-1 rounded-full bg-primary transition-transform duration-75"
-                      style={{
-                        height: "18px",
-                        transform: `scaleY(${Math.max(
-                          0.22,
-                          Math.min(1, voice.micLevel * factor * 1.4 + 0.18)
-                        )})`,
-                      }}
-                    />
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            {camera.isCameraOn ? (
-              <div className="glass-surface flex items-center gap-3 rounded-md p-2.5 shadow-card">
-                <video
-                  ref={camera.videoRef}
-                  muted
-                  playsInline
-                  autoPlay
-                  className="h-20 w-28 -scale-x-100 rounded-xs bg-night object-cover"
-                />
-                <div className="max-w-[190px]">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-interactive">
-                    En vivo · sin grabación
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold text-ink">
-                    {camera.isAnalyzingGesture
-                      ? "Leyendo postura…"
-                      : camera.lastGesture?.expressionLabel ??
-                        "Observando postura y mirada"}
-                  </p>
-                  {camera.lastGesture?.observation ? (
-                    <p className="mt-0.5 text-[11px] leading-snug text-muted">
-                      {camera.lastGesture.observation}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <BoothPresenceDock
+            orbState={orbState}
+            isCompact={transcript.length >= 2}
+            isDesktop={isDesktop}
+            handsFreeActive={handsFreeActive}
+            isListening={voice.isListening}
+            micLevel={voice.micLevel}
+            statusText={voice.voiceStatusMessage ?? ORB_STATUS[orbState]}
+            camera={camera}
+          />
 
           {/* Subtítulos del ciudadano y respuestas del servidor */}
           <div
@@ -775,14 +827,14 @@ export function InterviewBooth() {
                     className={cn(
                       "max-w-[85%] rounded-md px-4 py-3 text-sm leading-relaxed shadow-card",
                       isServer
-                        ? "border border-primary-border bg-surface text-ink"
-                        : "night-card"
+                        ? "border border-line bg-surface text-ink"
+                        : "citizen-mist-card"
                     )}
                   >
                     <p
                       className={cn(
                         "mb-1 text-[11px] font-bold uppercase tracking-[0.1em]",
-                        isServer ? "text-primary-hover" : "text-on-color/75"
+                        isServer ? "text-muted" : "text-primary-hover"
                       )}
                     >
                       {isServer ? "Tú (Servidor)" : "Ciudadano"}
@@ -796,7 +848,7 @@ export function InterviewBooth() {
                               "rounded-full px-2.5 py-0.5 font-semibold",
                               actionMeta.valence === "negative"
                                 ? "bg-critical-bg text-critical"
-                                : "bg-interactive-soft text-interactive"
+                                : "bg-primary-soft text-primary-hover"
                             )}
                           >
                             {actionMeta.shortBadge}
@@ -835,7 +887,7 @@ export function InterviewBooth() {
           {/* Compositor voz-primero + teclado opcional */}
           <form
             onSubmit={handleSendTurn}
-            className="glass-surface flex flex-col gap-2 rounded-xl p-3 shadow-raised"
+            className="glass-surface flex shrink-0 flex-col gap-2 rounded-xl p-3 shadow-raised"
           >
             {pendingEmotionalPause ? (
               <span className="self-start rounded-full bg-accent-soft px-3 py-0.5 text-[11px] font-semibold text-warning">
@@ -846,18 +898,18 @@ export function InterviewBooth() {
             <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <Button
                 type="button"
-                variant={voice.isListening ? "primary" : "secondary"}
+                variant={handsFreeActive || voice.isListening ? "primary" : "secondary"}
                 size="md"
-                aria-pressed={voice.isListening}
+                aria-pressed={handsFreeActive || voice.isListening}
                 disabled={
                   !voice.voiceSupported ||
                   serverTurnsCount >= MAX_SERVER_TURNS ||
-                  isSendingTurn ||
+                  (isSendingTurn && !handsFreeActive) ||
                   voice.isTranscribing
                 }
                 onClick={handleMicToggle}
                 leadingIcon={
-                  voice.isListening ? (
+                  handsFreeActive || voice.isListening ? (
                     <Square className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   ) : (
                     <Mic
@@ -868,12 +920,23 @@ export function InterviewBooth() {
                   )
                 }
               >
-                {voice.isListening
-                  ? "Detener y enviar"
-                  : voice.isTranscribing
-                    ? "Transcribiendo…"
-                    : "Hablar"}
+                {voice.isTranscribing
+                  ? "Transcribiendo…"
+                  : handsFreeActive || voice.isListening
+                    ? "Pausar voz"
+                    : "Conversar"}
               </Button>
+
+              {voice.isListening ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={() => voice.stopListening()}
+                >
+                  Enviar ahora
+                </Button>
+              ) : null}
 
               <label htmlFor="server-turn" className="sr-only">
                 Tu respuesta al ciudadano
@@ -882,7 +945,10 @@ export function InterviewBooth() {
                 id="server-turn"
                 type="text"
                 value={inputText}
-                onChange={(event) => setInputText(event.target.value)}
+                onChange={(event) => {
+                  if (handsFreeActive) stopHandsFree();
+                  setInputText(event.target.value);
+                }}
                 disabled={
                   serverTurnsCount >= MAX_SERVER_TURNS ||
                   isSendingTurn ||
@@ -893,7 +959,7 @@ export function InterviewBooth() {
                     ? "Alcanzaste el máximo de turnos. Finaliza y evalúa."
                     : "Habla con el micrófono (o escribe aquí si prefieres teclado)…"
                 }
-                className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-interactive focus:outline-none disabled:bg-canvas-subtle"
+                className="order-first min-h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 text-sm text-ink placeholder:text-muted/70 focus:border-interactive focus:outline-none disabled:bg-canvas-subtle sm:order-none sm:w-auto sm:flex-1"
               />
 
               <Button

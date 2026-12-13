@@ -124,6 +124,17 @@ export default function EntidadesPage() {
     scopedEntities.length > 0;
 
   useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
+  useEffect(() => {
     fetch("/api/entities", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: { entities: Entity[] }) => {
@@ -168,6 +179,11 @@ export default function EntidadesPage() {
         }),
       });
 
+      if (res.status === 401) {
+        window.location.replace("/login?next=/entidades");
+        return;
+      }
+
       if (!res.ok) {
         throw new Error(await readGenerateErrorMessage(res));
       }
@@ -207,6 +223,11 @@ export default function EntidadesPage() {
           sourceUrl: draft.sourceUrl ?? null,
         }),
       });
+
+      if (res.status === 401) {
+        window.location.replace("/login?next=/entidades");
+        return;
+      }
 
       if (!res.ok) {
         throw new Error("No se pudo publicar el escenario.");

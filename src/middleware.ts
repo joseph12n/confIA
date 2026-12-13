@@ -14,6 +14,17 @@ export const config = {
   matcher: ["/login", "/entidades/:path*", "/impacto/:path*"],
 };
 
+function withNoStoreHeaders(response: NextResponse): NextResponse {
+  response.headers.set(
+    "Cache-Control",
+    "private, no-store, no-cache, must-revalidate"
+  );
+  response.headers.set("Pragma", "no-cache");
+  response.headers.set("Expires", "0");
+  response.headers.set("Vary", "Cookie");
+  return response;
+}
+
 export async function middleware(req: NextRequest): Promise<NextResponse> {
   const authConfig = getAuthConfig();
 
@@ -32,11 +43,11 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 
   if (pathname === "/login" || pathname === "/login/") {
     if (claims) {
-      return NextResponse.redirect(
-        new URL(homePathForRole(claims.role), req.url)
+      return withNoStoreHeaders(
+        NextResponse.redirect(new URL(homePathForRole(claims.role), req.url))
       );
     }
-    return NextResponse.next();
+    return withNoStoreHeaders(NextResponse.next());
   }
 
   if (!rolesForPath(pathname)) {
@@ -46,12 +57,14 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   if (!claims) {
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
-    return NextResponse.redirect(loginUrl);
+    return withNoStoreHeaders(NextResponse.redirect(loginUrl));
   }
 
   if (!canAccess(claims.role, pathname)) {
-    return NextResponse.redirect(new URL(homePathForRole(claims.role), req.url));
+    return withNoStoreHeaders(
+      NextResponse.redirect(new URL(homePathForRole(claims.role), req.url))
+    );
   }
 
-  return NextResponse.next();
+  return withNoStoreHeaders(NextResponse.next());
 }
