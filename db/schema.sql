@@ -79,3 +79,39 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id);
 
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_user_id ON practice_sessions(user_id);
+
+-- ---------------------------------------------------------------------------
+-- Seguimiento real 2026 (Power BI del programa Cuidadores de la Confianza)
+-- Una fila por asistencia, SEUDONIMIZADA antes de cargarse (Ley 1581 de 2012):
+-- sin nombres, documentos, contactos, cargo ni datos sensibles (sexo,
+-- orientación, género, edad, etnia, discapacidad). `persona_id` y
+-- `facilitador_id` son HMAC-SHA256 con una clave que no vive en el repo ni en
+-- la base. La carga la hace un script fuera del repo; `db:reset` no la toca.
+-- La lee GET /api/seguimiento (solo agregados, con supresión < 5 personas).
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS seguimiento_2026_asistencias (
+  id                  BIGSERIAL PRIMARY KEY,
+  persona_id          TEXT NOT NULL,
+  fecha               DATE NOT NULL,
+  mes                 TEXT NOT NULL,
+  trimestre           TEXT,
+  entidad             TEXT NOT NULL,
+  vinculacion         TEXT,
+  servicio_ciudadania TEXT,
+  gestor_territorial  TEXT,
+  sesion              TEXT NOT NULL,
+  tematica            TEXT,
+  linea               TEXT,
+  modalidad           TEXT,
+  facilitador_id      TEXT,
+  accesible           TEXT,
+  quiz_p1 NUMERIC, quiz_p2 NUMERIC, quiz_p3 NUMERIC, quiz_p4 NUMERIC, quiz_p5 NUMERIC,
+  quiz_aciertos NUMERIC, quiz_pct_aciertos NUMERIC,
+  sat_objetivos SMALLINT, sat_aplicabilidad SMALLINT, sat_importancia SMALLINT,
+  sat_dominio SMALLINT, sat_metodologia SMALLINT, sat_horarios SMALLINT,
+  sat_objetivos_2 SMALLINT, sat_motivacion SMALLINT, sat_general SMALLINT,
+  cargado_en          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_seg2026_persona ON seguimiento_2026_asistencias (persona_id);
+CREATE INDEX IF NOT EXISTS idx_seg2026_fecha ON seguimiento_2026_asistencias (fecha);
+CREATE INDEX IF NOT EXISTS idx_seg2026_entidad ON seguimiento_2026_asistencias (entidad);

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   BarChart3,
   Clock,
+  GraduationCap,
   Layers,
   LayoutDashboard,
   Radio,
@@ -14,6 +15,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Baseline2026Panel } from "@/components/impact/Baseline2026Panel";
+import { RealFollowUpPanel } from "@/components/impact/RealFollowUpPanel";
 import { WeeklyEvolutionChart } from "@/components/impact/WeeklyEvolutionChart";
 import { CountUp } from "@/components/motion";
 import {
@@ -32,6 +34,7 @@ import {
   showEntityComparisonMetrics,
 } from "@/lib/baseline-2026";
 import type { DashboardResponse, EvaluationEngine } from "@/lib/schemas";
+import type { SeguimientoData, SeguimientoResponse } from "@/lib/seguimiento";
 import { cn } from "@/lib/cn";
 
 const ENGINE_LABELS: Record<EvaluationEngine, string> = {
@@ -45,8 +48,24 @@ const SECTIONS = [
   { id: "resumen", label: "Resumen", icon: LayoutDashboard },
   { id: "brechas", label: "Brechas", icon: AlertTriangle },
   { id: "entidades", label: "Entidades", icon: Table2 },
+  { id: "seguimiento", label: "Seguimiento real", icon: GraduationCap },
   { id: "linea-base", label: "Línea base 2026", icon: Clock },
 ] as const;
+
+/**
+ * Seguimiento real 2026 (Power BI, seudonimizado). Independiente del tablero de
+ * práctica: si falla o no está cargado, la sección simplemente no aparece.
+ */
+async function fetchSeguimiento(): Promise<SeguimientoData | null> {
+  try {
+    const res = await fetch("/api/seguimiento", { cache: "no-store" });
+    if (!res.ok) return null;
+    const json = (await res.json()) as SeguimientoResponse;
+    return json.available ? json : null;
+  } catch {
+    return null;
+  }
+}
 
 function formatTimestamp(value: string): string {
   const parsed = new Date(value);
@@ -61,6 +80,7 @@ function formatTimestamp(value: string): string {
 
 export default function ImpactoPage() {
   const [data, setData] = useState<DashboardResponse | null>(null);
+  const [seguimiento, setSeguimiento] = useState<SeguimientoData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +88,7 @@ export default function ImpactoPage() {
 
   const loadDashboard = useCallback(async (isManual = false) => {
     if (isManual) setIsRefreshing(true);
+    void fetchSeguimiento().then(setSeguimiento);
     try {
       const res = await fetch("/api/dashboard", { cache: "no-store" });
       if (res.status === 401) {
@@ -129,7 +150,7 @@ export default function ImpactoPage() {
 
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [data]);
+  }, [data, seguimiento]);
 
   // Privacidad (Ley 1581, #64): con menos de MIN_PARTICIPANTS_FOR_DISTRIBUTION
   // participantes, cualquier conteo, promedio o tasa describe a personas concretas.
@@ -138,12 +159,16 @@ export default function ImpactoPage() {
   const showAggregates = privacy.showAggregates;
   const showHabitKpis = showAggregates;
 
+  const visibleSections = SECTIONS.filter(
+    (section) => section.id !== "seguimiento" || seguimiento !== null
+  );
+
   const sectionLinks = (
     <nav
       aria-label="Secciones del tablero"
       className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col"
     >
-      {SECTIONS.map(({ id, label, icon: Icon }) => {
+      {visibleSections.map(({ id, label, icon: Icon }) => {
         const isActive = activeSection === id;
 
         return (
@@ -580,6 +605,12 @@ export default function ImpactoPage() {
                 ) : null}
               </Card>
             </section>
+
+            {seguimiento ? (
+              <section id="seguimiento" className="scroll-mt-24">
+                <RealFollowUpPanel data={seguimiento} />
+              </section>
+            ) : null}
 
             <section id="linea-base" className="scroll-mt-24">
               <Baseline2026Panel />
