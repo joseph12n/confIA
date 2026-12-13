@@ -151,7 +151,7 @@ Los cuatro turnos son obligatorios: con tres el reporte queda debajo de 8.0 (#12
 |---|---|---:|---|
 | 3 | Cerrar la sesión del servidor y entrar con el acceso demo *Alcaldía · Impacto y brechas* | 10 s | Se ve «Impacto y brechas de confianza» y «Alcaldía de Bogotá · Lectura en vivo» |
 | 3 | Leer el banner *Última práctica registrada* | 9 s | Muestra el escenario que se acaba de evaluar y la entidad; con 5 o más participantes, también alias y puntaje |
-| 3 | Pulsar *Actualizar datos* | 11 s | Cambia la hora de «Actualizado …» y la cifra de sesiones sube 1 respecto del estado previo; si el tablero muestra agregados, la barra de Semana 4 también se mueve |
+| 3 | Pulsar *Actualizar sin caché* | 11 s | Cambia la hora de «Actualizado …» y la cifra de sesiones sube 1 respecto del estado previo; si el tablero muestra agregados, la barra de Semana 4 también se mueve |
 | — | Decir la frase de cierre | 5 s | Locución terminada; el cronómetro se detiene |
 
 **Regla de encadenamiento:** si un acto no deja su señal, la corrida no vale aunque los siguientes funcionen: sin publicación no se prueba la autonomía de la entidad (N4), sin evaluación no hay práctica nueva y sin actualización no se prueba que el tablero lea la base (N6). No se salta un acto para “llegar al final”: se aborta y se repite (§7).
@@ -170,7 +170,7 @@ El script no simula micrófono, no ejecuta `db:reset` y no borra datos: cada cor
 
 ### 4.2 Comando y variables
 
-Desde la raíz del repo, con el script ya presente en la rama que lo contiene:
+Desde la raíz del repo, con el script ya en `main` (`tests/rehearsal-timed.mjs`, PR #120):
 
 ```powershell
 node tests/rehearsal-timed.mjs
@@ -184,6 +184,9 @@ Variables de entorno:
 | `REHEARSAL_ARTIFACTS_DIR` | `artifacts/rehearsal` | Carpeta del JSON y las capturas |
 | `REHEARSAL_HEADLESS` | `false` | Sin la variable, Edge se abre **visible**; para la corrida oficial exporta `true` (sin ventana). `false` sirve para ver dónde se atasca |
 | `REHEARSAL_EDGE_PATH` | vacío | Ruta explícita a `msedge.exe` si el canal de Edge no resuelve |
+| `REHEARSAL_PACED` | `false` | `true` activa el **modo narrado** (§5.6): ffplay reproduce la narración y cada acto espera su ventana del guion |
+| `REHEARSAL_NARRATION` | `artifacts/rehearsal/narracion/narracion-completa.mp3` | MP3 que hace de metrónomo en el modo narrado |
+| `REHEARSAL_FFPLAY_PATH` | vacío | Ruta absoluta a `ffplay.exe` si no está en `C:\ffmpeg\bin`, `C:\Program Files\ffmpeg\bin` ni en los paquetes de WinGet. Sin ffplay no hay compás y el modo narrado no puede veredictar `PASA` |
 
 Ejemplo de corrida visible contra producción (diagnóstico):
 
@@ -194,6 +197,8 @@ node tests/rehearsal-timed.mjs
 ```
 
 Para la corrida oficial: `$env:REHEARSAL_HEADLESS = "true"`.
+
+Para el ensayo narrado (§5.6): `$env:REHEARSAL_PACED = "true"` con la narración en su ruta por defecto. Si `ffplay` no aparece en las rutas conocidas, definir `REHEARSAL_FFPLAY_PATH`; sin compás de audio el script cierra en `NO PASA`.
 
 ### 4.3 Salida esperada
 
@@ -234,7 +239,7 @@ Las capturas tienen nombre fijo y se **sobrescriben** en cada corrida; el JSON s
 |---|---|---:|---|
 | `PASA` | Los tres actos dentro de presupuesto, suma ≤ 135 s y todas las señales presentes | 0 | Registrar y pasar al ensayo manual |
 | `LENTO` | El flujo completó y las señales están, pero un acto o la suma excedió su presupuesto | 1 | No es un fallo de producto: se aplica §8 (recorte de locución/escena) y se repite |
-| `NO PASA` | Un paso falló, faltó una señal o hubo error | 2 | Aplicar §7; no se registra como ensayo válido |
+| `NO PASA` | Un paso falló, faltó una señal, hubo error, o en modo narrado ffplay no arrancó (corrida sin compás) | 2 | Aplicar §7; no se registra como ensayo válido |
 
 En el registro de §6, `LENTO` se anota como **PASA CON HALLAZGOS** y `NO PASA` como **NO PASA**. El JSON conserva el veredicto técnico.
 
@@ -349,7 +354,7 @@ Se completa al terminar cada pasada, sin redondear a la baja. El total es la sum
 
 | Ensayo | Fecha | Entorno | Acto 1 | Acto 2 | Acto 3 | Cierre | Total | Resultado | Notas |
 |---|---|---|---:|---:|---:|---:|---:|---|---|
-| 1 — Automatizado (`rehearsal-timed.mjs`, 4 turnos) | 2026-12-13 | Producción | 6.31 s | 8.65 s | 3.66 s | — | 18.62 s (23.62 s con cierre) | PASA | Nivel «Nivel superado (≥ 8.0)»; sesión `2bb0b48e…`; escenario `3c2527a1…`; 13/13 señales |
+| 1 — Automatizado (`rehearsal-timed.mjs`, 4 turnos) | 2026-12-13 | Producción | 6.31 s | 8.65 s | 3.66 s | — | 18.62 s (23.62 s con cierre) | PASA | Nivel «Nivel superado (≥ 8.0)»; sesión `2bb0b48e…`; escenario `3c2527a1…`; 14/14 señales |
 | 2 — Narrado con TTS (`REHEARSAL_PACED=true`) | 2026-12-13 | Producción | 5.52 s | 8.08 s | 3.06 s | — | **138.01 s** | PASA | Actos dentro de sus ventanas (28–58, 58–88, 110–130 s); 14/14 señales; sesión `6ebf0b30…`; la voz del master termina a 1:11 y el resto es silencio intencional |
 
 Cómo decidir el resultado:
@@ -404,7 +409,7 @@ Reglas:
 1. Si el tope oficial resulta de 2 minutos, se arranca directamente en la variante de 1:50 (§3.1) y se aplican los mismos recortes; no se inventa un guion nuevo a última hora.
 2. El montaje del video puede recortar esperas de carga entre planos; el ensayo en vivo no, porque el cronómetro mide la demo real.
 3. Si tras los recortes sigue fuera de presupuesto, se revisa el guion con el dueño; no se elimina un acto ni se adelanta la publicación.
-4. Prohibido en el recorte: publicar antes de que el borrador sea visible, ocultar el reporte, saltar *Actualizar datos*, omitir el modo degradado cuando ocurrió o fingir una práctica que no se evaluó.
+4. Prohibido en el recorte: publicar antes de que el borrador sea visible, ocultar el reporte, saltar *Actualizar sin caché*, omitir el modo degradado cuando ocurrió o fingir una práctica que no se evaluó.
 
 ---
 

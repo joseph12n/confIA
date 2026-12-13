@@ -18,6 +18,9 @@
  *   REHEARSAL_PACED           "true" usa la narración TTS como metrónomo (modo narrado)
  *   REHEARSAL_NARRATION       MP3 de la narración
  *                             (por defecto artifacts/rehearsal/narracion/narracion-completa.mp3)
+ *   REHEARSAL_FFPLAY_PATH     ruta absoluta a ffplay.exe si no está en una de las
+ *                             rutas conocidas (ffmpeg, WinGet); sin él no hay compás
+ *                             y el ensayo narrado no puede veredictar PASA
  *
  * ESCRIBE EN LA BASE DE LA DEMO, a propósito: cada corrida publica 1 escenario
  * (`POST /api/scenarios`) y evalúa 1 práctica (`POST /api/evaluate`). Nunca
@@ -42,7 +45,8 @@
  *   PASA      todo en presupuesto (o, en modo narrado, los 3 actos dentro de su
  *             ventana y total ≤ 140 s) y todas las señales        → 0
  *   LENTO     flujo completo, pero algún acto se desborda          → 1
- *   NO PASA   falta una señal o hubo un error                     → 2
+ *   NO PASA   falta una señal, hubo un error o, en modo narrado, no sonó el
+ *             compás de audio (ffplay no arrancó)                 → 2
  *
  * Artefactos por corrida:
  *   artifacts/rehearsal/ensayo-<AAAAMMDD-HHmm>.json (sufijo "-2", "-3"… si otra
@@ -61,7 +65,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -94,21 +98,67 @@ const NARRATION_FILE = path.resolve(
 const NARRATION_TIMELINE = path.join(path.dirname(NARRATION_FILE), "timeline.json");
 
 /**
- * Resuelve ffplay a una ruta absoluta antes de lanzarlo: evita depender de que
- * PATH contenga solo directorios de confianza al crear el proceso.
+ * Instalaciones de ffmpeg empaquetadas por WinGet (`Gyan.FFmpeg`): se enumeran
+ * rutas absolutas dentro de sus carpetas, nunca un nombre resuelto por PATH.
  */
-function resolveFfplay() {
-  const explicit = process.env.REHEARSAL_FFPLAY;
-  if (explicit && existsSync(explicit)) return explicit;
-  const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
-  for (const dir of dirs) {
-    const candidate = path.join(dir, "ffplay.exe");
-    if (existsSync(candidate)) return candidate;
+function wingetFfplayCandidates() {
+  const packages = path.join(
+    process.env.LOCALAPPDATA ?? "",
+    "Microsoft",
+    "WinGet",
+    "Packages"
+  );
+  let entries;
+  try {
+    entries = readdirSync(packages, { withFileTypes: true });
+  } catch {
+    return [];
   }
-  return null;
+
+  const found = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith("Gyan.FFmpeg")) continue;
+    const root = path.join(packages, entry.name);
+    let builds;
+    try {
+      builds = readdirSync(root, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const build of builds) {
+      if (!build.isDirectory()) continue;
+      const candidate = path.join(root, build.name, "bin", "ffplay.exe");
+      if (existsSync(candidate)) found.push(candidate);
+    }
+  }
+  return found;
 }
 
-const FFPLAY_PATH = resolveFfplay();
+/**
+ * `ffplay` del modo narrado se lanza siempre con una ruta absoluta verificada,
+ * igual que `EDGE_CANDIDATES`: el binario no se resuelve por PATH al crear el
+ * proceso. `REHEARSAL_FFPLAY_PATH` manda si está definida.
+ */
+const FFPLAY_CANDIDATES = [
+  process.env.REHEARSAL_FFPLAY_PATH,
+  String.raw`C:\ffmpeg\bin\ffplay.exe`,
+  String.raw`C:\Program Files\ffmpeg\bin\ffplay.exe`,
+  ...(process.env.LOCALAPPDATA
+    ? [
+        path.join(
+          process.env.LOCALAPPDATA,
+          "Microsoft",
+          "WinGet",
+          "Links",
+          "ffplay.exe"
+        ),
+      ]
+    : []),
+  ...wingetFfplayCandidates(),
+].filter((candidate) => typeof candidate === "string" && candidate.length > 0);
+
+const FFPLAY_PATH =
+  FFPLAY_CANDIDATES.find((candidate) => existsSync(candidate)) ?? null;
 
 /** Ventanas del guion en segundos desde el arranque de la narración. */
 const PACED_WINDOWS = {
@@ -491,7 +541,7 @@ function startNarration() {
     }
 
     if (!FFPLAY_PATH) {
-      fail("no se encontró ffplay.exe en PATH (define REHEARSAL_FFPLAY)");
+      fail("no se encontró ffplay.exe en una ruta conocida (define REHEARSAL_FFPLAY_PATH)");
       return;
     }
 
@@ -1267,6 +1317,13 @@ async function main() {
       const detail = entry.detalle ? ` (${entry.detalle})` : "";
       reasons.push(`Señal ausente: ${entry.señal}${detail}`);
     }
+  } else if (PACED && !paced.audio) {
+    // Un ensayo narrado sin compás de audio no mide el ritmo: el veredicto no
+    // puede ser PASA aunque los actos caigan por casualidad en sus ventanas.
+    verdict = "NO PASA";
+    reasons.push(
+      `Sin compás de audio en modo narrado (${paced.audioDetalle ?? "ffplay no arrancó"})`
+    );
   } else if (PACED) {
     // Veredicto del ensayo narrado: cada acto debe terminar dentro de su ventana
     // y el total no puede pasar de 140 s (el video dura 2:20).
